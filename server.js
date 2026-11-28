@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const seed = require('./seed');
-const { extractMenu, compareMenus } = require('./analysis');
+const { extractMenu, compareMenus, setKey, checkKey } = require('./analysis');
 
 const PORT = Number(process.env.PORT || 8790);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -44,6 +44,11 @@ function save(user) {
   if (user) db.updatedBy = user;
   writeJSON('db.json', db);
 }
+
+// ---------- AI key (entered in the app, kept only on the server) ----------
+let aiKey = process.env.ANTHROPIC_API_KEY || '';
+try { aiKey = fs.readFileSync(file('ai-key'), 'utf8').trim() || aiKey; } catch {}
+setKey(aiKey);
 
 // ---------- users & sessions ----------
 function hashPassword(pw, salt) {
@@ -135,7 +140,7 @@ function sniffType(buf) {
   return null;
 }
 function publicState() {
-  return { version: db.version, state: db, users: Object.fromEntries(Object.entries(users).map(([k, v]) => [k, v.name])) };
+  return { version: db.version, aiReady: !!aiKey, state: db, users: Object.fromEntries(Object.entries(users).map(([k, v]) => [k, v.name])) };
 }
 function log(user, text) {
   db.activity = db.activity || [];
@@ -350,7 +355,21 @@ async function handle(req, res) {
       });
       return res.end(buf);
     }
+    if (p === '/api/aikey' && req.method === 'POST') {
+      const key = String((await readJSONBody(req)).key || '').trim();
+      if (key.length < 20 || key.length > 300 || /\s/.test(key)) return send(res, 400, { error: 'That does not look like an API key.' });
+      let ok;
+      try { ok = await checkKey(key); } catch { return send(res, 502, { error: 'Could not reach the AI service to check the key. Try again.' }); }
+      if (!ok) return send(res, 400, { error: 'The AI service did not accept that key. Check it and try again.' });
+      fs.writeFileSync(file('ai-key'), key, { mode: 0o600 });
+      aiKey = key; setKey(key);
+      if (db.analysis && db.analysis.status === 'error') db.analysis.status = db.analysis.result ? 'done' : 'idle';
+      log(user, 'connected the AI key');
+      save(user);
+      return send(res, 200, publicState());
+    }
     if (p === '/api/analyze' && req.method === 'POST') {
+      if (!aiKey) return send(res, 400, { error: 'Add an AI key first.' });
       if (analysisRunning) return send(res, 409, { error: 'A study is already running.' });
       runAnalysis(user);
       return send(res, 202, { ok: true });

@@ -2,7 +2,7 @@
 (() => {
 const $app = document.getElementById('app');
 let S = null, me = null, names = {}, tab = localStorage.getItem('tab') || 'overview';
-let pendingRender = false, lastSaved = 0;
+let pendingRender = false, lastSaved = 0, aiReady = true;
 const openCats = new Set(JSON.parse(localStorage.getItem('openCats') || '[]'));
 const openMore = new Set();
 const pending = new Map(); // path key -> {path, value, timer}
@@ -52,7 +52,7 @@ function locate(path) {
 function setLocal(path, value) { const r = locate(path); if (r.parent && r.key !== -1) r.parent[r.key] = value; }
 function adopt(data) {
   if (!data.state) return;
-  S = data.state; names = data.users || names;
+  S = data.state; names = data.users || names; aiReady = data.aiReady !== false;
   for (const p of pending.values()) setLocal(p.path, p.value);
 }
 async function send(ops, { render: doRender = true } = {}) {
@@ -321,8 +321,8 @@ function vHotels() {
   return `
   <div class="section-head"><div style="flex:1"><h2>Hotels &amp; Menus</h2><p class="muted">Add each hotel, upload up to three menus for it, then run the study.</p></div>
     <label class="field" style="width:110px"><span>Guests</span><input class="in" type="number" inputmode="numeric" min="0" value="${esc(S.settings.guests ?? '')}" data-path="${P('settings', 'guests')}" data-type="num"></label>
-    <button class="btn gold" data-act="analyze" ${withFiles ? '' : 'disabled'}>✦ Run the menu study</button></div>
-  <div class="grid">
+    <button class="btn gold" data-act="analyze" ${withFiles && aiReady ? '' : 'disabled'}>✦ Run the menu study</button></div>
+  ${keyCard()}<div class="grid">
   ${S.hotels.map((h) => { const base = ['hotels', '#' + h.id]; return `<div class="card hotel">
     <div class="hotel-top">
       <label class="field"><span>Hotel</span><input class="in name" value="${esc(h.name || '')}" placeholder="Hotel name" data-path="${P(...base, 'name')}" data-type="text"></label>
@@ -347,6 +347,12 @@ function vHotels() {
 }
 
 // ---------- study ----------
+function keyCard() {
+  return aiReady ? '' : `<form class="card" data-keyform style="margin-bottom:16px;display:grid;gap:10px">
+    <h3>One step before the study can run</h3>
+    <p class="small">The study uses Claude to read your menus, and that needs an Anthropic API key. Create one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (Settings → API keys), add a little credit, and paste it here. It is stored only on your server and never shown again. A full study of a few menus costs well under one dollar.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><input class="in" type="password" name="key" placeholder="sk-ant-…" autocomplete="off" style="flex:1;min-width:200px" aria-label="Anthropic API key" required><button class="btn">Save key</button></div></form>`;
+}
 function label(menuId) {
   const f = findMenu(menuId);
   return f ? { hotel: f.h.name || 'Hotel', menu: f.m.name || 'Menu', full: `${f.h.name || 'Hotel'} — ${f.m.name || 'Menu'}`, ...f } : null;
@@ -357,9 +363,9 @@ function scoreBar(name, v) {
 }
 function vStudy() {
   const a = S.analysis;
-  const head = (extra = '') => `<div class="section-head"><div style="flex:1"><h2>Menu Study</h2>${extra}</div><button class="btn gold" data-act="analyze" ${a && a.status === 'running' ? 'disabled' : ''}>✦ ${a && a.result ? 'Run again' : 'Run the menu study'}</button></div>`;
+  const head = (extra = '') => `<div class="section-head"><div style="flex:1"><h2>Menu Study</h2>${extra}</div><button class="btn gold" data-act="analyze" ${(a && a.status === 'running') || !aiReady ? 'disabled' : ''}>✦ ${a && a.result ? 'Run again' : 'Run the menu study'}</button></div>${keyCard()}`;
   if (a && a.status === 'running') return head() + `<div class="card empty"><div class="spinner"></div><h3>${esc(a.step || 'Working…')}</h3><p>Reading every menu and comparing dishes and prices. This usually takes one to three minutes. You can leave this page; it keeps going.</p></div>`;
-  const err = a && a.status === 'error' ? `<div class="notice" style="margin-bottom:14px">The last run did not finish: ${esc(a.error)}</div>` : '';
+  const err = a && a.status === 'error' && aiReady ? `<div class="notice" style="margin-bottom:14px">The last run did not finish: ${esc(a.error)}</div>` : '';
   if (!a || !a.result) return head() + err + `<div class="card empty"><h3>Your study will appear here</h3><p>Add your hotels and upload their menus in <b>Hotels &amp; Menus</b>. The study reads every menu, compares the dishes and the price per guest, and tells you which option is the best for the money.</p><button class="btn ghost" data-tab="hotels">Go to Hotels &amp; Menus</button></div>`;
 
   const r = a.result;
@@ -535,6 +541,16 @@ $app.addEventListener('click', async (e) => {
   }
   if (act === 'account') return accountModal();
   void who;
+});
+
+$app.addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-keyform]');
+  if (!f) return;
+  e.preventDefault();
+  f.querySelector('button').disabled = true;
+  try { adopt(await api('POST', 'aikey', { key: f.key.value.trim() })); toast('AI key saved. You can run the study now.', 4000); }
+  catch (ex) { toast(ex.message, 5000); }
+  render();
 });
 
 function accountModal() {

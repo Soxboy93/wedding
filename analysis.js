@@ -7,9 +7,15 @@ const Anthropic = AnthropicSDK.default || AnthropicSDK;
 
 const MODEL = process.env.MODEL || 'claude-opus-5-5';
 let client = null;
+function setKey(key) { client = key ? new Anthropic({ apiKey: key }) : null; }
 function getClient() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error('api_key missing');
-  return client || (client = new Anthropic());
+  if (!client) throw new Error('api_key missing');
+  return client;
+}
+// Returns true when the key is accepted by the API.
+async function checkKey(key) {
+  try { await new Anthropic({ apiKey: key }).models.list({ limit: 1 }); return true; }
+  catch (e) { if (e && (e.status === 401 || e.status === 403)) return false; throw e; }
 }
 
 const str = { type: 'string' };
@@ -68,16 +74,21 @@ function compareSchema(ids) {
 void pick;
 
 async function ask({ system, content, schema, effort, maxTokens }) {
-  const stream = getClient().beta.messages.stream({
+  const params = {
     model: MODEL,
     max_tokens: maxTokens,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     system,
     messages: [{ role: 'user', content }],
     output_config: { effort, format: { type: 'json_schema', schema } },
-  });
-  const msg = await stream.finalMessage();
+  };
+  let msg;
+  try {
+    // Server-side fallback: if the model declines, the API retries on a fallback model.
+    msg = await getClient().beta.messages.stream({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage();
+  } catch (e) {
+    if (!(e && e.status === 400 && /fallback|beta/i.test(String(e.message)))) throw e;
+    msg = await getClient().messages.stream(params).finalMessage();
+  }
   if (msg.stop_reason === 'refusal') throw new Error('The AI declined to read this file.');
   if (msg.stop_reason === 'max_tokens') throw new Error('The menu was too long to summarise in one go.');
   const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
@@ -133,4 +144,4 @@ Write for the couple directly, in clear plain English, and use the hotel and men
   });
 }
 
-module.exports = { extractMenu, compareMenus };
+module.exports = { extractMenu, compareMenus, setKey, checkKey };

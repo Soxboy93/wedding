@@ -13,8 +13,10 @@ Claude reads the uploaded menus and writes a comparative study with a recommenda
 
 ```bash
 npm install
-ANTHROPIC_API_KEY=... node server.js
+node server.js
 ```
+
+The Anthropic API key for the menu study is entered inside the app (or set `ANTHROPIC_API_KEY`).
 
 Opens on `http://127.0.0.1:8790/wedding/`. On first start it creates the two accounts (`yazan`, `jude`)
 and writes their starting passwords to `data/initial-passwords.txt`. Everything the app stores lives in `data/`.
