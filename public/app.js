@@ -134,6 +134,7 @@ function setText(sel, txt) { document.querySelectorAll(sel).forEach((e) => { e.t
 function updateSums() {
   if (!S) return;
   drawInvite();
+  setText('[data-sum=datenice]', countdown() || 'Pick your wedding day');
   const gs = guestStats();
   for (const k in gs) setText(`[data-sum="g:${k}"]`, fmt(gs[k]));
   const t = totals();
@@ -228,7 +229,7 @@ function vOverview() {
   return `
   <div class="section-head"><h2>Welcome back, ${esc(me.name)}</h2></div>
   <div class="card grid g3" style="margin-bottom:16px">
-    <label class="field"><span>Wedding date</span><input class="in" type="date" value="${esc(S.settings.date || '')}" data-path="${P('settings', 'date')}" data-type="text"></label>
+    <label class="field"><span>Wedding date</span><input class="in" type="date" value="${esc(S.settings.date || '')}" data-path="${P('settings', 'date')}" data-type="text"><small class="muted" data-sum="datenice" style="font-size:12px;text-transform:none;letter-spacing:0"></small></label>
     <label class="field"><span>Guests</span><div class="money plain"><input class="in" type="number" inputmode="numeric" min="0" value="${esc(S.settings.guests ?? '')}" data-path="${P('settings', 'guests')}" data-type="num"></div></label>
     <label class="field"><span>Total budget</span><div class="money"><input class="in" type="number" inputmode="decimal" min="0" placeholder="0" value="${esc(S.settings.budget ?? '')}" data-path="${P('settings', 'budget')}" data-type="num"></div></label>
   </div>

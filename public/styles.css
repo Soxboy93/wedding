@@ -78,6 +78,11 @@ main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 90px; }
 input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 input[type=number] { -moz-appearance: textfield; }
 textarea.in { resize: vertical; min-height: 60px; }
+/* iPhones draw date boxes wider than their container and centre the text unless told otherwise */
+input[type=date].in { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; line-height: 1.4; background: #fff; }
+input[type=date].in::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
+input[type=date].in::-webkit-calendar-picker-indicator { margin: 0; opacity: .6; }
+.field { min-width: 0; }
 
 /* ---------- overview ---------- */
 .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; }
