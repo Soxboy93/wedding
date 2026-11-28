@@ -1,0 +1,17 @@
+[Unit]
+Description=Yazan & Jude wedding planner
+After=network.target
+
+[Service]
+User=wedding
+WorkingDirectory=/opt/wedding
+EnvironmentFile=/opt/wedding/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

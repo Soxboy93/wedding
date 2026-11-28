@@ -1,0 +1,574 @@
+'use strict';
+(() => {
+const $app = document.getElementById('app');
+let S = null, me = null, names = {}, tab = localStorage.getItem('tab') || 'overview';
+let pendingRender = false, lastSaved = 0;
+const openCats = new Set(JSON.parse(localStorage.getItem('openCats') || '[]'));
+const openMore = new Set();
+const pending = new Map(); // path key -> {path, value, timer}
+
+// ---------- utils ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => (n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('en-US'));
+const jod = (n) => (n == null || isNaN(n) ? '—' : fmt(n) + ' JOD');
+const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+const rid = () => Math.random().toString(16).slice(2, 10) + Date.now().toString(16).slice(-4);
+const P = (...segs) => esc(JSON.stringify(segs));
+function toast(msg, ms = 2600) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function ago(ts) {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+async function api(method, url, body, headers = {}) {
+  const isRaw = body instanceof Blob;
+  const res = await fetch('api/' + url, {
+    method, credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'wedding', ...(body && !isRaw ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: body ? (isRaw ? body : JSON.stringify(body)) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && me) { me = null; renderLogin(); throw new Error('Signed out'); }
+  if (!res.ok) { const e = new Error(data.error || 'Something went wrong'); e.data = data; throw e; }
+  return data;
+}
+
+// ---------- state ----------
+function locate(path) {
+  let parent = null, key = null, cur = S;
+  for (const seg of path) {
+    parent = cur;
+    key = seg[0] === '#' ? cur.findIndex((x) => x.id === seg.slice(1)) : seg;
+    cur = parent?.[key];
+  }
+  return { parent, key, value: cur };
+}
+function setLocal(path, value) { const r = locate(path); if (r.parent && r.key !== -1) r.parent[r.key] = value; }
+function adopt(data) {
+  if (!data.state) return;
+  S = data.state; names = data.users || names;
+  for (const p of pending.values()) setLocal(p.path, p.value);
+}
+async function send(ops, { render: doRender = true } = {}) {
+  try { adopt(await api('POST', 'ops', { ops })); lastSaved = Date.now(); }
+  catch (e) { if (e.data) adopt(e.data); toast(e.message); }
+  if (doRender) render(); else { updateSums(); markSaved(); }
+}
+function queue(path, value, now) {
+  const k = JSON.stringify(path);
+  const prev = pending.get(k);
+  if (prev) clearTimeout(prev.timer);
+  const fire = () => { pending.delete(k); send([{ path, value }], { render: false }); };
+  pending.set(k, { path, value, timer: setTimeout(fire, now ? 0 : 700) });
+}
+function markSaved() {
+  const el = document.querySelector('.saved');
+  if (el) el.textContent = '✓ Saved';
+}
+async function poll() {
+  if (!me || document.hidden) return;
+  try {
+    const data = await api('GET', 'state?v=' + (S ? S.version : ''));
+    if (data.state) {
+      adopt(data);
+      const a = document.activeElement;
+      if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $app.contains(a)) pendingRender = true;
+      else render();
+    }
+  } catch {}
+}
+function schedulePoll() {
+  clearTimeout(schedulePoll.t);
+  schedulePoll.t = setTimeout(async () => { await poll(); schedulePoll(); }, S?.analysis?.status === 'running' ? 2500 : 7000);
+}
+
+// ---------- maths ----------
+function menuTotal(h, m, guests = num(S.settings.guests)) {
+  const price = num(m.pricePerGuest);
+  if (!price || !guests) return null;
+  const billable = Math.max(guests, num(h.minGuests) || 0);
+  let t = price * billable;
+  if (h.taxIncluded === false) { t *= 1 + (num(h.serviceCharge) || 0) / 100; t *= 1 + (num(h.salesTax) || 0) / 100; }
+  return Math.round(t + (num(h.hallFee) || 0));
+}
+function findMenu(menuId) {
+  for (const h of S.hotels) for (const m of h.menus) if (m.id === menuId) return { h, m };
+  return null;
+}
+function chosen() { return S.selectedMenu ? findMenu(S.selectedMenu) : null; }
+function totals() {
+  const cats = S.categories.map((c) => ({
+    id: c.id, name: c.name, icon: c.icon,
+    cost: c.items.reduce((a, i) => a + (num(i.cost) || 0), 0),
+    paid: c.items.reduce((a, i) => a + (num(i.paid) || 0), 0),
+    filled: c.items.filter((i) => num(i.cost) != null).length, count: c.items.length,
+  }));
+  const ch = chosen();
+  const hotel = ch ? menuTotal(ch.h, ch.m) : null;
+  const items = cats.reduce((a, c) => a + c.cost, 0);
+  const paid = cats.reduce((a, c) => a + c.paid, 0) + (num(S.settings.hotelPaid) || 0);
+  const grand = items + (hotel || 0);
+  return { cats, hotel, items, paid, grand, budget: num(S.settings.budget), guests: num(S.settings.guests) };
+}
+function setText(sel, txt) { document.querySelectorAll(sel).forEach((e) => { e.textContent = txt; }); }
+function updateSums() {
+  if (!S) return;
+  const t = totals();
+  setText('[data-sum=grand]', fmt(t.grand));
+  setText('[data-sum=paid]', fmt(t.paid));
+  setText('[data-sum=left]', fmt(t.grand - t.paid));
+  setText('[data-sum=hotel]', jod(t.hotel));
+  setText('[data-sum=perguest]', t.guests ? fmt(t.grand / t.guests) : '—');
+  for (const c of t.cats) {
+    setText(`[data-sum="cat:${c.id}"]`, jod(c.cost));
+    setText(`[data-sum="catsub:${c.id}"]`, `${c.filled} of ${c.count} priced`);
+  }
+  for (const h of S.hotels) for (const m of h.menus) setText(`[data-sum="menu:${m.id}"]`, jod(menuTotal(h, m)));
+  const b = document.querySelector('[data-sum=budgetbar]');
+  if (b) { const pct = t.budget ? Math.min(100, (t.grand / t.budget) * 100) : 0; b.style.width = pct + '%'; b.classList.toggle('over', !!t.budget && t.grand > t.budget); }
+  setText('[data-sum=budgetnote]', budgetNote(t));
+}
+function budgetNote(t) {
+  if (!t.budget) return 'Set a budget to track against it';
+  const d = t.budget - t.grand;
+  return d >= 0 ? `${fmt(d)} JOD under your ${fmt(t.budget)} budget` : `${fmt(-d)} JOD over your ${fmt(t.budget)} budget`;
+}
+
+// ---------- login ----------
+const RINGS = '<svg class="rings" viewBox="0 0 64 44" fill="none" stroke="#b08a4f" stroke-width="3"><circle cx="24" cy="22" r="15"/><circle cx="40" cy="22" r="15"/></svg>';
+function renderLogin(err = '') {
+  let who = localStorage.getItem('who') || 'yazan';
+  $app.innerHTML = `<div class="login"><form class="login-card" autocomplete="on">
+    ${RINGS}<h1>Yazan <i>&amp;</i> Jude</h1><p class="sub">Our wedding, planned together</p>
+    <div class="who" role="group" aria-label="Who is signing in?">
+      <button type="button" data-who="yazan">Yazan</button><button type="button" data-who="jude">Jude</button></div>
+    <input type="text" name="username" autocomplete="username" hidden>
+    <input type="password" name="password" placeholder="Password" autocomplete="current-password" required aria-label="Password">
+    <p class="err">${esc(err)}</p>
+    <button class="btn block">Sign in</button></form></div>`;
+  const form = $app.querySelector('form');
+  const paint = () => { form.querySelectorAll('[data-who]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.who === who)); form.username.value = who; };
+  paint();
+  form.addEventListener('click', (e) => { const b = e.target.closest('[data-who]'); if (b) { who = b.dataset.who; paint(); form.password.focus(); } });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    form.querySelector('.btn').disabled = true;
+    try {
+      await api('POST', 'login', { user: who, password: form.password.value });
+      localStorage.setItem('who', who);
+      await boot();
+    } catch (ex) { renderLogin(ex.message); }
+  });
+}
+
+// ---------- shell ----------
+const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study']];
+function countdown() {
+  if (!S.settings.date) return '';
+  const d = Math.ceil((new Date(S.settings.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const nice = new Date(S.settings.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return d > 0 ? `${nice} · ${d} days to go` : d === 0 ? 'Today is the day' : nice;
+}
+function render() {
+  if (!me || !S) return;
+  pendingRender = false;
+  const y = window.scrollY;
+  $app.innerHTML = `<header class="top"><div class="top-in">
+    <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
+      <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
+    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</nav>
+  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy }[tab] || vOverview)()}</main>`;
+  updateSums();
+  window.scrollTo(0, y);
+}
+
+// ---------- overview ----------
+const PALETTE = ['#1f3a34', '#b08a4f', '#7f9f8f', '#d9b77c', '#c98f7f', '#4f7468', '#e3cfa6', '#93594c', '#a9c0b5', '#6f5425', '#d8b4a8'];
+function donut(parts, total) {
+  if (!total) return '<svg class="donut" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#ece5d6" stroke-width="5"/></svg>';
+  let off = 25, out = '';
+  parts.forEach((p) => { const pct = (p.value / total) * 100; out += `<circle cx="21" cy="21" r="15.9" fill="none" stroke="${p.color}" stroke-width="5" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${off}"><title>${esc(p.name)}: ${fmt(p.value)} JOD</title></circle>`; off -= pct; });
+  return `<svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Spending by category">${out}<text x="21" y="20.5" text-anchor="middle" font-family="Cormorant Garamond, serif" font-size="5.6" font-weight="600" fill="#1d2b27">${fmt(total)}</text><text x="21" y="25" text-anchor="middle" font-size="2.6" fill="#6d7a74">JOD total</text></svg>`;
+}
+function vOverview() {
+  const t = totals(), ch = chosen();
+  const parts = [...(t.hotel ? [{ name: 'Hotel dinner', value: t.hotel }] : []), ...t.cats.filter((c) => c.cost > 0).map((c) => ({ name: c.name, value: c.cost }))]
+    .sort((a, b) => b.value - a.value).map((p, i) => ({ ...p, color: PALETTE[i % PALETTE.length] }));
+  return `
+  <div class="section-head"><h2>Welcome back, ${esc(me.name)}</h2></div>
+  <div class="card grid g3" style="margin-bottom:16px">
+    <label class="field"><span>Wedding date</span><input class="in" type="date" value="${esc(S.settings.date || '')}" data-path="${P('settings', 'date')}" data-type="text"></label>
+    <label class="field"><span>Guests</span><div class="money plain"><input class="in" type="number" inputmode="numeric" min="0" value="${esc(S.settings.guests ?? '')}" data-path="${P('settings', 'guests')}" data-type="num"></div></label>
+    <label class="field"><span>Total budget</span><div class="money"><input class="in" type="number" inputmode="decimal" min="0" placeholder="0" value="${esc(S.settings.budget ?? '')}" data-path="${P('settings', 'budget')}" data-type="num"></div></label>
+  </div>
+  <div class="grid g3">
+    <div class="card stat"><div class="k">Planned so far</div><div class="v"><span data-sum="grand"></span><small>JOD</small></div>
+      <div class="bar"><i data-sum="budgetbar"></i></div><div class="s" data-sum="budgetnote"></div></div>
+    <div class="card stat"><div class="k">Paid</div><div class="v"><span data-sum="paid"></span><small>JOD</small></div>
+      <div class="s"><span data-sum="left"></span> JOD still to pay</div></div>
+    <div class="card stat"><div class="k">Cost per guest, all in</div><div class="v"><span data-sum="perguest"></span><small>JOD</small></div>
+      <div class="s">Everything divided by your guest count</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3 style="margin-bottom:14px">Where the money goes</h3>
+      ${parts.length ? `<div class="donut-wrap">${donut(parts, t.grand)}<div class="legend">${parts.map((p) => `<div><i style="background:${p.color}"></i>${esc(p.name)}<b>${fmt(p.value)}</b></div>`).join('')}</div></div>`
+        : '<p class="muted">Nothing priced yet. Open <b>Expenses</b> and type a cost into any box, or add your hotels in <b>Hotels &amp; Menus</b>.</p>'}
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="hotel-line"><div class="emo">🏨</div><div style="flex:1;min-width:160px">
+        <div class="stat"><div class="k">Hotel &amp; menu</div></div>
+        ${ch ? `<h3>${esc(ch.h.name || 'Hotel')}</h3><div class="muted small">${esc(ch.m.name || 'Menu')} · ${fmt(num(ch.m.pricePerGuest))} JOD per guest · <b data-sum="hotel"></b></div>`
+          : '<h3>Not chosen yet</h3><div class="muted small">Upload the hotel menus and let the study recommend one.</div>'}
+        </div><button class="btn ghost sm" data-tab="${ch ? 'study' : 'hotels'}">${ch ? 'See study' : 'Add hotels'}</button></div></div>
+      <div class="card"><h3 style="margin-bottom:12px">Recent changes</h3>
+        ${(S.activity || []).length ? `<div class="feed">${S.activity.slice(0, 7).map((a) => `<div><span class="pill ${a.user === 'jude' ? 'blush' : 'green'}">${esc(names[a.user] || a.user)}</span><span>${esc(a.text)}</span><time>${ago(a.at)}</time></div>`).join('')}</div>`
+          : '<p class="muted small">Changes either of you make will show up here.</p>'}
+        ${S.updatedBy ? `<p class="muted small" style="margin-top:12px">Last edit by ${esc(names[S.updatedBy] || S.updatedBy)}, ${ago(S.updatedAt)}.</p>` : ''}
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">How weddings in Jordan usually go</h3>
+    <p class="small">The checklist in <b>Expenses</b> follows the usual order: the <span class="ar">جاهة</span> (jaha) and engagement, katb el-kitab, the henna night and the groom's evening, then the wedding day itself, which for most couples in Amman is a hotel dinner priced per guest, opened by a <span class="ar">زفّة</span> (zaffeh) and built around the kosha, flowers, lights, a DJ and photography. Mahr and gold are agreed between the families and sit in their own section.</p>
+    <p class="small muted" style="margin-top:8px">For reference, published Amman hotel packages we found ranged from about 30 JOD per guest (Amman Rotana, Marriott listing) to 39–65 JOD (Four Seasons tiers), some with weekend minimums of 250–500 guests. Listings can be out of date, and many hotels quote before service charge and sales tax, so always ask whether a price is net.</p>
+  </div>`;
+}
+
+// ---------- expenses ----------
+function moneyIn(path, value, cls = '', ph = '0', label = '') {
+  return `<div class="money ${cls}"><input class="in" type="number" inputmode="decimal" min="0" step="any" placeholder="${ph}" value="${esc(value ?? '')}" data-path="${path}" data-type="num" aria-label="${esc(label)}"></div>`;
+}
+function vItem(c, it) {
+  const base = ['categories', '#' + c.id, 'items', '#' + it.id];
+  const open = openMore.has(it.id);
+  const best = (it.quotes || []).filter((q) => num(q.price) != null).sort((a, b) => num(a.price) - num(b.price))[0];
+  return `<div class="row">
+    <div class="nm">${it.custom
+      ? `<input class="in" value="${esc(it.name)}" placeholder="Item name" data-path="${P(...base, 'name')}" data-type="text" aria-label="Item name">`
+      : `<b>${esc(it.name)}</b> <span class="ar">${esc(it.ar || '')}</span>${it.hint ? `<div class="hint">${esc(it.hint)}</div>` : ''}`}
+      ${it.vendor && !open ? `<div class="hint">with ${esc(it.vendor)}</div>` : ''}</div>
+    ${moneyIn(P(...base, 'cost'), it.cost, '', '0', it.name + ' cost')}
+    <div class="paid">${moneyIn(P(...base, 'paid'), it.paid, '', '0', it.name + ' paid')}</div>
+    <button class="icon-btn" data-act="more" data-id="${it.id}" aria-expanded="${open}" title="Vendor, notes and quotes">${open ? '▴' : '▾'}</button>
+    <button class="icon-btn del" data-act="del" data-path="${P(...base)}" data-what="${esc(it.name || 'this item')}" title="Remove">✕</button>
+    ${open ? `<div class="more">
+      <div class="grid g3">
+        <label class="field"><span>Vendor</span><input class="in" value="${esc(it.vendor || '')}" placeholder="Who is doing it" data-path="${P(...base, 'vendor')}" data-type="text"></label>
+        <label class="field"><span>Paid so far</span>${moneyIn(P(...base, 'paid'), it.paid)}</label>
+        <label class="field"><span>Notes</span><input class="in" value="${esc(it.notes || '')}" placeholder="Deposit date, what's included…" data-path="${P(...base, 'notes')}" data-type="text"></label>
+      </div>
+      <div><div class="field"><span>Compare quotes</span></div><div class="quotes" style="margin-top:6px">
+        ${(it.quotes || []).map((q) => `<div class="quote ${best && best.id === q.id && it.quotes.length > 1 ? 'best' : ''}">
+          <input class="in" value="${esc(q.vendor || '')}" placeholder="Vendor name" data-path="${P(...base, 'quotes', '#' + q.id, 'vendor')}" data-type="text" aria-label="Vendor">
+          ${moneyIn(P(...base, 'quotes', '#' + q.id, 'price'), q.price, '', '0', 'Quote price')}
+          <input class="in qnote" value="${esc(q.note || '')}" placeholder="What's included" data-path="${P(...base, 'quotes', '#' + q.id, 'note')}" data-type="text" aria-label="Quote note">
+          <button class="btn ghost sm use" data-act="usequote" data-cat="${c.id}" data-item="${it.id}" data-quote="${q.id}">${best && best.id === q.id && it.quotes.length > 1 ? 'Use · lowest' : 'Use this'}</button>
+          <button class="icon-btn" data-act="del" data-path="${P(...base, 'quotes', '#' + q.id)}" data-quiet="1" title="Remove quote">✕</button></div>`).join('')}
+        <div><button class="btn ghost sm" data-act="addquote" data-path="${P(...base, 'quotes')}">+ Add a quote</button>
+        <button class="btn ghost sm" data-act="del" data-path="${P(...base)}" data-what="${esc(it.name || 'this item')}" style="float:right">Remove item</button></div>
+      </div></div></div>` : ''}
+  </div>`;
+}
+function vExpenses() {
+  const ch = chosen();
+  return `
+  <div class="section-head"><h2>Expenses</h2><div class="stat" style="text-align:right"><div class="k">Planned</div><div style="font:600 26px var(--serif)"><span data-sum="grand"></span> JOD</div></div></div>
+  <div class="card" style="margin-bottom:14px"><div class="hotel-line"><div class="emo">🍽️</div>
+    <div style="flex:1;min-width:180px"><h3>Hotel dinner</h3>
+      <div class="muted small">${ch ? `${esc(ch.h.name || 'Hotel')} · ${esc(ch.m.name || 'Menu')} · ${fmt(num(ch.m.pricePerGuest))} JOD × ${fmt(Math.max(num(S.settings.guests) || 0, num(ch.h.minGuests) || 0))} guests${ch.h.taxIncluded === false ? ' + service & tax' : ''}` : 'Choose a menu in Hotels & Menus and its total lands here automatically.'}</div></div>
+    <div style="width:132px"><div class="field"><span>Paid</span>${moneyIn(P('settings', 'hotelPaid'), S.settings.hotelPaid, '', '0', 'Hotel paid')}</div></div>
+    <div style="font-weight:600;font-size:18px" class="num" data-sum="hotel"></div>
+    <button class="btn ghost sm" data-tab="hotels">${ch ? 'Change' : 'Choose'}</button></div></div>
+  <div class="grid">
+  ${S.categories.map((c) => `<details class="card cat" data-cat="${c.id}" ${openCats.has(c.id) ? 'open' : ''}>
+    <summary><div class="emo">${esc(c.icon || '✨')}</div><div class="ttl"><h3>${esc(c.name)}</h3><span class="ar">${esc(c.ar || '')}</span></div>
+      <div class="sum"><span data-sum="cat:${c.id}"></span><small data-sum="catsub:${c.id}"></small></div><span class="chev">▸</span></summary>
+    <div class="cat-body">${c.note ? `<div class="cat-note">${esc(c.note)}</div>` : ''}
+      <div class="row row-head"><span>Item</span><span>Cost</span><span>Paid</span><span></span><span></span></div>
+      ${c.items.map((it) => vItem(c, it)).join('')}
+      <div class="addrow"><button class="btn ghost sm" data-act="additem" data-cat="${c.id}">+ Add an item</button>
+      ${c.custom ? `<button class="btn ghost sm" data-act="del" data-path="${P('categories', '#' + c.id)}" data-what="the section ${esc(c.name)}" style="float:right">Remove section</button>` : ''}</div>
+    </div></details>`).join('')}
+  </div>
+  <div style="margin-top:16px"><button class="btn ghost" data-act="addcat">+ Add a section</button></div>`;
+}
+
+// ---------- hotels ----------
+function vMenu(h, m) {
+  const base = ['hotels', '#' + h.id, 'menus', '#' + m.id];
+  const isChosen = S.selectedMenu === m.id;
+  const f = m.file;
+  return `<div class="menu ${isChosen ? 'chosen' : ''}">
+    <div class="menu-head"><input class="in" value="${esc(m.name || '')}" placeholder="Menu name, e.g. Gold" data-path="${P(...base, 'name')}" data-type="text" aria-label="Menu name">
+      <button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="this menu" title="Remove menu">✕</button></div>
+    <label class="field"><span>Price per guest</span>${moneyIn(P(...base, 'pricePerGuest'), m.pricePerGuest, '', 'from the menu')}</label>
+    ${f ? `<div class="filechip">${f.type.startsWith('image/') ? `<img class="thumb" src="api/file/${f.id}" alt="">` : '<span class="thumb">PDF</span>'}
+        <a href="api/file/${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a>
+        <label class="btn ghost sm" style="cursor:pointer">Replace<input type="file" accept="application/pdf,image/*" hidden data-upload data-hotel="${h.id}" data-menu="${m.id}"></label></div>
+        <div class="small muted">${m.extracted ? `✓ Read by the study${m.extracted.counts ? ` · ${m.extracted.counts.main_dishes} mains, ${m.extracted.counts.cold_mezza + m.extracted.counts.hot_mezza} mezza` : ''}` : 'Will be read when you run the study'}</div>`
+      : `<label class="drop" data-drop data-hotel="${h.id}" data-menu="${m.id}"><b>Upload the menu</b>PDF or photo · tap or drop here<input type="file" accept="application/pdf,image/*" data-upload data-hotel="${h.id}" data-menu="${m.id}"></label>`}
+    <div class="tot"><span>Total for your guests</span><b data-sum="menu:${m.id}"></b></div>
+    <button class="btn ${isChosen ? 'gold' : 'ghost'} sm" data-act="choose" data-menu="${m.id}">${isChosen ? '✓ Chosen for the budget' : 'Choose this menu'}</button>
+  </div>`;
+}
+function vHotels() {
+  const withFiles = S.hotels.flatMap((h) => h.menus).filter((m) => m.file || num(m.pricePerGuest)).length;
+  return `
+  <div class="section-head"><div style="flex:1"><h2>Hotels &amp; Menus</h2><p class="muted">Add each hotel, upload up to three menus for it, then run the study.</p></div>
+    <label class="field" style="width:110px"><span>Guests</span><input class="in" type="number" inputmode="numeric" min="0" value="${esc(S.settings.guests ?? '')}" data-path="${P('settings', 'guests')}" data-type="num"></label>
+    <button class="btn gold" data-act="analyze" ${withFiles ? '' : 'disabled'}>✦ Run the menu study</button></div>
+  <div class="grid">
+  ${S.hotels.map((h) => { const base = ['hotels', '#' + h.id]; return `<div class="card hotel">
+    <div class="hotel-top">
+      <label class="field"><span>Hotel</span><input class="in name" value="${esc(h.name || '')}" placeholder="Hotel name" data-path="${P(...base, 'name')}" data-type="text"></label>
+      <label class="field hall"><span>Hall / area</span><input class="in" value="${esc(h.hall || '')}" placeholder="Ballroom, 5th Circle…" data-path="${P(...base, 'hall')}" data-type="text"></label>
+      <button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="${esc(h.name || 'this hotel')} and its menus" title="Remove hotel">✕</button>
+    </div>
+    <div class="hotel-terms">
+      <label class="field"><span>Prices include tax &amp; service?</span><select class="in" data-path="${P(...base, 'taxIncluded')}" data-type="bool3">
+        <option value="" ${h.taxIncluded == null ? 'selected' : ''}>Not sure yet</option><option value="true" ${h.taxIncluded === true ? 'selected' : ''}>Yes, net price</option><option value="false" ${h.taxIncluded === false ? 'selected' : ''}>No, added on top (++)</option></select></label>
+      <label class="field"><span>Service charge</span>${moneyIn(P(...base, 'serviceCharge'), h.serviceCharge, 'pct', '—')}</label>
+      <label class="field"><span>Sales tax</span>${moneyIn(P(...base, 'salesTax'), h.salesTax, 'pct', '—')}</label>
+      <label class="field"><span>Hall or extra fee</span>${moneyIn(P(...base, 'hallFee'), h.hallFee)}</label>
+      <label class="field"><span>Minimum guests</span><div class="money plain"><input class="in" type="number" inputmode="numeric" min="0" placeholder="—" value="${esc(h.minGuests ?? '')}" data-path="${P(...base, 'minGuests')}" data-type="num"></div></label>
+      <label class="field" style="grid-column:1/-1"><span>Notes for the study</span><input class="in" value="${esc(h.notes || '')}" placeholder="What they offered verbally, what you liked, date availability…" data-path="${P(...base, 'notes')}" data-type="text"></label>
+    </div>
+    <div class="menus">${h.menus.map((m) => vMenu(h, m)).join('')}
+      ${h.menus.length < 3 ? `<button class="menu add" data-act="addmenu" data-hotel="${h.id}">+ Add menu ${h.menus.length + 1} of 3</button>` : ''}</div>
+  </div>`; }).join('')}
+  </div>
+  ${S.hotels.length ? '' : `<div class="card empty"><h3>No hotels yet</h3><p>Start with the first hotel you visited. You can add as many as you like and compare them all side by side.</p></div>`}
+  <div style="margin-top:16px"><button class="btn" data-act="addhotel">+ Add a hotel</button></div>`;
+}
+
+// ---------- study ----------
+function label(menuId) {
+  const f = findMenu(menuId);
+  return f ? { hotel: f.h.name || 'Hotel', menu: f.m.name || 'Menu', full: `${f.h.name || 'Hotel'} — ${f.m.name || 'Menu'}`, ...f } : null;
+}
+const ul = (arr) => (arr && arr.length ? `<ul class="list">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+function scoreBar(name, v) {
+  return `<div class="score"><div><span>${name}</span><b>${Number(v).toFixed(1)}</b></div><div class="bar"><i style="width:${Math.max(0, Math.min(10, v)) * 10}%"></i></div></div>`;
+}
+function vStudy() {
+  const a = S.analysis;
+  const head = (extra = '') => `<div class="section-head"><div style="flex:1"><h2>Menu Study</h2>${extra}</div><button class="btn gold" data-act="analyze" ${a && a.status === 'running' ? 'disabled' : ''}>✦ ${a && a.result ? 'Run again' : 'Run the menu study'}</button></div>`;
+  if (a && a.status === 'running') return head() + `<div class="card empty"><div class="spinner"></div><h3>${esc(a.step || 'Working…')}</h3><p>Reading every menu and comparing dishes and prices. This usually takes one to three minutes. You can leave this page; it keeps going.</p></div>`;
+  const err = a && a.status === 'error' ? `<div class="notice" style="margin-bottom:14px">The last run did not finish: ${esc(a.error)}</div>` : '';
+  if (!a || !a.result) return head() + err + `<div class="card empty"><h3>Your study will appear here</h3><p>Add your hotels and upload their menus in <b>Hotels &amp; Menus</b>. The study reads every menu, compares the dishes and the price per guest, and tells you which option is the best for the money.</p><button class="btn ghost" data-tab="hotels">Go to Hotels &amp; Menus</button></div>`;
+
+  const r = a.result;
+  const rows = r.ranking.slice().sort((x, y) => x.rank - y.rank).map((x) => ({ ...x, L: label(x.menu_id) })).filter((x) => x.L);
+  const stale = S.hotels.flatMap((h) => h.menus).some((m) => (m.file && (!m.extracted || m.extracted.fileId !== m.file.id)) || ((m.file || num(m.pricePerGuest)) && !(a.menuIds || []).includes(m.id))) || (num(S.settings.guests) || 0) !== a.guests;
+  const best = label(r.best_overall.menu_id);
+  const totalsList = rows.map((x) => ({ ...x, total: menuTotal(x.L.h, x.L.m) })).filter((x) => x.total);
+  const maxT = Math.max(1, ...totalsList.map((x) => x.total)), minT = Math.min(...totalsList.map((x) => x.total));
+  const COLS = [['cold_mezza', 'Cold mezza'], ['hot_mezza', 'Hot mezza'], ['salads', 'Salads'], ['soups', 'Soups'], ['main_dishes', 'Mains'], ['live_stations', 'Live stations'], ['desserts', 'Desserts']];
+  const withCounts = rows.filter((x) => x.L.m.extracted && x.L.m.extracted.counts);
+  const colMax = Object.fromEntries(COLS.map(([k]) => [k, Math.max(0, ...withCounts.map((x) => x.L.m.extracted.counts[k] || 0))]));
+  const award = (title, pick) => { const L = label(pick.menu_id); return L ? `<div class="card award"><span class="eyebrow">${title}</span><h3>${esc(L.hotel)}</h3><span class="pill">${esc(L.menu)}</span><p class="small" style="margin-top:6px">${esc(pick.why)}</p></div>` : ''; };
+
+  return head(`<p class="muted">Run by ${esc(names[a.by] || a.by)} ${ago(a.at)} for ${fmt(a.guests)} guests.</p>`) + err +
+  (stale ? '<div class="notice gold" style="margin-bottom:14px">Menus, prices or the guest count changed since this study. Run it again to refresh the recommendation.</div>' : '') + `
+  <div class="card hero"><span class="eyebrow">Our recommendation</span><h2>${esc(r.headline)}</h2><p>${esc(r.summary)}</p>
+    ${best ? `<div class="facts"><div><b>${esc(best.hotel)}</b><span>${esc(best.menu)}</span></div><div><b>${fmt(num(best.m.pricePerGuest))} JOD</b><span>per guest</span></div><div><b>${jod(menuTotal(best.h, best.m))}</b><span>for ${fmt(num(S.settings.guests))} guests</span></div>
+      <div style="align-self:center"><button class="btn gold" data-act="choose" data-menu="${best.m.id}">${S.selectedMenu === best.m.id ? '✓ In your budget' : 'Use this in our budget'}</button></div></div>` : ''}</div>
+  <div class="grid g3" style="margin-top:16px">${award('Best overall', r.best_overall)}${award('Best value', r.best_value)}${award('Best food', r.best_food)}</div>
+
+  ${totalsList.length ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Total cost for ${fmt(num(S.settings.guests))} guests</h3>
+    ${totalsList.slice().sort((x, y) => x.total - y.total).map((x) => `<div class="hbar ${x.total === minT ? 'low' : ''}"><span>${esc(x.L.full)}</span><div class="trk"><i style="width:${(x.total / maxT) * 100}%"></i></div><b>${jod(x.total)}</b></div>`).join('')}
+    <p class="small muted" style="margin-top:8px">Includes service charge, sales tax, minimum guest numbers and hall fees where you entered them.</p></div>` : ''}
+
+  <div class="section-head"><h2>Ranking</h2></div>
+  <div class="grid">${rows.map((x, i) => { const ex = x.L.m.extracted; return `<div class="card rank ${i === 0 ? 'first' : ''}"><div class="n">${x.rank}</div><div>
+    <div class="rank-head"><h3>${esc(x.L.hotel)} <span class="pill">${esc(x.L.menu)}</span></h3><span class="price">${num(x.L.m.pricePerGuest) ? fmt(num(x.L.m.pricePerGuest)) + ' JOD / guest' : 'No price yet'} · ${jod(menuTotal(x.L.h, x.L.m))}</span></div>
+    <div class="scores">${scoreBar('Overall', x.overall_score)}${scoreBar('Food', x.food_score)}${scoreBar('Variety', x.variety_score)}${scoreBar('Value', x.value_score)}</div>
+    <p>${esc(x.verdict)}</p>
+    <div class="pc"><div class="pro"><h4>Strengths</h4>${ul(x.strengths)}</div><div class="con"><h4>Weaknesses</h4>${ul(x.weaknesses)}</div></div>
+    ${ex ? `<details class="dishes" style="margin-top:10px"><summary>What's on this menu</summary>
+      ${(ex.courses || []).map((c) => `<div class="course"><b>${esc(c.course)}</b>${esc(c.items.join(' · '))}</div>`).join('')}
+      ${ex.beverages?.length ? `<div class="course"><b>Drinks</b>${esc(ex.beverages.join(' · '))}</div>` : ''}
+      ${ex.inclusions?.length ? `<div class="course"><b>Included</b>${esc(ex.inclusions.join(' · '))}</div>` : ''}
+      ${ex.conditions?.length ? `<div class="course"><b>Conditions</b>${esc(ex.conditions.join(' · '))}</div>` : ''}
+      ${ex.reading_notes ? `<div class="course"><b>Double-check with the hotel</b>${esc(ex.reading_notes)}</div>` : ''}</details>` : ''}
+    <div style="margin-top:12px"><button class="btn ${S.selectedMenu === x.L.m.id ? 'gold' : 'ghost'} sm" data-act="choose" data-menu="${x.L.m.id}">${S.selectedMenu === x.L.m.id ? '✓ Chosen for the budget' : 'Choose this menu'}</button></div>
+  </div></div>`; }).join('')}</div>
+
+  ${withCounts.length ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Dish count, side by side</h3><div class="tbl-wrap"><table>
+    <thead><tr><th>Menu</th><th>JOD / guest</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead>
+    <tbody>${withCounts.map((x) => `<tr><td>${esc(x.L.full)}</td><td>${fmt(num(x.L.m.pricePerGuest))}</td>${COLS.map(([k]) => { const v = x.L.m.extracted.counts[k] || 0; return `<td class="${v && v === colMax[k] && withCounts.length > 1 ? 'top' : ''}">${v}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3 style="margin-bottom:10px">What really separates them</h3><div class="diff">${r.key_differences.map((d) => `<div><b>${esc(d.topic)}</b><span class="small">${esc(d.detail)}</span></div>`).join('')}</div></div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><h3>Ask for this when you negotiate</h3>${ul(r.negotiation_tips)}</div>
+      <div class="card"><h3>Questions to ask the hotels</h3>${ul(r.questions_to_ask)}</div>
+    </div>
+  </div>
+  ${r.caveats?.length ? `<div class="card" style="margin-top:16px"><h3>Keep in mind</h3>${ul(r.caveats)}<p class="small muted" style="margin-top:10px">This study is written by AI from the files you uploaded. Confirm prices and terms with the hotel before you sign.</p></div>` : ''}`;
+}
+
+// ---------- uploads ----------
+function shrink(file) {
+  return new Promise((resolve) => {
+    if (!file.type.startsWith('image/')) return resolve(file);
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 2200, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => resolve(b || file), 'image/jpeg', 0.86);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+async function upload(file, hotel, menu) {
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024 && !file.type.startsWith('image/')) return toast('That file is over 20 MB. Please upload a smaller PDF.');
+  toast('Uploading ' + file.name + '…', 30000);
+  try {
+    const blob = await shrink(file);
+    adopt(await api('PUT', `upload?hotel=${hotel}&menu=${menu}`, blob, { 'X-Filename': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' }));
+    toast('Menu uploaded');
+  } catch (e) { toast(e.message, 5000); }
+  render();
+}
+
+// ---------- events ----------
+function readInput(el) {
+  if (el.dataset.type === 'num') return num(el.value);
+  if (el.dataset.type === 'bool3') return el.value === '' ? null : el.value === 'true';
+  return el.value;
+}
+$app.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.path) return;
+  const path = JSON.parse(el.dataset.path), value = readInput(el);
+  setLocal(path, value); updateSums();
+  const s = document.querySelector('.saved'); if (s) s.textContent = 'Saving…';
+  queue(path, value, el.tagName === 'SELECT' || el.type === 'date');
+});
+$app.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.matches('[data-upload]')) return upload(el.files[0], el.dataset.hotel, el.dataset.menu);
+  if (el.dataset && el.dataset.path) queue(JSON.parse(el.dataset.path), readInput(el), true);
+});
+$app.addEventListener('focusout', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (pendingRender && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render();
+}, 250));
+$app.addEventListener('toggle', (e) => {
+  const d = e.target.closest && e.target.closest('details[data-cat]');
+  if (!d || e.target !== d) return;
+  d.open ? openCats.add(d.dataset.cat) : openCats.delete(d.dataset.cat);
+  localStorage.setItem('openCats', JSON.stringify([...openCats]));
+}, true);
+for (const ev of ['dragover', 'dragleave', 'drop']) $app.addEventListener(ev, (e) => {
+  const d = e.target.closest && e.target.closest('[data-drop]');
+  if (!d) return;
+  e.preventDefault();
+  d.classList.toggle('over', ev === 'dragover');
+  if (ev === 'drop') upload(e.dataTransfer.files[0], d.dataset.hotel, d.dataset.menu);
+});
+$app.addEventListener('click', async (e) => {
+  const tb = e.target.closest('[data-tab]');
+  if (tb) { tab = tb.dataset.tab; localStorage.setItem('tab', tab); render(); window.scrollTo(0, 0); return; }
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act, who = me.name;
+  if (act === 'more') { openMore.has(b.dataset.id) ? openMore.delete(b.dataset.id) : openMore.add(b.dataset.id); return render(); }
+  if (act === 'del') {
+    if (!b.dataset.quiet && !confirm(`Remove ${b.dataset.what}?`)) return;
+    const path = JSON.parse(b.dataset.path);
+    if (S.selectedMenu && path[0] === 'hotels') {
+      const gone = locate(path).value;
+      const ids = gone.menus ? gone.menus.map((m) => m.id) : [gone.id];
+      if (ids.includes(S.selectedMenu)) return send([{ path: ['selectedMenu'], value: null }, { op: 'del', path }]);
+    }
+    return send([{ op: 'del', path, log: b.dataset.quiet ? '' : `removed ${b.dataset.what}` }]);
+  }
+  if (act === 'additem') {
+    const nid = rid(); openMore.delete(nid);
+    await send([{ op: 'push', path: ['categories', '#' + b.dataset.cat, 'items'], value: { id: nid, name: '', ar: '', hint: '', cost: null, paid: null, vendor: '', notes: '', quotes: [], custom: true } }]);
+    const els = $app.querySelectorAll(`details[data-cat="${b.dataset.cat}"] .row .nm input`); els[els.length - 1]?.focus();
+    return;
+  }
+  if (act === 'addcat') {
+    const name = prompt('Name of the new section'); if (!name) return;
+    const cid = rid(); openCats.add(cid);
+    return send([{ op: 'push', path: ['categories'], value: { id: cid, name: name.slice(0, 60), ar: '', icon: '✨', note: '', custom: true, items: [] }, log: `added the section ${name.slice(0, 60)}` }]);
+  }
+  if (act === 'addquote') return send([{ op: 'push', path: JSON.parse(b.dataset.path), value: { id: rid(), vendor: '', price: null, note: '' } }]);
+  if (act === 'usequote') {
+    const base = ['categories', '#' + b.dataset.cat, 'items', '#' + b.dataset.item];
+    const it = locate(base).value, q = it.quotes.find((x) => x.id === b.dataset.quote);
+    if (num(q.price) == null) return toast('Enter a price for this quote first');
+    toast(`${it.name || 'Item'} set to ${fmt(num(q.price))} JOD`);
+    return send([{ path: [...base, 'cost'], value: num(q.price) }, { path: [...base, 'vendor'], value: q.vendor || '', log: `chose ${q.vendor || 'a quote'} for ${it.name || 'an item'}` }]);
+  }
+  if (act === 'addhotel') {
+    await send([{ op: 'push', path: ['hotels'], value: { id: rid(), name: '', hall: '', notes: '', taxIncluded: null, serviceCharge: null, salesTax: null, hallFee: null, minGuests: null, menus: [{ id: rid(), name: 'Menu 1', pricePerGuest: null, file: null, extracted: null }] }, log: 'added a hotel' }]);
+    const els = $app.querySelectorAll('.hotel .in.name'); els[els.length - 1]?.focus();
+    return;
+  }
+  if (act === 'addmenu') {
+    const h = S.hotels.find((x) => x.id === b.dataset.hotel);
+    return send([{ op: 'push', path: ['hotels', '#' + h.id, 'menus'], value: { id: rid(), name: 'Menu ' + (h.menus.length + 1), pricePerGuest: null, file: null, extracted: null } }]);
+  }
+  if (act === 'choose') {
+    const on = S.selectedMenu !== b.dataset.menu, L = label(b.dataset.menu);
+    return send([{ path: ['selectedMenu'], value: on ? b.dataset.menu : null, log: on ? `chose ${L.full} for the budget` : 'cleared the hotel choice' }]);
+  }
+  if (act === 'analyze') {
+    for (const p of pending.values()) { clearTimeout(p.timer); }
+    if (pending.size) { const ops = [...pending.values()].map(({ path, value }) => ({ path, value })); pending.clear(); await send(ops, { render: false }); }
+    try { await api('POST', 'analyze'); S.analysis = { ...(S.analysis || {}), status: 'running', step: 'Starting…' }; tab = 'study'; localStorage.setItem('tab', tab); render(); window.scrollTo(0, 0); schedulePoll(); }
+    catch (ex) { toast(ex.message); }
+    return;
+  }
+  if (act === 'account') return accountModal();
+  void who;
+});
+
+function accountModal() {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<form class="card"><h3>Signed in as ${esc(me.name)}</h3>
+    <label class="field"><span>Current password</span><input class="in" type="password" name="current" autocomplete="current-password"></label>
+    <label class="field"><span>New password</span><input class="in" type="password" name="next" autocomplete="new-password" minlength="8"></label>
+    <button class="btn">Change password</button>
+    <button type="button" class="btn ghost" data-x="logout">Sign out</button>
+    <button type="button" class="btn ghost" data-x="close">Close</button></form>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', async (e) => {
+    if (e.target === m || e.target.dataset.x === 'close') m.remove();
+    if (e.target.dataset.x === 'logout') { await api('POST', 'logout').catch(() => {}); m.remove(); me = null; S = null; renderLogin(); }
+  });
+  m.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try { await api('POST', 'password', { current: f.current.value, next: f.next.value }); m.remove(); toast('Password changed'); }
+    catch (ex) { toast(ex.message, 4000); }
+  });
+}
+
+// ---------- boot ----------
+async function boot() {
+  const who = await api('GET', 'me');
+  if (!who.user) return renderLogin();
+  me = who;
+  adopt(await api('GET', 'state'));
+  if (!localStorage.getItem('openCats') && S.categories[3]) openCats.add(S.categories[3].id);
+  render();
+  schedulePoll();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+boot().catch(() => renderLogin());
+})();
