@@ -52,7 +52,7 @@ function locate(path) {
 function setLocal(path, value) { const r = locate(path); if (r.parent && r.key !== -1) r.parent[r.key] = value; }
 function adopt(data) {
   if (!data.state) return;
-  S = data.state; names = data.users || names; aiReady = data.aiReady !== false;
+  S = data.state; if (!S.invitation) S.invitation = {}; names = data.users || names; aiReady = data.aiReady !== false;
   for (const p of pending.values()) setLocal(p.path, p.value);
 }
 const retryOps = [];
@@ -133,6 +133,7 @@ function totals() {
 function setText(sel, txt) { document.querySelectorAll(sel).forEach((e) => { e.textContent = txt; }); }
 function updateSums() {
   if (!S) return;
+  drawInvite();
   const t = totals();
   setText('[data-sum=grand]', fmt(t.grand));
   setText('[data-sum=paid]', fmt(t.paid));
@@ -182,7 +183,7 @@ function renderLogin(err = '') {
 }
 
 // ---------- shell ----------
-const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study']];
+const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study'], ['invitation', 'Invitation']];
 function countdown() {
   if (!S.settings.date) return '';
   const d = Math.ceil((new Date(S.settings.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -197,7 +198,7 @@ function render() {
     <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
       <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</nav>
-  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy }[tab] || vOverview)()}</main>`;
+  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, invitation: vInvitation }[tab] || vOverview)()}</main>`;
   updateSums();
   window.scrollTo(0, y);
 }
@@ -448,6 +449,182 @@ function vStudy() {
   <p class="small muted" style="margin-top:14px">Written by AI from the files you uploaded. Confirm prices and terms with the hotel before you sign.</p>`;
 }
 
+// ---------- invitation ----------
+const INV_DEF = {
+  template: 'emerald', lang: 'both',
+  opening_ar: '', families_ar: '', intro_ar: 'نتشرّف بدعوتكم لحضور حفل زفافنا', groom_ar: 'يزن', bride_ar: 'جود',
+  date_ar: '', time_ar: '', venue_ar: '', closing_ar: 'ودامت الأفراح حليفة دياركم العامرة', note_ar: '',
+  intro_en: 'Together with their families', groom_en: 'Yazan', bride_en: 'Jude', line_en: 'request the pleasure of your company at their wedding',
+  date_en: '', time_en: '', venue_en: '', closing_en: '',
+};
+const INV_THEMES = {
+  emerald: { name: 'Emerald', bg: ['#1f3a34', '#2c5046'], ink: '#f3ead7', accent: '#d9b77c', sub: '#cfd9d3' },
+  ivory: { name: 'Ivory', bg: ['#fcf8ef', '#f4ead6'], ink: '#2b2a26', accent: '#a9834a', sub: '#6f6a5e' },
+  blush: { name: 'Blush', bg: ['#fbefea', '#f3d8cf'], ink: '#4a2f2a', accent: '#b3776a', sub: '#8a6259' },
+  navy: { name: 'Navy', bg: ['#14213d', '#20335c'], ink: '#f4efe4', accent: '#e0c08a', sub: '#c9d1e0' },
+  minimal: { name: 'Minimal', bg: ['#ffffff', '#ffffff'], ink: '#1d1d1d', accent: '#8a8a8a', sub: '#666666' },
+};
+function autoDate(lang) {
+  if (!S.settings.date) return '';
+  const d = new Date(S.settings.date + 'T12:00:00');
+  return lang === 'ar' ? d.toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function inv(k) {
+  const v = S.invitation[k];
+  if (v != null && v !== '') return v;
+  if (v === '' && !['date_ar', 'date_en', 'venue_en'].includes(k)) return '';
+  if (k === 'date_ar') return autoDate('ar');
+  if (k === 'date_en') return autoDate('en');
+  if (k === 'venue_en') { const ch = chosen(); return ch ? ch.h.name || '' : ''; }
+  return INV_DEF[k];
+}
+function invBlocks(two) {
+  const L = inv('lang'), k = two ? 0.8 : 1, out = [];
+  const AR = '"Amiri", "Noto Naskh Arabic", serif', EN = '"Cormorant Garamond", Georgia, serif';
+  const add = (t, o) => { if (t && String(t).trim()) out.push({ t: String(t).trim(), ...o, s: o.s * k }); };
+  if (L !== 'en') {
+    add(inv('opening_ar'), { f: AR, s: 40, c: 'accent', rtl: 1, gap: 26 });
+    add(inv('families_ar'), { f: AR, s: 38, c: 'ink', rtl: 1, gap: 14, w: '700' });
+    add(inv('intro_ar'), { f: AR, s: 38, c: 'sub', rtl: 1, gap: 20 });
+    add([inv('groom_ar'), inv('bride_ar')].filter(Boolean).join('  و  '), { f: '"Aref Ruqaa", "Amiri", serif', s: 124, c: 'accent', rtl: 1, gap: 26, w: '700' });
+    add(inv('date_ar'), { f: AR, s: 44, c: 'ink', rtl: 1, gap: 6, w: '700' });
+    add(inv('time_ar'), { f: AR, s: 38, c: 'ink', rtl: 1, gap: 6 });
+    add(inv('venue_ar'), { f: AR, s: 42, c: 'ink', rtl: 1, gap: 22 });
+    add(inv('closing_ar'), { f: AR, s: 34, c: 'sub', rtl: 1, gap: 8 });
+    add(inv('note_ar'), { f: AR, s: 28, c: 'sub', rtl: 1, gap: 0 });
+  }
+  if (L === 'both' && out.length) out.push({ orn: 1, s: 70 });
+  if (L !== 'ar') {
+    add(inv('intro_en'), { f: EN, s: 36, c: 'sub', gap: 16, w: 'italic 500' });
+    add([inv('groom_en'), inv('bride_en')].filter(Boolean).join(' & '), { f: '"Great Vibes", "Cormorant Garamond", cursive', s: 132, c: 'accent', gap: 20 });
+    add(inv('line_en'), { f: EN, s: 36, c: 'sub', gap: 26, w: 'italic 500' });
+    add(inv('date_en').toUpperCase(), { f: EN, s: 38, c: 'ink', gap: 8, w: '600', ls: 4 });
+    add(inv('time_en'), { f: EN, s: 36, c: 'ink', gap: 8, w: '500' });
+    add(inv('venue_en'), { f: EN, s: 42, c: 'ink', gap: 20, w: '600' });
+    add(inv('closing_en'), { f: EN, s: 32, c: 'sub', gap: 0, w: 'italic 500' });
+  }
+  return out;
+}
+function ornament(ctx, x, y, w, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - 26, y); ctx.moveTo(x + 26, y); ctx.lineTo(x + w, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x + 12, y); ctx.lineTo(x, y + 12); ctx.lineTo(x - 12, y); ctx.closePath(); ctx.fill();
+  for (const dx of [-w, w]) { ctx.beginPath(); ctx.arc(x + dx, y, 4, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawInvite() {
+  const cv = document.getElementById('invCanvas');
+  if (!cv || !S) return;
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const T = INV_THEMES[inv('template')] || INV_THEMES.emerald;
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // frame
+  ctx.strokeStyle = T.accent; ctx.lineWidth = 4; ctx.strokeRect(44, 44, W - 88, H - 88);
+  ctx.lineWidth = 1.5; ctx.strokeRect(62, 62, W - 124, H - 124);
+  if (inv('template') !== 'minimal') {
+    for (const [cx, cy] of [[62, 62], [W - 62, 62], [62, H - 62], [W - 62, H - 62]]) {
+      ctx.fillStyle = T.bg[0]; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill();
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 30, 0, 7); ctx.stroke();
+      ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.fill();
+    }
+    ornament(ctx, W / 2, 150, 150, T.accent); ornament(ctx, W / 2, H - 150, 150, T.accent);
+  }
+  // text: wrap, measure, scale to fit, centre
+  const maxW = W - 250, top = 215, avail = H - 2 * top;
+  const blocks = invBlocks(inv('lang') === 'both');
+  const font = (b, s) => `${b.w || '400'} ${s}px ${b.f}`;
+  const layout = (k) => {
+    let h = 0; const rows = [];
+    for (const b of blocks) {
+      if (b.orn) { rows.push({ orn: 1, h: b.s * k }); h += b.s * k; continue; }
+      const s = b.s * k; ctx.font = font(b, s);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (b.ls ? b.ls * k : 0) + 'px';
+      const lines = []; let cur = '';
+      for (const word of b.t.split(/\s+/)) {
+        const t = cur ? cur + ' ' + word : word;
+        if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = word; } else cur = t;
+      }
+      if (cur) lines.push(cur);
+      const lh = s * (b.rtl ? 1.55 : 1.3);
+      for (const ln of lines) { rows.push({ b, s, t: ln, h: lh }); h += lh; }
+      rows.push({ h: b.gap * k }); h += b.gap * k;
+    }
+    return { rows, h };
+  };
+  let L = layout(1);
+  if (L.h < avail * 0.7) L = layout(Math.min(1.4, (avail * 0.78) / L.h));
+  if (L.h > avail) L = layout(avail / L.h);
+  if (L.h > avail) L = layout((avail / L.h) * (avail / layout(1).h));
+  let y = top + (avail - L.h) / 2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const r of L.rows) {
+    if (r.orn) ornament(ctx, W / 2, y + r.h / 2, 110, T.accent);
+    else if (r.t) {
+      ctx.font = font(r.b, r.s); ctx.fillStyle = T[r.b.c]; ctx.direction = r.b.rtl ? 'rtl' : 'ltr';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (r.b.ls ? r.b.ls * (r.s / r.b.s) : 0) + 'px';
+      ctx.fillText(r.t, W / 2, y + r.h / 2);
+    }
+    y += r.h;
+  }
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+}
+function loadInviteFonts() {
+  if (!document.fonts) return;
+  const ar = 'يزن جود نتشرف بدعوتكم', en = 'Yazan & Jude';
+  Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', ar), document.fonts.load('400 40px "Amiri"', ar), document.fonts.load('700 40px "Amiri"', ar),
+    document.fonts.load('40px "Great Vibes"', en), document.fonts.load('italic 500 40px "Cormorant Garamond"', en), document.fonts.load('600 40px "Cormorant Garamond"', en)])
+    .then(drawInvite, drawInvite);
+}
+function vInvitation() {
+  const tpl = inv('template'), L = inv('lang');
+  const f = (k, lab, ph, rtl) => `<label class="field"><span>${lab}</span><input class="in" ${rtl ? 'dir="rtl"' : ''} value="${esc(S.invitation[k] ?? INV_DEF[k] ?? '')}" placeholder="${esc(ph || '')}" data-path="${P('invitation', k)}" data-type="text"></label>`;
+  const chip = (k, v) => `<button class="chip" data-act="inv-set" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`;
+  setTimeout(loadInviteFonts, 0);
+  return `
+  <div class="section-head"><div style="flex:1"><h2>Invitation card</h2><p class="muted">Design it together, then download it to print or send on WhatsApp. Everything you type is saved.</p></div></div>
+  <div class="inv">
+    <div class="inv-form">
+      <div class="card"><h3>Style</h3>
+        <div class="swatches">${Object.entries(INV_THEMES).map(([k, t]) => `<button class="swatch" data-act="inv-set" data-k="template" data-v="${k}" aria-pressed="${tpl === k}"><i style="background:linear-gradient(135deg,${t.bg[0]},${t.bg[1]});--sw:${t.accent}"></i>${t.name}</button>`).join('')}</div>
+        <div class="field"><span>Language on the card</span></div>
+        <div class="seg">${[['both', 'Arabic & English'], ['ar', 'Arabic only'], ['en', 'English only']].map(([k, l]) => `<button data-act="inv-set" data-k="lang" data-v="${k}" aria-pressed="${L === k}">${l}</button>`).join('')}</div>
+      </div>
+      ${L !== 'en' ? `<div class="card"><h3>Arabic text <span class="ar">النص العربي</span></h3>
+        ${f('opening_ar', 'Opening line (optional)', 'سطر الافتتاح', 1)}
+        <div class="chips">${chip('opening_ar', 'بسم الله الرحمن الرحيم')}${chip('opening_ar', 'بكل الحب والفرح')}${chip('opening_ar', 'بفرحة تملأ قلوبنا')}</div>
+        ${f('families_ar', 'Families (optional)', 'السيد … وعقيلته   و   السيد … وعقيلته', 1)}
+        ${f('intro_ar', 'Invitation line', '', 1)}
+        <div class="chips">${chip('intro_ar', 'نتشرّف بدعوتكم لحضور حفل زفافنا')}${chip('intro_ar', 'يتشرّفان بدعوتكم لحضور حفل زفاف ولديهما')}</div>
+        <div class="grid g3">${f('groom_ar', 'Groom', '', 1)}${f('bride_ar', 'Bride', '', 1)}</div>
+        ${f('date_ar', 'Date', autoDate('ar') || 'الجمعة، 18 حزيران 2027', 1)}
+        ${f('time_ar', 'Time', 'الساعة السابعة مساءً', 1)}
+        ${f('venue_ar', 'Venue', 'اسم الفندق والقاعة', 1)}
+        ${f('closing_ar', 'Closing line', '', 1)}
+        ${f('note_ar', 'Small note (optional)', '', 1)}
+        <div class="chips">${chip('note_ar', 'جنّة الأطفال منازلهم')}${chip('note_ar', 'حضوركم يزيدنا فرحاً')}</div>
+      </div>` : ''}
+      ${L !== 'ar' ? `<div class="card"><h3>English text</h3>
+        ${f('intro_en', 'First line', '')}
+        <div class="grid g3">${f('groom_en', 'Groom', '')}${f('bride_en', 'Bride', '')}</div>
+        ${f('line_en', 'Invitation line', '')}
+        ${f('date_en', 'Date', autoDate('en') || 'Friday, 18 June 2027')}
+        ${f('time_en', 'Time', 'Seven o\'clock in the evening')}
+        ${f('venue_en', 'Venue', chosen()?.h.name || 'Hotel and hall name')}
+        ${f('closing_en', 'Closing line (optional)', 'Your presence is our joy')}
+      </div>` : ''}
+    </div>
+    <div class="inv-preview">
+      <canvas id="invCanvas" width="1080" height="1512" role="img" aria-label="Invitation preview"></canvas>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="inv-download" style="flex:1">Download image</button><button class="btn ghost" data-act="inv-share" style="flex:1">Share</button></div>
+      <p class="small muted">The date and venue fill in from your wedding date and chosen hotel until you type your own.</p>
+    </div>
+  </div>`;
+}
+function inviteBlob() { return new Promise((res) => document.getElementById('invCanvas').toBlob(res, 'image/png')); }
+
 // ---------- uploads ----------
 function shrink(file) {
   return new Promise((resolve) => {
@@ -567,6 +744,18 @@ $app.addEventListener('click', async (e) => {
     if (pending.size) { const ops = [...pending.values()].map(({ path, value }) => ({ path, value })); pending.clear(); await send(ops, { render: false }); }
     try { await api('POST', 'analyze'); S.analysis = { ...(S.analysis || {}), status: 'running', step: 'Starting…' }; tab = 'study'; localStorage.setItem('tab', tab); render(); window.scrollTo(0, 0); schedulePoll(); }
     catch (ex) { toast(ex.message); }
+    return;
+  }
+  if (act === 'inv-set') return send([{ path: ['invitation', b.dataset.k], value: b.dataset.v }]);
+  if (act === 'inv-download' || act === 'inv-share') {
+    drawInvite();
+    const blob = await inviteBlob(), name = 'yazan-jude-invitation.png';
+    if (act === 'inv-share') {
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Our wedding invitation' }); } catch {} return; }
+      toast('Sharing is not available in this browser, so the image was downloaded instead.', 4500);
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     return;
   }
   if (act === 'account') return accountModal();

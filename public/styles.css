@@ -216,6 +216,26 @@ details.full > summary::-webkit-details-marker { display: none; }
 details.full[open] > summary { display: none; }
 @media (max-width: 640px) { .glance { grid-template-columns: 34px minmax(0, 1fr); } .glance .g-price { grid-column: 2; text-align: left; } .glance .g-price b, .glance .g-price span { display: inline; margin-right: 8px; } .glance > div:last-child { grid-column: 2; } }
 
+/* ---------- invitation ---------- */
+.inv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); gap: 20px; align-items: start; }
+.inv-preview { position: sticky; top: 130px; display: grid; gap: 12px; }
+.inv-preview canvas { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 18px 50px rgba(31,58,52,.25); display: block; background: #fff; }
+.inv-form { display: grid; gap: 16px; }
+.inv-form .card { display: grid; gap: 12px; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.swatch { width: 62px; border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); display: grid; gap: 5px; justify-items: center; }
+.swatch i { width: 54px; height: 70px; border-radius: 8px; border: 2px solid var(--line); display: block; position: relative; }
+.swatch i::after { content: ''; position: absolute; inset: 6px; border: 1.5px solid var(--sw); border-radius: 3px; }
+.swatch[aria-pressed=true] i { outline: 3px solid var(--gold); outline-offset: 2px; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; flex-wrap: wrap; }
+.seg button { border: 0; background: none; padding: 9px 14px; font-weight: 500; }
+.seg button[aria-pressed=true] { background: var(--green); color: #fff; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 4px 11px; font-size: 13px; font-family: var(--ar); }
+.chip:hover { border-color: var(--gold); background: var(--gold-soft); }
+.in[dir=rtl] { font-family: var(--ar); font-size: 16px; }
+@media (max-width: 860px) { .inv { grid-template-columns: 1fr; } .inv-preview { position: static; order: -1; max-width: 380px; margin: 0 auto; width: 100%; } }
+
 /* ---------- modal & toast ---------- */
 .modal { position: fixed; inset: 0; background: rgba(20,30,27,.5); display: grid; place-items: center; padding: 20px; z-index: 50; }
 .modal .card { width: min(420px, 100%); display: grid; gap: 12px; }

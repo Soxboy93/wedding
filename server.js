@@ -34,6 +34,7 @@ const id = () => crypto.randomBytes(6).toString('hex');
 
 let db = readJSON('db.json', null);
 if (!db) { db = seed.initialState(id); writeJSON('db.json', db); }
+if (!db.invitation || typeof db.invitation !== 'object') db.invitation = {};
 if (db.analysis && db.analysis.status === 'running') {
   db.analysis.status = 'error';
   db.analysis.error = 'The study was interrupted by a restart. Please run it again.';
@@ -163,7 +164,7 @@ function log(user, text) {
 
 // ---------- generic edits: path segments, "#id" selects an array element by id ----------
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
-const EDITABLE_ROOTS = new Set(['settings', 'categories', 'hotels', 'selectedMenu']);
+const EDITABLE_ROOTS = new Set(['settings', 'categories', 'hotels', 'selectedMenu', 'invitation']);
 function resolve(pathArr) {
   if (!Array.isArray(pathArr) || !pathArr.length || !EDITABLE_ROOTS.has(pathArr[0])) throw new Error('bad path');
   let parent = null, key = null, cur = db;
