@@ -278,8 +278,8 @@ function vItem(c, it) {
       ? `<input class="in" value="${esc(it.name)}" placeholder="Item name" data-path="${P(...base, 'name')}" data-type="text" aria-label="Item name">`
       : `<b>${esc(it.name)}</b> <span class="ar">${esc(it.ar || '')}</span>${it.hint ? `<div class="hint">${esc(it.hint)}</div>` : ''}`}
       ${it.vendor && !open ? `<div class="hint">with ${esc(it.vendor)}</div>` : ''}</div>
-    ${moneyIn(P(...base, 'cost'), it.cost, '', '0', it.name + ' cost')}
-    <div class="paid">${moneyIn(P(...base, 'paid'), it.paid, '', '0', it.name + ' paid')}</div>
+    ${moneyIn(P(...base, 'cost'), it.cost, '', 'Cost', it.name + ' cost')}
+    <div class="paid">${moneyIn(P(...base, 'paid'), it.paid, '', 'Paid', it.name + ' paid')}</div>
     <button class="icon-btn" data-act="more" data-id="${it.id}" aria-expanded="${open}" title="Vendor, notes and quotes">${open ? '▴' : '▾'}</button>
     <button class="icon-btn del" data-act="del" data-path="${P(...base)}" data-what="${esc(it.name || 'this item')}" title="Remove">✕</button>
     ${open ? `<div class="more">

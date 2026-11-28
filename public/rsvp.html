@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1f3a34">
 <title>Wedding invitation · دعوة زفاف</title>
@@ -20,7 +21,10 @@ body.sage { --bg1: #f6f8f1; --bg2: #e2ead8; --ink: #2f3a30; --accent: #667d5d; -
 body.burgundy { --bg1: #471424; --bg2: #6a2236; --ink: #f7ecdf; --accent: #dcb67c; --sub: #e3cdc9; --page: #300c18; --btn: #471424; }
 body.noir { --bg1: #131313; --bg2: #252422; --ink: #f2ede2; --accent: #caa765; --sub: #bdb8ac; --page: #0a0a0a; --btn: #1c1c1c; }
 body.minimal { --bg1: #ffffff; --bg2: #f6f6f4; --ink: #1d1d1d; --accent: #8a8a8a; --sub: #666; --page: #e7e7e3; --btn: #1d1d1d; }
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+:root { color-scheme: only light; }
+html, body { max-width: 100%; overflow-x: clip; }
+body { overflow-wrap: break-word; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; font: 16px/1.5 'Inter', system-ui, sans-serif; color: var(--text); background: var(--page);
   background-image: radial-gradient(circle at 20% 0%, rgba(255,255,255,.10), transparent 45%), radial-gradient(circle at 90% 100%, rgba(255,255,255,.08), transparent 40%);

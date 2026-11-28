@@ -6,7 +6,11 @@
   --ar: 'Noto Naskh Arabic', 'Geeza Pro', serif;
   --shadow: 0 1px 2px rgba(31,58,52,.05), 0 8px 24px rgba(31,58,52,.06);
 }
-* { box-sizing: border-box; }
+/* min-width:0 lets grid and flex children shrink instead of pushing the page wider than the screen */
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+:root { color-scheme: only light; }
+html, body { max-width: 100%; overflow-x: clip; }
+body { overflow-wrap: break-word; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); min-height: 100vh; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -231,7 +235,7 @@ details.full[open] > summary { display: none; }
 .gc { display: block; min-width: 0; } .gc > span { display: none; }
 .bnav { display: none; }
 .guest .acts { display: flex; gap: 4px; }
-.guest .msg { grid-column: 1 / -1; font-size: 13px; color: var(--muted); background: #f7f1e6; border-radius: 9px; padding: 7px 10px; }
+.guest .msg { overflow-wrap: anywhere; grid-column: 1 / -1; font-size: 13px; color: var(--muted); background: #f7f1e6; border-radius: 9px; padding: 7px 10px; }
 .guest select.s-yes { border-color: var(--ok); color: var(--ok); font-weight: 600; }
 .guest select.s-no { border-color: var(--bad); color: var(--bad); font-weight: 600; }
 .mini { border: 1.5px solid var(--line); background: #fff; border-radius: 9px; height: 34px; min-width: 34px; padding: 0 9px; font-size: 13px; white-space: nowrap; }
@@ -298,6 +302,13 @@ details.full[open] > summary { display: none; }
 
 /* ---------- phone layout ---------- */
 @media (max-width: 760px) {
+  .rank-head .price, .g-price, .cat .sum, .menu .tot b { white-space: normal; }
+  .rank-head h3 { min-width: 0; flex-basis: 100%; }
+  .pill { white-space: normal; text-align: left; }
+  .cat .sum { max-width: 42%; font-size: 14px; }
+  .stat .v { overflow-wrap: anywhere; }
+  .filechip a { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .brand h1 { flex: 1 1 auto; } .userchip { flex: none; }
   /* 16px inputs stop iPhones zooming in on every tap */
   .in, select.in, textarea.in, .login-card input, .guest .in { font-size: 16px; }
   .in { padding: 11px 12px; min-height: 46px; } textarea.in { min-height: 80px; }
@@ -331,7 +342,13 @@ details.full[open] > summary { display: none; }
   /* expenses */
   .cat > summary { padding: 14px; gap: 10px; } .cat-body { padding: 4px 14px 16px; }
   .cat .ttl h3 { font-size: 19px; } .cat .emo { width: 36px; height: 36px; font-size: 17px; }
-  .row { grid-template-columns: minmax(0, 1fr) 118px 40px; gap: 8px; padding: 12px 0; }
+  .row { grid-template-columns: 1fr 1fr 40px; grid-template-areas: "nm nm nm" "cost paid more"; gap: 8px; padding: 12px 0; }
+  .row-head { display: none; }
+  .row .nm { grid-area: nm; } .row > .money { grid-area: cost; } .row .paid { display: block; grid-area: paid; } .row > [data-act=more] { grid-area: more; }
+  .row .more { grid-column: 1 / -1; }
+  .section-head > div[style*="flex:1"] { flex: 1 1 100% !important; }
+  .section-head > .btn, .section-head > label.btn { flex: 1 1 0; justify-content: center; text-align: center; }
+  h1, h2, h3, .btn, .bnav span, .field > span { overflow-wrap: normal; word-break: normal; }
   .row .nm b { font-size: 15px; }
   .more { padding: 12px; } .more .g3 { grid-template-columns: 1fr; }
   .quote { grid-template-columns: minmax(0, 1fr) 112px 40px; }
@@ -377,4 +394,16 @@ details.full[open] > summary { display: none; }
   .inv-actions { grid-template-columns: 1fr 1fr; } .inv-actions .btn:first-child { grid-column: 1 / -1; }
   .section-head label.btn { flex: 1; justify-content: center; } .section-head .btn.ghost { flex: 1; }
   .modal { align-items: end; padding: 0; } .modal .card { width: 100%; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+}
+
+@media (max-width: 380px) {
+  main { padding-left: 12px; padding-right: 12px; }
+  .cat .emo { display: none; }
+  .cat .ttl h3 { font-size: 18px; }
+  .stat .v { font-size: 26px; }
+  .card { padding: 14px; }
+  .bnav button { font-size: 10px; } .bnav svg { width: 21px; height: 21px; }
+  .gtools .seg button { font-size: 13px; padding: 10px 2px; }
+  .designs { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hero .facts div b { font-size: 21px; }
 }
