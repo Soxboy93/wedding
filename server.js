@@ -12,6 +12,7 @@ const { extractMenu, compareMenus, setKey, checkKey } = require('./analysis');
 const PORT = Number(process.env.PORT || 8790);
 const HOST = process.env.HOST || '127.0.0.1';
 const BASE = (process.env.BASE_PATH || '/wedding').replace(/\/$/, '');
+const PUBLIC_HOST = (process.env.PUBLIC_HOST || '').toLowerCase(); // e.g. yazanandjude.cloud: served at the root of this host
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const UPLOADS = path.join(DATA, 'uploads');
 const PUBLIC = path.join(__dirname, 'public');
@@ -112,7 +113,7 @@ function currentUser(req) {
 }
 function sessionCookie(req, sid, maxAge) {
   const secure = req.headers['x-forwarded-proto'] === 'https' || process.env.COOKIE_SECURE === '1';
-  return `wsid=${sid}; Path=${BASE || '/'}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  return `wsid=${sid}; Path=${req.cookiePath || BASE || '/'}; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
 // ---------- helpers ----------
@@ -286,7 +287,17 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
   let p = url.pathname;
-  if (BASE && p === BASE) return send(res, 302, '', { Location: BASE + '/' });
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  const onPublic = PUBLIC_HOST && (host === PUBLIC_HOST || host === 'www.' + PUBLIC_HOST);
+  if (onPublic) {
+    req.cookiePath = '/';
+    if (host !== PUBLIC_HOST) return send(res, 301, '', { Location: `https://${PUBLIC_HOST}${req.url}` });
+    if (BASE && (p === BASE || p.startsWith(BASE + '/')) && !p.startsWith(BASE + '/api/')) return send(res, 302, '', { Location: '/' });
+  } else {
+    if (BASE && p === BASE) return send(res, 302, '', { Location: BASE + '/' });
+    // The old address forwards people to the new one.
+    if (PUBLIC_HOST && req.method === 'GET' && (p === BASE + '/' || p === '/')) return send(res, 302, '', { Location: `https://${PUBLIC_HOST}/` });
+  }
   if (BASE && p.startsWith(BASE + '/')) p = p.slice(BASE.length);
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   const mutating = req.method !== 'GET' && req.method !== 'HEAD';

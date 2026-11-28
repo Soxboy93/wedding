@@ -21,5 +21,5 @@ The Anthropic API key for the menu study is entered inside the app (or set `ANTH
 Opens on `http://127.0.0.1:8790/wedding/`. On first start it creates the two accounts (`yazan`, `jude`)
 and writes their starting passwords to `data/initial-passwords.txt`. Everything the app stores lives in `data/`.
 
-Environment: `PORT`, `HOST`, `BASE_PATH` (default `/wedding`), `DATA_DIR`, `MODEL`, `ANTHROPIC_API_KEY`.
+Environment: `PORT`, `HOST`, `BASE_PATH` (default `/wedding`), `PUBLIC_HOST` (a domain served at its root; other addresses redirect to it), `DATA_DIR`, `MODEL`, `ANTHROPIC_API_KEY`.
 `deploy/wedding.service` is the systemd unit used on the server.
