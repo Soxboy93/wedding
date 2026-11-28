@@ -242,14 +242,21 @@ details.full[open] > summary { display: none; }
 /* ---------- invitation ---------- */
 .inv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); gap: 20px; align-items: start; }
 .inv-preview { position: sticky; top: 130px; display: grid; gap: 12px; }
-.inv-preview canvas { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 18px 50px rgba(31,58,52,.25); display: block; background: #fff; }
+.inv-preview canvas { width: 100%; height: auto; border-radius: 4px; box-shadow: 0 18px 50px rgba(31,58,52,.25); display: block; background: #fff; }
 .inv-form { display: grid; gap: 16px; }
 .inv-form .card { display: grid; gap: 12px; }
-.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
-.swatch { width: 62px; border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); display: grid; gap: 5px; justify-items: center; }
-.swatch i { width: 54px; height: 70px; border-radius: 8px; border: 2px solid var(--line); display: block; position: relative; }
-.swatch i::after { content: ''; position: absolute; inset: 6px; border: 1.5px solid var(--sw); border-radius: 3px; }
-.swatch[aria-pressed=true] i { outline: 3px solid var(--gold); outline-offset: 2px; }
+.designs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.design { border: 0; background: none; padding: 0; display: grid; gap: 6px; font-size: 12px; color: var(--muted); justify-items: center; }
+.design canvas { width: 100%; height: auto; border-radius: 6px; box-shadow: 0 2px 8px rgba(31,58,52,.18); display: block; }
+.design[aria-pressed=true] canvas { outline: 3px solid var(--gold); outline-offset: 3px; }
+.design[aria-pressed=true] span { color: var(--ink); font-weight: 600; }
+.pals { display: flex; gap: 10px; flex-wrap: wrap; }
+.pal { border: 0; background: none; padding: 0; display: grid; gap: 5px; justify-items: center; font-size: 11px; color: var(--muted); width: 68px; }
+.pal i { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px var(--line); display: block; }
+.pal[aria-pressed=true] i { box-shadow: 0 0 0 3px var(--gold); }
+.pal[aria-pressed=true] span { color: var(--ink); font-weight: 600; }
+.range { width: 100%; accent-color: var(--green); height: 32px; }
+.inv-actions { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 8px; }
 .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; flex-wrap: wrap; }
 .seg button { border: 0; background: none; padding: 9px 14px; font-weight: 500; }
 .seg button[aria-pressed=true] { background: var(--green); color: #fff; }
@@ -358,9 +365,11 @@ details.full[open] > summary { display: none; }
   .guest .msg { grid-column: 1 / -1; }
 
   /* invitation */
-  .inv-preview { max-width: 300px; } .inv-preview > div { position: static; }
+  .inv-preview { max-width: 340px; } .inv-preview > div { position: static; }
   .seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .seg button { padding: 10px 4px; font-size: 14px; }
   .inv-form .g3 { grid-template-columns: 1fr 1fr; }
-  .swatches { justify-content: space-between; gap: 4px; } .swatch { width: 56px; } .swatch i { width: 48px; height: 62px; }
+  .designs { grid-template-columns: repeat(3, 1fr); } .pals { gap: 6px; justify-content: space-between; } .pal { width: 23%; }
+  .inv-actions { grid-template-columns: 1fr 1fr; } .inv-actions .btn:first-child { grid-column: 1 / -1; }
+  .section-head label.btn { flex: 1; justify-content: center; } .section-head .btn.ghost { flex: 1; }
   .modal { align-items: end; padding: 0; } .modal .card { width: 100%; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
 }

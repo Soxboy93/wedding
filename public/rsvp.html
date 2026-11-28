@@ -16,6 +16,9 @@
 body.ivory { --bg1: #fcf8ef; --bg2: #f1e5cc; --ink: #2b2a26; --accent: #a9834a; --sub: #6f6a5e; --page: #e9dcc0; --btn: #a9834a; }
 body.blush { --bg1: #fbefea; --bg2: #f1d3c9; --ink: #4a2f2a; --accent: #b3776a; --sub: #8a6259; --page: #e8c3b8; --btn: #b3776a; }
 body.navy { --bg1: #14213d; --bg2: #20335c; --ink: #f4efe4; --accent: #e0c08a; --sub: #c9d1e0; --page: #0d1730; --btn: #14213d; }
+body.sage { --bg1: #f6f8f1; --bg2: #e2ead8; --ink: #2f3a30; --accent: #667d5d; --sub: #66735f; --page: #cfdcc4; --btn: #667d5d; }
+body.burgundy { --bg1: #471424; --bg2: #6a2236; --ink: #f7ecdf; --accent: #dcb67c; --sub: #e3cdc9; --page: #300c18; --btn: #471424; }
+body.noir { --bg1: #131313; --bg2: #252422; --ink: #f2ede2; --accent: #caa765; --sub: #bdb8ac; --page: #0a0a0a; --btn: #1c1c1c; }
 body.minimal { --bg1: #ffffff; --bg2: #f6f6f4; --ink: #1d1d1d; --accent: #8a8a8a; --sub: #666; --page: #e7e7e3; --btn: #1d1d1d; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -92,7 +95,7 @@ textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(-
 .ghost { border: 1.5px solid var(--line); background: #fff; color: var(--text); border-radius: 14px; padding: 13px; font: 500 15px 'Inter', sans-serif; cursor: pointer; text-decoration: none; display: block; }
 .link { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; margin-top: 6px; }
 .foot { text-align: center; color: rgba(255,255,255,.55); font: italic 500 16px 'Cormorant Garamond', serif; margin-top: 26px; }
-body.ivory .foot, body.blush .foot, body.minimal .foot { color: rgba(0,0,0,.4); }
+body.ivory .foot, body.blush .foot, body.minimal .foot, body.sage .foot { color: rgba(0,0,0,.4); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .invite > * { animation: rise .7s ease both; }
@@ -148,7 +151,7 @@ async function call(method, body) {
   return data;
 }
 function header(ev) {
-  if (['ivory', 'blush', 'navy', 'minimal'].includes(ev.template)) document.body.classList.add(ev.template);
+  if (['ivory', 'blush', 'navy', 'minimal', 'sage', 'burgundy', 'noir'].includes(ev.template)) document.body.classList.add(ev.template);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--page').trim();
   const d = ev.date ? new Date(ev.date + 'T12:00:00') : null;
   const set = (id, t) => { $(id).textContent = t || ''; $(id).hidden = !t; };

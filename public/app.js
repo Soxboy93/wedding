@@ -510,7 +510,8 @@ function vGuests() {
   const stat = (k, lab, sub) => `<div class="card stat"><div class="k">${lab}</div><div class="v"><span data-sum="g:${k}"></span></div><div class="s">${sub}</div></div>`;
   return `
   <div class="section-head"><div style="flex:1"><h2>Guests &amp; RSVP</h2><p class="muted">Add each person or family once. Everyone gets a personal link to say if they are coming; replies show up here on their own.</p></div>
-    <button class="btn ghost" data-act="g-export" ${st.invites ? '' : 'disabled'}>Download list</button></div>
+    <label class="btn" style="cursor:pointer;display:inline-flex;align-items:center">Upload Excel<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden data-guestfile></label>
+    <button class="btn ghost" data-act="g-export" ${st.invites ? '' : 'disabled'}>Download Excel</button></div>
   <div class="grid g3">${stat('seats', 'Invited', `people, in <span data-sum="g:invites"></span> invitations`)}${stat('coming', 'Coming', 'people confirmed')}${stat('waiting', 'Waiting', 'people, no reply yet')}${stat('declined', 'Not coming', 'people')}</div>
   <form class="card gadd" data-guestform style="margin-top:16px">
     <label class="field"><span>Name or family</span><input class="in" name="name" placeholder="e.g. Ahmad Al-Masri and family" required maxlength="80"></label>
@@ -523,30 +524,36 @@ function vGuests() {
     <input class="in" id="gSearch" type="search" placeholder="Search name or phone" value="${esc(gSearch)}" aria-label="Search guests">
     <div class="seg">${[['all', 'All'], ['pending', 'Waiting'], ['yes', 'Coming'], ['no', 'Not coming']].map(([k, l]) => `<button data-act="g-filter" data-v="${k}" aria-pressed="${gFilter === k}">${l}</button>`).join('')}</div>
     <span style="flex:1"></span>
+    <button class="btn ghost sm" data-act="g-template">Excel template</button>
     <button class="btn ghost sm" data-act="g-bulk">Add many at once</button>
     <button class="btn ghost sm" data-act="g-count" ${st.seats ? '' : 'disabled'} title="Use the number of invited people as the guest count for the budget and hotel totals">Use ${fmt(st.seats)} as guest count</button>
   </div>
   <div class="card">
     ${S.guests.length ? `<div class="guest head"><span>Name</span><span>Side</span><span>Seats</span><span>Phone</span><span>Reply</span><span>Coming</span><span></span></div>${S.guests.map(vGuest).join('')}<p id="gNone" class="muted small" style="display:none;padding:14px 0">No guests match this filter.</p>`
-      : '<div class="empty" style="padding:28px 10px"><h3>No guests yet</h3><p>Add your first guest above, or use “Add many at once” to paste a whole list.</p></div>'}
+      : '<div class="empty" style="padding:28px 10px"><h3>No guests yet</h3><p>Add your first guest above, or press “Upload Excel” to bring in a whole list from a spreadsheet.</p></div>'}
   </div>`;
 }
 
 // ---------- invitation ----------
 const INV_DEF = {
-  template: 'emerald', lang: 'both',
+  design: 'arch', palette: 'ivory', lang: 'both', font_en: 'Great Vibes', font_ar: 'Aref Ruqaa', scale: 1, monogram: 'auto',
   opening_ar: '', families_ar: '', intro_ar: 'نتشرّف بدعوتكم لحضور حفل زفافنا', groom_ar: 'يزن', bride_ar: 'جود',
   date_ar: '', time_ar: '', venue_ar: '', closing_ar: 'ودامت الأفراح حليفة دياركم العامرة', note_ar: '',
   intro_en: 'Together with their families', groom_en: 'Yazan', bride_en: 'Jude', line_en: 'request the pleasure of your company at their wedding',
   date_en: '', time_en: '', venue_en: '', closing_en: '',
 };
-const INV_THEMES = {
-  emerald: { name: 'Emerald', bg: ['#1f3a34', '#2c5046'], ink: '#f3ead7', accent: '#d9b77c', sub: '#cfd9d3' },
-  ivory: { name: 'Ivory', bg: ['#fcf8ef', '#f4ead6'], ink: '#2b2a26', accent: '#a9834a', sub: '#6f6a5e' },
-  blush: { name: 'Blush', bg: ['#fbefea', '#f3d8cf'], ink: '#4a2f2a', accent: '#b3776a', sub: '#8a6259' },
-  navy: { name: 'Navy', bg: ['#14213d', '#20335c'], ink: '#f4efe4', accent: '#e0c08a', sub: '#c9d1e0' },
-  minimal: { name: 'Minimal', bg: ['#ffffff', '#ffffff'], ink: '#1d1d1d', accent: '#8a8a8a', sub: '#666666' },
+const INV_PALETTES = {
+  ivory: { name: 'Ivory & gold', bg: ['#fdfaf3', '#f3ead8'], ink: '#33302a', accent: '#a9834a', hi: '#e2c98f', sub: '#7a7466', leaf: '#8a9a78', wash: ['#ead9b8', '#dfe6d3'] },
+  sage: { name: 'Sage', bg: ['#f6f8f1', '#e2ead8'], ink: '#2f3a30', accent: '#667d5d', hi: '#a3b898', sub: '#66735f', leaf: '#7e9474', wash: ['#cddbc1', '#ebe4c8'] },
+  blush: { name: 'Blush', bg: ['#fef5f1', '#f6ddd4'], ink: '#4a2f2a', accent: '#b4705f', hi: '#e3b0a2', sub: '#8f665c', leaf: '#9aa58a', wash: ['#f2c7ba', '#ead6c0'] },
+  emerald: { name: 'Emerald', bg: ['#1b3932', '#27503f'], ink: '#f4ecd9', accent: '#d2ae6a', hi: '#f6e4b4', sub: '#cdd9d2', leaf: '#9fb89a', wash: ['#31664f', '#16302a'], dark: 1 },
+  navy: { name: 'Navy', bg: ['#121e39', '#1f3460'], ink: '#f4efe4', accent: '#d8b678', hi: '#f7e7bd', sub: '#c9d1e0', leaf: '#9db0cf', wash: ['#2b4479', '#0e1730'], dark: 1 },
+  burgundy: { name: 'Burgundy', bg: ['#471424', '#6a2236'], ink: '#f7ecdf', accent: '#dcb67c', hi: '#f8e5ba', sub: '#e3cdc9', leaf: '#d9a9a0', wash: ['#7f2f46', '#36101b'], dark: 1 },
+  noir: { name: 'Black & gold', bg: ['#131313', '#252422'], ink: '#f2ede2', accent: '#caa765', hi: '#f3dfa9', sub: '#bdb8ac', leaf: '#a59a7c', wash: ['#35332d', '#0c0c0c'], dark: 1 },
 };
+const INV_DESIGNS = { arch: 'Olive arch', garden: 'Garden', arabesque: 'Arabesque', royal: 'Royal frame', modern: 'Modern' };
+const FONTS_EN = { 'Great Vibes': 'Flowing script', 'Pinyon Script': 'Formal script', 'Playfair Display': 'Classic italic', 'Cormorant Garamond': 'Elegant capitals' };
+const FONTS_AR = { 'Aref Ruqaa': 'رقعة', 'Amiri': 'نسخ', 'Reem Kufi': 'كوفي', 'Rakkas': 'عريض' };
 function autoDate(lang) {
   if (!S.settings.date) return '';
   const d = new Date(S.settings.date + 'T12:00:00');
@@ -560,76 +567,174 @@ function inv(k) {
   if (k === 'date_ar') return autoDate('ar');
   if (k === 'date_en') return autoDate('en');
   if (k === 'venue_en') { const ch = chosen(); return ch ? ch.h.name || '' : ''; }
+  if (k === 'palette' && S.invitation.template && INV_PALETTES[S.invitation.template]) return S.invitation.template;
   return INV_DEF[k];
 }
 function invBlocks(two) {
-  const L = inv('lang'), k = two ? 0.8 : 1, out = [];
+  const L = inv('lang'), k = (two ? 0.8 : 1) * Math.max(0.7, Math.min(1.3, num(inv('scale')) || 1)), out = [];
   const AR = '"Amiri", "Noto Naskh Arabic", serif', EN = '"Cormorant Garamond", Georgia, serif';
+  const fe = inv('font_en'), fa = inv('font_ar');
   const add = (t, o) => { if (t && String(t).trim()) out.push({ t: String(t).trim(), ...o, s: o.s * k }); };
   if (L !== 'en') {
     add(inv('opening_ar'), { f: AR, s: 40, c: 'accent', rtl: 1, gap: 26 });
     add(inv('families_ar'), { f: AR, s: 38, c: 'ink', rtl: 1, gap: 14, w: '700' });
-    add(inv('intro_ar'), { f: AR, s: 38, c: 'sub', rtl: 1, gap: 20 });
-    add([inv('groom_ar'), inv('bride_ar')].filter(Boolean).join('  و  '), { f: '"Aref Ruqaa", "Amiri", serif', s: 124, c: 'accent', rtl: 1, gap: 26, w: '700' });
+    add(inv('intro_ar'), { f: AR, s: 38, c: 'sub', rtl: 1, gap: 18 });
+    add([inv('groom_ar'), inv('bride_ar')].filter(Boolean).join('  و  '), { f: `"${fa}", "Amiri", serif`, s: fa === 'Reem Kufi' ? 100 : 122, c: 'foil', rtl: 1, gap: 26, w: fa === 'Rakkas' ? '400' : '700' });
     add(inv('date_ar'), { f: AR, s: 44, c: 'ink', rtl: 1, gap: 6, w: '700' });
     add(inv('time_ar'), { f: AR, s: 38, c: 'ink', rtl: 1, gap: 6 });
     add(inv('venue_ar'), { f: AR, s: 42, c: 'ink', rtl: 1, gap: 22 });
     add(inv('closing_ar'), { f: AR, s: 34, c: 'sub', rtl: 1, gap: 8 });
     add(inv('note_ar'), { f: AR, s: 28, c: 'sub', rtl: 1, gap: 0 });
   }
-  if (L === 'both' && out.length) out.push({ orn: 1, s: 70 });
+  if (L === 'both' && out.length) out.push({ orn: 1, s: 74 });
   if (L !== 'ar') {
-    add(inv('intro_en'), { f: EN, s: 36, c: 'sub', gap: 16, w: 'italic 500' });
-    add([inv('groom_en'), inv('bride_en')].filter(Boolean).join(' & '), { f: '"Great Vibes", "Cormorant Garamond", cursive', s: 132, c: 'accent', gap: 20 });
-    add(inv('line_en'), { f: EN, s: 36, c: 'sub', gap: 26, w: 'italic 500' });
-    add(inv('date_en').toUpperCase(), { f: EN, s: 38, c: 'ink', gap: 8, w: '600', ls: 4 });
+    add(inv('intro_en'), { f: EN, s: 36, c: 'sub', gap: 14, w: 'italic 500' });
+    const names = [inv('groom_en'), inv('bride_en')].filter(Boolean).join(' & ');
+    if (fe === 'Cormorant Garamond') add(names.toUpperCase(), { f: EN, s: 78, c: 'foil', gap: 22, w: '600', ls: 10 });
+    else if (fe === 'Playfair Display') add(names, { f: '"Playfair Display", Georgia, serif', s: 92, c: 'foil', gap: 22, w: 'italic 500' });
+    else add(names, { f: `"${fe}", "Great Vibes", cursive`, s: 132, c: 'foil', gap: 18 });
+    add(inv('line_en'), { f: EN, s: 36, c: 'sub', gap: 28, w: 'italic 500' });
+    const auto = !S.invitation.date_en && S.settings.date;
+    if (auto) out.push({ dateblock: 1, s: 150 * k, k }, { gap0: 1, s: 16 * k });
+    else add(inv('date_en').toUpperCase(), { f: EN, s: 38, c: 'ink', gap: 8, w: '600', ls: 4 });
     add(inv('time_en'), { f: EN, s: 36, c: 'ink', gap: 8, w: '500' });
     add(inv('venue_en'), { f: EN, s: 42, c: 'ink', gap: 20, w: '600' });
     add(inv('closing_en'), { f: EN, s: 32, c: 'sub', gap: 0, w: 'italic 500' });
   }
   return out;
 }
+
+// --- drawing helpers (all in a 1080 x 1512 design space) ---
+const IW = 1080, IH = 1512;
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function foil(ctx, T) {
+  const g = ctx.createLinearGradient(160, 0, IW - 160, IH * 0.35);
+  [[0, T.accent], [0.22, T.hi], [0.45, T.accent], [0.7, T.hi], [1, T.accent]].forEach(([p, c]) => g.addColorStop(p, c));
+  return g;
+}
 function ornament(ctx, x, y, w, color) {
   ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - 26, y); ctx.moveTo(x + 26, y); ctx.lineTo(x + w, y); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(x + 12, y); ctx.lineTo(x, y + 12); ctx.lineTo(x - 12, y); ctx.closePath(); ctx.fill();
-  for (const dx of [-w, w]) { ctx.beginPath(); ctx.arc(x + dx, y, 4, 0, 7); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x + 11, y); ctx.lineTo(x, y + 11); ctx.lineTo(x - 11, y); ctx.closePath(); ctx.fill();
+  for (const dx of [-w, w]) { ctx.beginPath(); ctx.arc(x + dx, y, 3.5, 0, 7); ctx.fill(); }
   ctx.restore();
 }
-function drawInvite() {
-  const cv = document.getElementById('invCanvas');
-  if (!cv || !S) return;
-  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
-  const T = INV_THEMES[inv('template')] || INV_THEMES.emerald;
-  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // frame
-  ctx.strokeStyle = T.accent; ctx.lineWidth = 4; ctx.strokeRect(44, 44, W - 88, H - 88);
-  ctx.lineWidth = 1.5; ctx.strokeRect(62, 62, W - 124, H - 124);
-  if (inv('template') !== 'minimal') {
-    for (const [cx, cy] of [[62, 62], [W - 62, 62], [62, H - 62], [W - 62, H - 62]]) {
-      ctx.fillStyle = T.bg[0]; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.fill();
-      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 7); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, 30, 0, 7); ctx.stroke();
-      ctx.fillStyle = T.accent; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, 7); ctx.fill();
+function leafShape(ctx, len, wid) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.45, -wid, len, 0); ctx.quadraticCurveTo(len * 0.45, wid, 0, 0); ctx.fill(); }
+function branch(ctx, x, y, ang, len, T, o = {}) {
+  const n = o.n || Math.round(len / 34), bend = (o.bend ?? 0.14) * len, r = rng(Math.round(x * 7 + y * 13 + len));
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.strokeStyle = T.leaf; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.globalAlpha = o.alpha ?? 1;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len / 2, -bend * 2, len, 0); ctx.stroke();
+  for (let i = 1; i <= n; i++) {
+    const t = i / (n + 0.6), px = len * t, py = -4 * bend * t * (1 - t), slope = Math.atan2(-4 * bend * (1 - 2 * t), len);
+    const size = (o.leaf || 58) * (1 - 0.45 * t) * (0.85 + r() * 0.3);
+    for (const side of i === n ? [0] : [i % 2 ? -1 : 1]) {
+      ctx.save(); ctx.translate(px, py); ctx.rotate(slope + side * (0.62 + r() * 0.25));
+      ctx.fillStyle = r() > 0.5 ? T.leaf : (T.dark ? T.sub : T.accent); ctx.globalAlpha = (o.alpha ?? 1) * (r() > 0.5 ? 0.95 : 0.6);
+      leafShape(ctx, size, size * (o.fat || 0.2)); ctx.restore();
     }
-    ornament(ctx, W / 2, 150, 150, T.accent); ornament(ctx, W / 2, H - 150, 150, T.accent);
   }
-  // text: wrap, measure, scale to fit, centre
-  const maxW = W - 250, top = 215, avail = H - 2 * top;
+  ctx.restore();
+}
+function washes(ctx, T, spots) {
+  for (const [x, y, r, c, a] of spots) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const hex = T.wash[c], rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',');
+    g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.6, `rgba(${rgb},0.45)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.restore();
+  }
+}
+function star8(ctx, x, y, r) { for (const a of [0, Math.PI / 4]) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.strokeRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); ctx.restore(); } }
+function flourish(ctx, cx, cy, flip) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1, flip); ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(s * 18, 0); ctx.bezierCurveTo(s * 70, -34, s * 130, 26, s * 196, 0);
+    ctx.bezierCurveTo(s * 232, -16, s * 236, -52, s * 206, -52); ctx.bezierCurveTo(s * 184, -52, s * 180, -30, s * 198, -28); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s * 40, 14); ctx.bezierCurveTo(s * 80, 34, s * 120, 30, s * 150, 16); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(12, 0); ctx.lineTo(0, 12); ctx.lineTo(-12, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function invDecor(ctx, design, T, light) {
+  const F = foil(ctx, T);
+  const g = ctx.createLinearGradient(0, 0, IW, IH); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, IW, IH);
+  if (!light) { // paper grain
+    const r = rng(42); ctx.save(); ctx.fillStyle = T.dark ? '#ffffff' : '#5a4a2a';
+    for (let i = 0; i < 2600; i++) { ctx.globalAlpha = 0.015 + r() * 0.03; ctx.fillRect(r() * IW, r() * IH, 1 + r() * 2, 1 + r() * 2); }
+    ctx.restore();
+  }
+  ctx.strokeStyle = F; ctx.fillStyle = F;
+  if (design === 'arch') {
+    washes(ctx, T, [[540, 420, 520, 0, T.dark ? 0.5 : 0.55], [540, 1250, 420, 1, 0.4]]);
+    const arch = (inset, lw) => { const x0 = 150 + inset, x1 = IW - 150 - inset, rad = (x1 - x0) / 2, top = 130 + inset; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, IH - 150 - inset); ctx.lineTo(x0, top + rad); ctx.arc(IW / 2, top + rad, rad, Math.PI, 0); ctx.lineTo(x1, IH - 150 - inset); ctx.closePath(); ctx.stroke(); };
+    arch(0, 3.5); arch(16, 1.3);
+    branch(ctx, 548, IH - 148, Math.PI + 0.06, 300, T, { leaf: 62, fat: 0.21 }); branch(ctx, 532, IH - 148, -0.06, 300, T, { leaf: 62, fat: 0.21 });
+    branch(ctx, 548, IH - 140, Math.PI - 0.2, 190, T, { leaf: 46, fat: 0.2, alpha: 0.8 }); branch(ctx, 532, IH - 140, 0.2, 190, T, { leaf: 46, fat: 0.2, alpha: 0.8 });
+    return { top: 300, bottom: IH - 250, maxW: 650, topW: 470, F };
+  }
+  if (design === 'garden') {
+    washes(ctx, T, [[90, 110, 430, 0, 0.75], [300, 40, 300, 1, 0.6], [IW - 90, IH - 110, 430, 0, 0.75], [IW - 300, IH - 40, 300, 1, 0.6], [IW - 60, 120, 240, 1, 0.35], [60, IH - 120, 240, 1, 0.35]]);
+    ctx.save(); ctx.globalAlpha = 0.7; ctx.lineWidth = 1.6; ctx.strokeRect(54, 54, IW - 108, IH - 108); ctx.restore();
+    for (const [x, y, a] of [[40, 40, 0], [IW - 40, IH - 40, Math.PI]]) {
+      branch(ctx, x, y, a + 0.16, 430, T, { leaf: 70, fat: 0.24 }); branch(ctx, x, y, a + 0.62, 360, T, { leaf: 62, fat: 0.24 });
+      branch(ctx, x, y, a + 1.12, 390, T, { leaf: 66, fat: 0.24 }); branch(ctx, x, y, a + 0.4, 250, T, { leaf: 50, fat: 0.3, alpha: 0.6 });
+    }
+    return { top: 300, bottom: IH - 300, maxW: 760, F };
+  }
+  if (design === 'arabesque') {
+    ctx.lineWidth = 3.5; ctx.strokeRect(42, 42, IW - 84, IH - 84); ctx.lineWidth = 1.3; ctx.strokeRect(58, 58, IW - 116, IH - 116);
+    for (const y of [158, IH - 158]) {
+      ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(120, y - 46); ctx.lineTo(IW - 120, y - 46); ctx.moveTo(120, y + 46); ctx.lineTo(IW - 120, y + 46); ctx.stroke();
+      ctx.lineWidth = 1.7;
+      for (let x = 165; x <= IW - 160; x += 75) { star8(ctx, x, y, 30); ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill(); if (x + 75 <= IW - 160) { ctx.beginPath(); ctx.arc(x + 37.5, y - 30, 3, 0, 7); ctx.arc(x + 37.5, y + 30, 3, 0, 7); ctx.fill(); } }
+    }
+    for (const [x, y] of [[58, 58], [IW - 58, 58], [58, IH - 58], [IW - 58, IH - 58]]) { ctx.save(); ctx.fillStyle = T.bg[0]; ctx.beginPath(); ctx.arc(x, y, 40, 0, 7); ctx.fill(); ctx.restore(); ctx.lineWidth = 2; star8(ctx, x, y, 34); ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); }
+    return { top: 250, bottom: IH - 250, maxW: 780, F };
+  }
+  if (design === 'royal') {
+    washes(ctx, T, [[540, 756, 700, 0, T.dark ? 0.35 : 0.4]]);
+    const frame = (inset, rad, lw) => { const a = inset, b = IW - inset, c = IH - inset; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a + rad, a); ctx.lineTo(b - rad, a); ctx.arc(b, a, rad, Math.PI, Math.PI / 2, true); ctx.lineTo(b, c - rad); ctx.arc(b, c, rad, -Math.PI / 2, Math.PI, true); ctx.lineTo(a + rad, c); ctx.arc(a, c, rad, 0, -Math.PI / 2, true); ctx.lineTo(a, a + rad); ctx.arc(a, a, rad, Math.PI / 2, 0, true); ctx.closePath(); ctx.stroke(); };
+    frame(44, 74, 3.5); frame(60, 74, 1.3); frame(74, 74, 1.3);
+    for (const [x, y] of [[44, 44], [IW - 44, 44], [44, IH - 44], [IW - 44, IH - 44]]) { ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, y, 30, 0, 7); ctx.stroke(); }
+    flourish(ctx, IW / 2, 196, 1); flourish(ctx, IW / 2, IH - 196, -1);
+    return { top: 290, bottom: IH - 290, maxW: 760, F };
+  }
+  // modern
+  ctx.fillRect(0, 0, IW, 16); ctx.fillRect(0, IH - 16, IW, 16);
+  ctx.lineWidth = 1.3; ctx.strokeRect(64, 64, IW - 128, IH - 128);
+  ctx.beginPath(); ctx.moveTo(IW / 2, 64); ctx.lineTo(IW / 2, 128); ctx.moveTo(IW / 2, IH - 64); ctx.lineTo(IW / 2, IH - 128); ctx.lineWidth = 1.6; ctx.stroke();
+  return { top: 170, bottom: IH - 170, maxW: 780, F, mono: 1 };
+}
+function drawInviteOn(cv, over = {}) {
+  const ctx = cv.getContext('2d'), light = cv.width < 600;
+  ctx.setTransform(cv.width / IW, 0, 0, cv.height / IH, 0, 0);
+  const design = over.design || inv('design'), T = INV_PALETTES[over.palette || inv('palette')] || INV_PALETTES.ivory;
+  const box = invDecor(ctx, INV_DESIGNS[design] ? design : 'arch', T, light), F = box.F;
+  let top = box.top; const W = IW;
+  // monogram
+  const mono = inv('monogram') === 'on' || (inv('monogram') !== 'off' && box.mono);
+  if (mono) {
+    const ar = inv('lang') === 'ar', a = (ar ? inv('groom_ar') : inv('groom_en')).trim()[0] || '', b = (ar ? inv('bride_ar') : inv('bride_en')).trim()[0] || '';
+    const cy = top + 78; ctx.strokeStyle = F; ctx.fillStyle = F;
+    ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(W / 2, cy, 76, 0, 7); ctx.stroke(); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(W / 2, cy, 66, 0, 7); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = ar ? 'rtl' : 'ltr';
+    ctx.font = ar ? '700 58px "Amiri", serif' : '600 62px "Cormorant Garamond", serif';
+    ctx.fillText(ar ? a.toUpperCase() : a.toUpperCase(), W / 2 + (ar ? 30 : -30), cy + 2); ctx.fillText(b.toUpperCase(), W / 2 + (ar ? -30 : 30), cy + 2);
+    ctx.font = ar ? '400 30px "Amiri", serif' : 'italic 500 34px "Cormorant Garamond", serif'; ctx.fillStyle = T.sub; ctx.fillText(ar ? 'و' : '&', W / 2, cy + 4);
+    top += 190;
+  }
+  const maxW = box.maxW, avail = box.bottom - top;
   const blocks = invBlocks(inv('lang') === 'both');
   const font = (b, s) => `${b.w || '400'} ${s}px ${b.f}`;
   const layout = (k) => {
     let h = 0; const rows = [];
     for (const b of blocks) {
-      if (b.orn) { rows.push({ orn: 1, h: b.s * k }); h += b.s * k; continue; }
+      if (b.orn || b.dateblock || b.gap0) { rows.push({ ...b, h: b.s * k, k: (b.k || 1) * k }); h += b.s * k; continue; }
       const s = b.s * k; ctx.font = font(b, s);
       if ('letterSpacing' in ctx) ctx.letterSpacing = (b.ls ? b.ls * k : 0) + 'px';
       const lines = []; let cur = '';
-      for (const word of b.t.split(/\s+/)) {
-        const t = cur ? cur + ' ' + word : word;
-        if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = word; } else cur = t;
-      }
+      for (const word of b.t.split(/\s+/)) { const t = cur ? cur + ' ' + word : word; if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = word; } else cur = t; }
       if (cur) lines.push(cur);
       const lh = s * (b.rtl ? 1.55 : 1.3);
       for (const ln of lines) { rows.push({ b, s, t: ln, h: lh }); h += lh; }
@@ -637,45 +742,76 @@ function drawInvite() {
     }
     return { rows, h };
   };
-  let L = layout(1);
-  if (L.h < avail * 0.7) L = layout(Math.min(1.4, (avail * 0.78) / L.h));
-  if (L.h > avail) L = layout(avail / L.h);
-  if (L.h > avail) L = layout((avail / L.h) * (avail / layout(1).h));
+  let k = 1, L = layout(k);
+  if (L.h < avail * 0.72) { k = Math.min(1.6, (avail * 0.8) / L.h); L = layout(k); }
+  for (let i = 0; i < 4 && L.h > avail; i++) { k *= (avail / L.h) * 0.985; L = layout(k); }
   let y = top + (avail - L.h) / 2;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const r of L.rows) {
-    if (r.orn) ornament(ctx, W / 2, y + r.h / 2, 110, T.accent);
-    else if (r.t) {
-      ctx.font = font(r.b, r.s); ctx.fillStyle = T[r.b.c]; ctx.direction = r.b.rtl ? 'rtl' : 'ltr';
+    const cy = y + r.h / 2;
+    if (r.orn) ornament(ctx, W / 2, cy, 120, F);
+    else if (r.dateblock) {
+      const d = new Date(S.settings.date + 'T12:00:00'), k = r.k, EN = '"Cormorant Garamond", Georgia, serif';
+      ctx.direction = 'ltr'; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.fillStyle = F; ctx.font = `600 ${104 * k}px ${EN}`; ctx.fillText(String(d.getDate()), W / 2, cy - 14 * k);
+      ctx.fillStyle = T.ink; ctx.font = `600 ${27 * k}px ${EN}`; if ('letterSpacing' in ctx) ctx.letterSpacing = 5 * k + 'px';
+      const side = 150 * k, off = 78 * k;
+      ctx.fillText(d.toLocaleDateString('en-GB', { weekday: 'long' }).toUpperCase(), W / 2 - off - side / 2 - 30 * k, cy - 14 * k);
+      ctx.fillText(d.toLocaleDateString('en-GB', { month: 'long' }).toUpperCase(), W / 2 + off + side / 2 + 30 * k, cy - 14 * k);
+      ctx.strokeStyle = F; ctx.lineWidth = 1.6;
+      for (const sx of [-1, 1]) for (const dy of [-42, 14]) { ctx.beginPath(); ctx.moveTo(W / 2 + sx * (off + 6 * k), cy + dy * k); ctx.lineTo(W / 2 + sx * (off + side + 54 * k), cy + dy * k); ctx.stroke(); }
+      if ('letterSpacing' in ctx) ctx.letterSpacing = 9 * k + 'px';
+      ctx.font = `600 ${28 * k}px ${EN}`; ctx.fillText(String(d.getFullYear()), W / 2, cy + 58 * k);
+    } else if (r.t) {
+      ctx.font = font(r.b, r.s); ctx.fillStyle = r.b.c === 'foil' ? F : T[r.b.c]; ctx.direction = r.b.rtl ? 'rtl' : 'ltr';
       if ('letterSpacing' in ctx) ctx.letterSpacing = (r.b.ls ? r.b.ls * (r.s / r.b.s) : 0) + 'px';
-      ctx.fillText(r.t, W / 2, y + r.h / 2);
+      ctx.fillText(r.t, W / 2, cy);
     }
     y += r.h;
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
 }
+function drawInvite() {
+  const cv = document.getElementById('invCanvas');
+  if (!cv || !S) return;
+  drawInviteOn(cv);
+  document.querySelectorAll('canvas[data-design]').forEach((c) => drawInviteOn(c, { design: c.dataset.design }));
+}
 function loadInviteFonts() {
   if (!document.fonts) return;
   const ar = 'يزن جود نتشرف بدعوتكم', en = 'Yazan & Jude';
-  Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', ar), document.fonts.load('400 40px "Amiri"', ar), document.fonts.load('700 40px "Amiri"', ar),
-    document.fonts.load('40px "Great Vibes"', en), document.fonts.load('italic 500 40px "Cormorant Garamond"', en), document.fonts.load('600 40px "Cormorant Garamond"', en)])
+  Promise.all([document.fonts.load(`700 40px "${inv('font_ar')}"`, ar), document.fonts.load(`400 40px "${inv('font_ar')}"`, ar), document.fonts.load('400 40px "Amiri"', ar), document.fonts.load('700 40px "Amiri"', ar),
+    document.fonts.load(`40px "${inv('font_en')}"`, en), document.fonts.load(`italic 500 40px "${inv('font_en')}"`, en), document.fonts.load('italic 500 40px "Cormorant Garamond"', en), document.fonts.load('600 40px "Cormorant Garamond"', en)])
     .then(drawInvite, drawInvite);
 }
 function vInvitation() {
-  const tpl = inv('template'), L = inv('lang');
+  const design = inv('design'), pal = inv('palette'), L = inv('lang'), mono = inv('monogram');
   const f = (k, lab, ph, rtl) => `<label class="field"><span>${lab}</span><input class="in" ${rtl ? 'dir="rtl"' : ''} value="${esc(S.invitation[k] ?? INV_DEF[k] ?? '')}" placeholder="${esc(ph || '')}" data-path="${P('invitation', k)}" data-type="text"></label>`;
   const chip = (k, v) => `<button class="chip" data-act="inv-set" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`;
+  const sel = (k, opts) => `<select class="in" data-path="${P('invitation', k)}" data-type="text" data-fontpick>${Object.entries(opts).map(([v, l]) => `<option value="${v}" ${inv(k) === v ? 'selected' : ''}>${l} · ${v}</option>`).join('')}</select>`;
   setTimeout(loadInviteFonts, 0);
   return `
-  <div class="section-head"><div style="flex:1"><h2>Invitation card</h2><p class="muted">Design it together, then download it to print or send on WhatsApp. Everything you type is saved.</p></div></div>
+  <div class="section-head"><div style="flex:1"><h2>Invitation card</h2><p class="muted">Pick a design, choose your colours and lettering, then download it ready for the printer or WhatsApp.</p></div></div>
   <div class="inv">
     <div class="inv-form">
-      <div class="card"><h3>Style</h3>
-        <div class="swatches">${Object.entries(INV_THEMES).map(([k, t]) => `<button class="swatch" data-act="inv-set" data-k="template" data-v="${k}" aria-pressed="${tpl === k}"><i style="background:linear-gradient(135deg,${t.bg[0]},${t.bg[1]});--sw:${t.accent}"></i>${t.name}</button>`).join('')}</div>
+      <div class="card"><h3>1 · Design</h3>
+        <div class="designs">${Object.entries(INV_DESIGNS).map(([k, n]) => `<button class="design" data-act="inv-set" data-k="design" data-v="${k}" aria-pressed="${design === k}"><canvas data-design="${k}" width="216" height="302"></canvas><span>${n}</span></button>`).join('')}</div>
+      </div>
+      <div class="card"><h3>2 · Colours</h3>
+        <div class="pals">${Object.entries(INV_PALETTES).map(([k, t]) => `<button class="pal" data-act="inv-set" data-k="palette" data-v="${k}" aria-pressed="${pal === k}" title="${t.name}"><i style="background:linear-gradient(135deg,${t.bg[0]} 50%,${t.accent} 50%)"></i><span>${t.name}</span></button>`).join('')}</div>
+      </div>
+      <div class="card"><h3>3 · Lettering</h3>
         <div class="field"><span>Language on the card</span></div>
         <div class="seg">${[['both', 'Arabic & English'], ['ar', 'Arabic only'], ['en', 'English only']].map(([k, l]) => `<button data-act="inv-set" data-k="lang" data-v="${k}" aria-pressed="${L === k}">${l}</button>`).join('')}</div>
+        <div class="grid g3">
+          ${L !== 'en' ? `<label class="field"><span>Arabic names style</span>${sel('font_ar', FONTS_AR)}</label>` : ''}
+          ${L !== 'ar' ? `<label class="field"><span>English names style</span>${sel('font_en', FONTS_EN)}</label>` : ''}
+        </div>
+        <label class="field"><span>Text size</span><input type="range" min="0.75" max="1.25" step="0.05" value="${esc(inv('scale'))}" data-path="${P('invitation', 'scale')}" data-type="num" class="range"></label>
+        <div class="field"><span>Initials crest at the top</span></div>
+        <div class="seg">${[['auto', 'Design default'], ['on', 'Show'], ['off', 'Hide']].map(([k, l]) => `<button data-act="inv-set" data-k="monogram" data-v="${k}" aria-pressed="${mono === k}">${l}</button>`).join('')}</div>
       </div>
-      ${L !== 'en' ? `<div class="card"><h3>Arabic text <span class="ar">النص العربي</span></h3>
+      ${L !== 'en' ? `<div class="card"><h3>4 · Arabic wording <span class="ar">النص العربي</span></h3>
         ${f('opening_ar', 'Opening line (optional)', 'سطر الافتتاح', 1)}
         <div class="chips">${chip('opening_ar', 'بسم الله الرحمن الرحيم')}${chip('opening_ar', 'بكل الحب والفرح')}${chip('opening_ar', 'بفرحة تملأ قلوبنا')}</div>
         ${f('families_ar', 'Families (optional)', 'السيد … وعقيلته   و   السيد … وعقيلته', 1)}
@@ -689,24 +825,40 @@ function vInvitation() {
         ${f('note_ar', 'Small note (optional)', '', 1)}
         <div class="chips">${chip('note_ar', 'جنّة الأطفال منازلهم')}${chip('note_ar', 'حضوركم يزيدنا فرحاً')}</div>
       </div>` : ''}
-      ${L !== 'ar' ? `<div class="card"><h3>English text</h3>
+      ${L !== 'ar' ? `<div class="card"><h3>${L === 'en' ? '4' : '5'} · English wording</h3>
         ${f('intro_en', 'First line', '')}
         <div class="grid g3">${f('groom_en', 'Groom', '')}${f('bride_en', 'Bride', '')}</div>
         ${f('line_en', 'Invitation line', '')}
-        ${f('date_en', 'Date', autoDate('en') || 'Friday, 18 June 2027')}
+        ${f('date_en', 'Date (leave empty for the styled date)', autoDate('en') || 'Friday, 18 June 2027')}
         ${f('time_en', 'Time', 'Seven o\'clock in the evening')}
         ${f('venue_en', 'Venue', chosen()?.h.name || 'Hotel and hall name')}
         ${f('closing_en', 'Closing line (optional)', 'Your presence is our joy')}
       </div>` : ''}
     </div>
     <div class="inv-preview">
-      <canvas id="invCanvas" width="1080" height="1512" role="img" aria-label="Invitation preview"></canvas>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-act="inv-download" style="flex:1">Download image</button><button class="btn ghost" data-act="inv-share" style="flex:1">Share</button></div>
-      <p class="small muted">The date and venue fill in from your wedding date and chosen hotel until you type your own.</p>
+      <canvas id="invCanvas" width="1500" height="2100" role="img" aria-label="Invitation preview"></canvas>
+      <div class="inv-actions"><button class="btn" data-act="inv-pdf">Download PDF for print</button><button class="btn ghost" data-act="inv-download">Image</button><button class="btn ghost" data-act="inv-share">Share</button></div>
+      <p class="small muted">Print size 5 × 7 in (13 × 18 cm) at 300 dpi. The date and venue fill in from your wedding date and chosen hotel until you type your own.</p>
     </div>
   </div>`;
 }
-function inviteBlob() { return new Promise((res) => document.getElementById('invCanvas').toBlob(res, 'image/png')); }
+function inviteBlob(type = 'image/png', q) { return new Promise((res) => document.getElementById('invCanvas').toBlob(res, type, q)); }
+async function invitePdf() {
+  const jpg = new Uint8Array(await (await inviteBlob('image/jpeg', 0.95)).arrayBuffer()), enc = new TextEncoder(), parts = [], off = [];
+  let pos = 0;
+  const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+  const obj = (n, body, stream) => { off[n] = pos; push(`${n} 0 obj\n${body}\n`); if (stream) { push('stream\n'); push(stream); push('\nendstream\n'); } push('endobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 504] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  obj(4, `<< /Type /XObject /Subtype /Image /Width 1500 /Height 2100 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>`, jpg);
+  const c = 'q 360 0 0 504 0 0 cm /Im0 Do Q';
+  obj(5, `<< /Length ${c.length} >>`, enc.encode(c));
+  const xref = pos;
+  push(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(off[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
 
 // ---------- uploads ----------
 function shrink(file) {
@@ -755,6 +907,8 @@ $app.addEventListener('input', (e) => {
 $app.addEventListener('change', (e) => {
   const el = e.target;
   if (el.matches('[data-upload]')) return upload(el.files[0], el.dataset.hotel, el.dataset.menu);
+  if (el.matches('[data-guestfile]')) { const f = el.files[0]; el.value = ''; return importGuestsFile(f); }
+  if (el.matches('[data-fontpick]')) setTimeout(loadInviteFonts, 50);
   if (el.dataset && el.dataset.path) queue(JSON.parse(el.dataset.path), readInput(el), true);
 });
 $app.addEventListener('focusout', () => setTimeout(() => {
@@ -832,9 +986,9 @@ $app.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'inv-set') return send([{ path: ['invitation', b.dataset.k], value: b.dataset.v }]);
-  if (act === 'inv-download' || act === 'inv-share') {
+  if (act === 'inv-download' || act === 'inv-share' || act === 'inv-pdf') {
     drawInvite();
-    const blob = await inviteBlob(), name = 'yazan-jude-invitation.png';
+    const pdf = act === 'inv-pdf', blob = pdf ? await invitePdf() : await inviteBlob(), name = 'yazan-jude-invitation.' + (pdf ? 'pdf' : 'png');
     if (act === 'inv-share') {
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Our wedding invitation' }); } catch {} return; }
@@ -850,10 +1004,14 @@ $app.addEventListener('click', async (e) => {
     return;
   }
   if (act === 'g-count') { const n = guestStats().seats; toast(`Guest count set to ${fmt(n)}`); return send([{ path: ['settings', 'guests'], value: n, log: `set the guest count to ${n}` }]); }
-  if (act === 'g-export') {
-    const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const rows = [['Name', 'Side', 'Seats', 'Phone', 'Reply', 'Coming', 'Message', 'RSVP link'], ...S.guests.map((g) => [g.name, g.side === 'bride' ? 'Bride' : 'Groom', seatsOf(g), g.phone, g.status === 'yes' ? 'Coming' : g.status === 'no' ? 'Not coming' : 'Waiting', comingOf(g), g.message, rsvpLink(g)])];
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'wedding-guests.csv'; a.click();
+  if (act === 'g-export' || act === 'g-template') {
+    let XLSX; try { XLSX = await loadXLSX(); } catch { return toast('Could not load the spreadsheet tool. Check your connection and try again.', 4500); }
+    const head = ['Name', 'Seats', 'Phone', 'Side', 'Reply', 'Coming', 'Message', 'RSVP link'];
+    const rows = act === 'g-template' ? [head.slice(0, 4), ['Ahmad Al-Masri and family', 4, '0791234567', 'Groom'], ['Rania Haddad', 2, '', 'Bride']]
+      : [head, ...S.guests.map((g) => [g.name, seatsOf(g), g.phone, g.side === 'bride' ? 'Bride' : 'Groom', g.status === 'yes' ? 'Coming' : g.status === 'no' ? 'Not coming' : 'Waiting', comingOf(g), g.message, rsvpLink(g)])];
+    const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [{ wch: 34 }, { wch: 8 }, { wch: 16 }, { wch: 10 }, { wch: 12 }, { wch: 9 }, { wch: 40 }, { wch: 46 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Guests');
+    XLSX.writeFile(wb, act === 'g-template' ? 'guest-list-template.xlsx' : 'wedding-guests.xlsx');
     return;
   }
   if (act === 'g-bulk') return bulkGuestsModal();
@@ -879,6 +1037,71 @@ $app.addEventListener('submit', async (e) => {
   catch (ex) { toast(ex.message, 5000); }
   render();
 });
+
+let xlsxLoading = null;
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return xlsxLoading || (xlsxLoading = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/xlsx.full.min.js'; sc.onload = () => res(window.XLSX); sc.onerror = () => { xlsxLoading = null; rej(new Error('load')); }; document.head.appendChild(sc); }));
+}
+// Turn spreadsheet rows into guests. Understands a header row in English or Arabic, or guesses the columns.
+function parseGuestRows(rows) {
+  rows = rows.map((r) => r.map((c) => String(c ?? '').trim())).filter((r) => r.some(Boolean));
+  if (!rows.length) return [];
+  const RX = { name: /name|اسم|family|عائل|ضيف|guest$/i, seats: /seat|count|pax|عدد|مقاعد|persons|people|invited/i, phone: /phone|mobile|whats|tel|هاتف|جوال|موبايل|رقم/i, side: /side|جهة|طرف/i, reply: /reply|rsvp|status|الرد|الحضور/i, coming: /coming|attending|الحاضرين/i, message: /message|note|رسالة|ملاحظ/i };
+  const isPhone = (v) => /^\+?[\d\s()-]{7,}$/.test(v), isSeat = (v) => /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 50;
+  let col = {}, start = 0;
+  const isHead = (r) => { const cells = r.filter(Boolean); if (cells.some((c) => /\d/.test(c))) return false; const hits = cells.filter((c) => Object.values(RX).some((x) => x.test(c))).length; return hits >= 2 || (cells.length === 1 && /^(names?|guests?|guest names?|الاسم|اسم|الأسماء|الضيوف)$/i.test(cells[0])); };
+  const hi = rows.slice(0, 5).findIndex(isHead);
+  if (hi >= 0) { start = hi + 1; rows[hi].forEach((c, i) => { for (const k in RX) if (col[k] == null && RX[k].test(c) && !(k !== 'name' && col.name === i)) { col[k] = i; break; } }); }
+  else {
+    const width = Math.max(...rows.map((r) => r.length)), score = (fn) => Array.from({ length: width }, (_, i) => rows.filter((r) => r[i] && fn(r[i])).length);
+    const best = (arr, skip = []) => { let b = -1; arr.forEach((v, i) => { if (!skip.includes(i) && v > 0 && (b < 0 || v > arr[b])) b = i; }); return b; };
+    const ph = best(score(isPhone)), se = best(score(isSeat), [ph]), nm = best(score((v) => /[^\d\s+()-]/.test(v)), [ph, se]);
+    col = { name: nm < 0 ? 0 : nm, seats: se < 0 ? null : se, phone: ph < 0 ? null : ph };
+  }
+  const get = (r, k) => (col[k] == null ? '' : r[col[k]] || '');
+  return rows.slice(start).map((r) => {
+    const name = get(r, 'name'); if (!name) return null;
+    let phone = get(r, 'phone').replace(/[^\d+]/g, ''); if (/^7\d{8}$/.test(phone)) phone = '0' + phone;
+    const g = newGuest(name, isSeat(get(r, 'seats')) ? get(r, 'seats') : 1, /bride|عروس/i.test(get(r, 'side')) ? 'bride' : /groom|عريس/i.test(get(r, 'side')) ? 'groom' : '', phone);
+    g.sideKnown = !!get(r, 'side');
+    const rep = get(r, 'reply');
+    if (/^(not|no|لا|معتذر|اعتذ)/i.test(rep)) { g.status = 'no'; g.attending = 0; }
+    else if (/^(coming|yes|نعم|حاضر|مؤكد)/i.test(rep)) { g.status = 'yes'; g.attending = Math.min(g.seats, Math.max(1, +get(r, 'coming') || g.seats)); }
+    g.message = get(r, 'message').slice(0, 500);
+    return g;
+  }).filter(Boolean).slice(0, 1000);
+}
+async function importGuestsFile(file) {
+  if (!file) return;
+  let list;
+  try {
+    const XLSX = await loadXLSX(), wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    list = parseGuestRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }));
+  } catch { return toast('That file could not be read. Please upload an Excel (.xlsx) or CSV file.', 5000); }
+  if (!list.length) return toast('No guests were found in that file.', 4500);
+  const have = new Set(S.guests.map((g) => g.name.trim().toLowerCase())), dupes = list.filter((g) => have.has(g.name.trim().toLowerCase())).length;
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<form class="card" style="width:min(560px,100%)"><h3>${list.length} guests found in ${esc(file.name)}</h3>
+    <p class="small muted">${fmt(list.reduce((a, g) => a + g.seats, 0))} seats in total. Check the first rows look right:</p>
+    <div class="tbl-wrap" style="margin:0;padding:0"><table><thead><tr><th>Name</th><th>Seats</th><th>Phone</th><th>Side</th></tr></thead><tbody>
+      ${list.slice(0, 6).map((g) => `<tr><td>${esc(g.name)}</td><td>${g.seats}</td><td>${esc(g.phone || '—')}</td><td>${g.sideKnown ? (g.side === 'bride' ? 'Bride' : 'Groom') : '—'}</td></tr>`).join('')}</tbody></table></div>
+    ${list.length > 6 ? `<p class="small muted">…and ${list.length - 6} more.</p>` : ''}
+    <label class="field"><span>Side for guests with no side in the file</span><select class="in" name="side"><option value="groom">Groom</option><option value="bride" ${me.user === 'jude' ? 'selected' : ''}>Bride</option></select></label>
+    ${dupes ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="skip" checked> Skip ${dupes} already on your list (same name)</label>` : ''}
+    <button class="btn">Add these guests</button><button type="button" class="btn ghost" data-x="close">Cancel</button></form>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => { if (e.target === m || e.target.dataset.x === 'close') m.remove(); });
+  m.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, skip = f.skip && f.skip.checked;
+    const add = list.filter((g) => !(skip && have.has(g.name.trim().toLowerCase()))).map((g) => { const { sideKnown, ...rest } = g; return { ...rest, side: sideKnown ? g.side : f.side.value }; });
+    m.remove();
+    if (!add.length) return toast('Nothing new to add.');
+    await send([...add.map((g, i) => ({ op: 'push', path: ['guests'], value: g, ...(i === 0 ? { log: `uploaded ${add.length} guests from a spreadsheet` } : {}) }))]);
+    toast(`${add.length} guests added`);
+  });
+}
 
 function bulkGuestsModal() {
   const m = document.createElement('div');
