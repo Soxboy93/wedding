@@ -18,6 +18,7 @@ const UPLOADS = path.join(DATA, 'uploads');
 const PUBLIC = path.join(__dirname, 'public');
 const MAX_UPLOAD = 20 * 1024 * 1024;
 const SESSION_DAYS = 60;
+const BUILD = String(Date.now()); // changes on every deploy; open pages reload themselves when it does
 
 fs.mkdirSync(UPLOADS, { recursive: true });
 
@@ -157,7 +158,7 @@ function sniffType(buf) {
   return null;
 }
 function publicState() {
-  return { version: db.version, aiReady: !!aiKey, state: db, users: Object.fromEntries(Object.entries(users).map(([k, v]) => [k, v.name])) };
+  return { version: db.version, build: BUILD, aiReady: !!aiKey, state: db, users: Object.fromEntries(Object.entries(users).map(([k, v]) => [k, v.name])) };
 }
 function log(user, text) {
   db.activity = db.activity || [];
@@ -372,7 +373,7 @@ async function handle(req, res) {
       return send(res, 200, { ok: true });
     }
     if (p === '/api/state' && req.method === 'GET') {
-      if (url.searchParams.get('v') === String(db.version)) return send(res, 200, { version: db.version });
+      if (url.searchParams.get('v') === String(db.version)) return send(res, 200, { version: db.version, build: BUILD });
       return send(res, 200, publicState());
     }
     if (p === '/api/ops' && req.method === 'POST') {
@@ -440,10 +441,13 @@ async function handle(req, res) {
   const rel = p === '/' ? 'index.html' : /^\/rsvp\/[\w-]+$/.test(p) ? 'rsvp.html' : p.replace(/^\/+/, '');
   const full = path.normalize(path.join(PUBLIC, rel));
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'Not found');
-  const buf = fs.readFileSync(full);
+  let buf = fs.readFileSync(full);
+  const isPage = full.endsWith('.html');
+  // Pages are never cached and point at versioned assets, so a deploy reaches every device straight away.
+  if (isPage) buf = Buffer.from(buf.toString('utf8').replace(/(href|src)="((?:\.\.\/)?(?:styles\.css|app\.js))"/g, `$1="$2?v=${BUILD}"`).replace('<head>', `<head>\n<meta name="build" content="${BUILD}">`));
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Content-Length': buf.length,
-    'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+    'Cache-Control': isPage ? 'no-store' : 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'X-Robots-Tag': 'noindex, nofollow',
   });
   res.end(req.method === 'HEAD' ? undefined : buf);

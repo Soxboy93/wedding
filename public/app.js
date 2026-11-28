@@ -5,6 +5,9 @@ let S = null, me = null, names = {}, tab = localStorage.getItem('tab') || 'overv
 let pendingRender = false, lastSaved = 0, aiReady = true, fullOpen = false;
 const openCats = new Set(JSON.parse(localStorage.getItem('openCats') || '[]'));
 const openMore = new Set();
+const openMenus = new Set();
+const openTerms = new Set();
+const MY_BUILD = document.querySelector('meta[name=build]')?.content || '';
 const pending = new Map(); // path key -> {path, value, timer}
 
 // ---------- utils ----------
@@ -89,6 +92,10 @@ async function poll() {
   if (!me || document.hidden) return;
   try {
     const data = await api('GET', 'state?v=' + (S ? S.version : ''));
+    if (MY_BUILD && data.build && data.build !== MY_BUILD) {
+      const a0 = document.activeElement;
+      if (!(a0 && /INPUT|TEXTAREA|SELECT/.test(a0.tagName)) && !pending.size && !document.querySelector('.modal')) { flushNow(); location.reload(); return; }
+    }
     if (data.state) {
       adopt(data);
       const a = document.activeElement;
@@ -147,7 +154,11 @@ function updateSums() {
     setText(`[data-sum="cat:${c.id}"]`, jod(c.cost));
     setText(`[data-sum="catsub:${c.id}"]`, `${c.filled} of ${c.count} priced`);
   }
-  for (const h of S.hotels) for (const m of h.menus) setText(`[data-sum="menu:${m.id}"]`, jod(menuTotal(h, m)));
+  for (const h of S.hotels) for (const m of h.menus) {
+    setText(`[data-sum="menu:${m.id}"]`, menuTotal(h, m) ? jod(menuTotal(h, m)) + ' total' : '');
+    setText(`[data-sum="mname:${m.id}"]`, m.name || 'Menu');
+    setText(`[data-sum="mprice:${m.id}"]`, num(m.pricePerGuest) ? fmt(num(m.pricePerGuest)) + ' JOD / guest' : 'No price yet');
+  }
   const b = document.querySelector('[data-sum=budgetbar]');
   if (b) { const pct = t.budget ? Math.min(100, (t.grand / t.budget) * 100) : 0; b.style.width = pct + '%'; b.classList.toggle('over', !!t.budget && t.grand > t.budget); }
   setText('[data-sum=budgetnote]', budgetNote(t));
@@ -329,7 +340,10 @@ function vMenu(h, m) {
   const base = ['hotels', '#' + h.id, 'menus', '#' + m.id];
   const isChosen = S.selectedMenu === m.id;
   const f = m.file;
-  return `<div class="menu ${isChosen ? 'chosen' : ''}">
+  return `<details class="menu ${isChosen ? 'chosen' : ''}" data-menu="${m.id}" ${openMenus.has(m.id) ? 'open' : ''}>
+    <summary><div class="m-ttl"><b data-sum="mname:${m.id}"></b><span>${isChosen ? '<span class="pill">Chosen</span> ' : ''}${f ? (m.extracted ? 'Menu uploaded · read' : 'Menu uploaded') : 'No file yet'}</span></div>
+      <div class="m-tot"><span data-sum="mprice:${m.id}"></span><small data-sum="menu:${m.id}"></small></div><span class="chev">▸</span></summary>
+    <div class="menu-body">
     <div class="menu-head"><input class="in" value="${esc(m.name || '')}" placeholder="Menu name, e.g. Gold" data-path="${P(...base, 'name')}" data-type="text" aria-label="Menu name">
       <button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="this menu" title="Remove menu">✕</button></div>
     <label class="field"><span>Price per guest</span>${moneyIn(P(...base, 'pricePerGuest'), m.pricePerGuest, '', 'from the menu')}</label>
@@ -338,9 +352,9 @@ function vMenu(h, m) {
         <label class="btn ghost sm" style="cursor:pointer">Replace<input type="file" accept="application/pdf,image/*" hidden data-upload data-hotel="${h.id}" data-menu="${m.id}"></label></div>
         <div class="small muted">${m.extracted ? `✓ Read by the study${m.extracted.counts ? ` · ${m.extracted.counts.main_dishes} mains, ${m.extracted.counts.cold_mezza + m.extracted.counts.hot_mezza} mezza` : ''}` : 'Will be read when you run the study'}</div>`
       : `<label class="drop" data-drop data-hotel="${h.id}" data-menu="${m.id}"><b>Upload the menu</b>PDF or photo · tap or drop here<input type="file" accept="application/pdf,image/*" data-upload data-hotel="${h.id}" data-menu="${m.id}"></label>`}
-    <div class="tot"><span>Total for your guests</span><b data-sum="menu:${m.id}"></b></div>
+    <div class="tot"><span>For your guests</span><b data-sum="menu:${m.id}"></b></div>
     <button class="btn ${isChosen ? 'gold' : 'ghost'} sm" data-act="choose" data-menu="${m.id}">${isChosen ? '✓ Chosen for the budget' : 'Choose this menu'}</button>
-  </div>`;
+    </div></details>`;
 }
 function vHotels() {
   const withFiles = S.hotels.flatMap((h) => h.menus).filter((m) => m.file || num(m.pricePerGuest)).length;
@@ -355,6 +369,7 @@ function vHotels() {
       <label class="field hall"><span>Hall / area</span><input class="in" value="${esc(h.hall || '')}" placeholder="Ballroom, 5th Circle…" data-path="${P(...base, 'hall')}" data-type="text"></label>
       <button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="${esc(h.name || 'this hotel')} and its menus" title="Remove hotel">✕</button>
     </div>
+    <details class="terms" data-terms="${h.id}" ${openTerms.has(h.id) ? 'open' : ''}><summary><span>Tax, service &amp; fees</span><small>${h.taxIncluded === true ? 'Net prices' : h.taxIncluded === false ? `+ ${num(h.serviceCharge) || 0}% service, ${num(h.salesTax) || 0}% tax` : 'Not set yet'}${num(h.hallFee) ? ` · ${fmt(num(h.hallFee))} JOD fee` : ''}${num(h.minGuests) ? ` · min ${fmt(num(h.minGuests))} guests` : ''}</small><span class="chev">▸</span></summary>
     <div class="hotel-terms">
       <label class="field"><span>Prices include tax &amp; service?</span><select class="in" data-path="${P(...base, 'taxIncluded')}" data-type="bool3">
         <option value="" ${h.taxIncluded == null ? 'selected' : ''}>Not sure yet</option><option value="true" ${h.taxIncluded === true ? 'selected' : ''}>Yes, net price</option><option value="false" ${h.taxIncluded === false ? 'selected' : ''}>No, added on top (++)</option></select></label>
@@ -363,7 +378,7 @@ function vHotels() {
       <label class="field"><span>Hall or extra fee</span>${moneyIn(P(...base, 'hallFee'), h.hallFee)}</label>
       <label class="field"><span>Minimum guests</span><div class="money plain"><input class="in" type="number" inputmode="numeric" min="0" placeholder="—" value="${esc(h.minGuests ?? '')}" data-path="${P(...base, 'minGuests')}" data-type="num"></div></label>
       <label class="field" style="grid-column:1/-1"><span>Notes for the study</span><input class="in" value="${esc(h.notes || '')}" placeholder="What they offered verbally, what you liked, date availability…" data-path="${P(...base, 'notes')}" data-type="text"></label>
-    </div>
+    </div></details>
     <div class="menus">${h.menus.map((m) => vMenu(h, m)).join('')}
       ${h.menus.length < 3 ? `<button class="menu add" data-act="addmenu" data-hotel="${h.id}">+ Add menu ${h.menus.length + 1} of 3</button>` : ''}</div>
   </div>`; }).join('')}
@@ -917,6 +932,9 @@ $app.addEventListener('focusout', () => setTimeout(() => {
   if (pendingRender && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render();
 }, 250));
 $app.addEventListener('toggle', (e) => {
+  if (e.target.matches && e.target.matches('details.terms')) { e.target.open ? openTerms.add(e.target.dataset.terms) : openTerms.delete(e.target.dataset.terms); return; }
+  const dm = e.target.matches && e.target.matches('details.menu[data-menu]') ? e.target : null;
+  if (dm) { dm.open ? openMenus.add(dm.dataset.menu) : openMenus.delete(dm.dataset.menu); return; }
   if (e.target.matches && e.target.matches('details.full')) { fullOpen = e.target.open; return; }
   const d = e.target.closest && e.target.closest('details[data-cat]');
   if (!d || e.target !== d) return;
@@ -967,13 +985,15 @@ $app.addEventListener('click', async (e) => {
     return send([{ path: [...base, 'cost'], value: num(q.price) }, { path: [...base, 'vendor'], value: q.vendor || '', log: `chose ${q.vendor || 'a quote'} for ${it.name || 'an item'}` }]);
   }
   if (act === 'addhotel') {
-    await send([{ op: 'push', path: ['hotels'], value: { id: rid(), name: '', hall: '', notes: '', taxIncluded: null, serviceCharge: null, salesTax: null, hallFee: null, minGuests: null, menus: [{ id: rid(), name: 'Menu 1', pricePerGuest: null, file: null, extracted: null }] }, log: 'added a hotel' }]);
+    const firstMenu = rid(); openMenus.add(firstMenu);
+    await send([{ op: 'push', path: ['hotels'], value: { id: rid(), name: '', hall: '', notes: '', taxIncluded: null, serviceCharge: null, salesTax: null, hallFee: null, minGuests: null, menus: [{ id: firstMenu, name: 'Menu 1', pricePerGuest: null, file: null, extracted: null }] }, log: 'added a hotel' }]);
     const els = $app.querySelectorAll('.hotel .in.name'); els[els.length - 1]?.focus();
     return;
   }
   if (act === 'addmenu') {
     const h = S.hotels.find((x) => x.id === b.dataset.hotel);
-    return send([{ op: 'push', path: ['hotels', '#' + h.id, 'menus'], value: { id: rid(), name: 'Menu ' + (h.menus.length + 1), pricePerGuest: null, file: null, extracted: null } }]);
+    const mid = rid(); openMenus.add(mid);
+    return send([{ op: 'push', path: ['hotels', '#' + h.id, 'menus'], value: { id: mid, name: 'Menu ' + (h.menus.length + 1), pricePerGuest: null, file: null, extracted: null } }]);
   }
   if (act === 'choose') {
     const on = S.selectedMenu !== b.dataset.menu, L = label(b.dataset.menu);
