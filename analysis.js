@@ -139,7 +139,9 @@ How to score: give every menu food_score (quality and prestige of the dishes), v
 
 Fill best_overall (the one you would book), best_value (strongest for the money) and best_food (the best menu regardless of price); they can be the same menu. In key_differences, cover the things that actually separate these options. In negotiation_tips, give specific things to ask these hotels for, based on gaps you see. In questions_to_ask, list what is still unknown and would change the decision. In caveats, be honest about anything you could not verify: a missing price, unclear tax terms, a menu with no file. Do not invent dishes or prices that are not in the data.
 
-Write for the couple directly, in clear plain English, and use the hotel and menu names rather than ids in your prose.`,
+Keep it short and easy: the couple found an earlier, longer version of this study hard to follow. Use simple everyday English and short sentences, and round money to whole dinars. Lengths: headline is one sentence; summary is at most 80 words; each "why" is at most two sentences; each verdict is one sentence of at most 25 words; at most 3 strengths and 3 weaknesses per menu, each under 12 words; at most 4 key_differences, 4 negotiation_tips, 4 questions_to_ask (most important first) and 3 caveats.
+
+Write for the couple directly and use the hotel and menu names rather than ids in your prose.`,
     }],
   });
 }

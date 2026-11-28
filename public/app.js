@@ -2,7 +2,7 @@
 (() => {
 const $app = document.getElementById('app');
 let S = null, me = null, names = {}, tab = localStorage.getItem('tab') || 'overview';
-let pendingRender = false, lastSaved = 0, aiReady = true;
+let pendingRender = false, lastSaved = 0, aiReady = true, fullOpen = false;
 const openCats = new Set(JSON.parse(localStorage.getItem('openCats') || '[]'));
 const openMore = new Set();
 const pending = new Map(); // path key -> {path, value, timer}
@@ -383,54 +383,69 @@ function vStudy() {
   if (!a || !a.result) return head() + err + `<div class="card empty"><h3>Your study will appear here</h3><p>Add your hotels and upload their menus in <b>Hotels &amp; Menus</b>. The study reads every menu, compares the dishes and the price per guest, and tells you which option is the best for the money.</p><button class="btn ghost" data-tab="hotels">Go to Hotels &amp; Menus</button></div>`;
 
   const r = a.result;
-  const rows = r.ranking.slice().sort((x, y) => x.rank - y.rank).map((x) => ({ ...x, L: label(x.menu_id) })).filter((x) => x.L);
-  const stale = S.hotels.flatMap((h) => h.menus).some((m) => (m.file && (!m.extracted || m.extracted.fileId !== m.file.id)) || ((m.file || num(m.pricePerGuest)) && !(a.menuIds || []).includes(m.id))) || (num(S.settings.guests) || 0) !== a.guests;
-  const best = label(r.best_overall.menu_id);
-  const totalsList = rows.map((x) => ({ ...x, total: menuTotal(x.L.h, x.L.m) })).filter((x) => x.total);
-  const maxT = Math.max(1, ...totalsList.map((x) => x.total)), minT = Math.min(...totalsList.map((x) => x.total));
+  const guests = num(S.settings.guests) || 0;
+  const rows = r.ranking.slice().sort((x, y) => x.rank - y.rank).map((x) => ({ ...x, L: label(x.menu_id) })).filter((x) => x.L)
+    .map((x) => { const total = menuTotal(x.L.h, x.L.m); return { ...x, total, perGuest: total ? total / Math.max(guests, num(x.L.h.minGuests) || 0, 1) : null }; });
+  const stale = S.hotels.flatMap((h) => h.menus).some((m) => (m.file && (!m.extracted || m.extracted.fileId !== m.file.id)) || ((m.file || num(m.pricePerGuest)) && !(a.menuIds || []).includes(m.id))) || guests !== a.guests;
+  const win = rows.find((x) => x.menu_id === r.best_overall.menu_id) || rows[0];
+  const short = (t, n = 2) => { const parts = String(t || '').split(/(?<=[.!?])\s+/); return parts.slice(0, n).join(' '); };
+  const badges = (id) => [[r.best_overall, 'Best choice', ''], [r.best_value, 'Best value', 'green'], [r.best_food, 'Best food', 'blush']].filter(([p]) => p.menu_id === id).map(([, t, c]) => `<span class="pill ${c}">${t}</span>`).join(' ');
+  const maxT = Math.max(1, ...rows.map((x) => x.total || 0));
   const COLS = [['cold_mezza', 'Cold mezza'], ['hot_mezza', 'Hot mezza'], ['salads', 'Salads'], ['soups', 'Soups'], ['main_dishes', 'Mains'], ['live_stations', 'Live stations'], ['desserts', 'Desserts']];
   const withCounts = rows.filter((x) => x.L.m.extracted && x.L.m.extracted.counts);
   const colMax = Object.fromEntries(COLS.map(([k]) => [k, Math.max(0, ...withCounts.map((x) => x.L.m.extracted.counts[k] || 0))]));
-  const award = (title, pick) => { const L = label(pick.menu_id); return L ? `<div class="card award"><span class="eyebrow">${title}</span><h3>${esc(L.hotel)}</h3><span class="pill">${esc(L.menu)}</span><p class="small" style="margin-top:6px">${esc(pick.why)}</p></div>` : ''; };
+  const chooseBtn = (m, cls = 'sm') => `<button class="btn ${S.selectedMenu === m.id ? 'gold' : 'ghost'} ${cls}" data-act="choose" data-menu="${m.id}">${S.selectedMenu === m.id ? '✓ Chosen' : 'Choose'}</button>`;
 
   return head(`<p class="muted">Run by ${esc(names[a.by] || a.by)} ${ago(a.at)} for ${fmt(a.guests)} guests.</p>`) + err +
-  (stale ? '<div class="notice gold" style="margin-bottom:14px">Menus, prices or the guest count changed since this study. Run it again to refresh the recommendation.</div>' : '') + `
-  <div class="card hero"><span class="eyebrow">Our recommendation</span><h2>${esc(r.headline)}</h2><p>${esc(r.summary)}</p>
-    ${best ? `<div class="facts"><div><b>${esc(best.hotel)}</b><span>${esc(best.menu)}</span></div><div><b>${fmt(num(best.m.pricePerGuest))} JOD</b><span>per guest</span></div><div><b>${jod(menuTotal(best.h, best.m))}</b><span>for ${fmt(num(S.settings.guests))} guests</span></div>
-      <div style="align-self:center"><button class="btn gold" data-act="choose" data-menu="${best.m.id}">${S.selectedMenu === best.m.id ? '✓ In your budget' : 'Use this in our budget'}</button></div></div>` : ''}</div>
-  <div class="grid g3" style="margin-top:16px">${award('Best overall', r.best_overall)}${award('Best value', r.best_value)}${award('Best food', r.best_food)}</div>
+  (stale ? '<div class="notice gold" style="margin-bottom:14px">Menus, prices or the guest count changed since this study. Run it again to refresh it.</div>' : '') + `
+  <div class="card hero"><span class="eyebrow">The short answer</span>
+    <h2>${win ? `Book ${esc(win.L.hotel)} · ${esc(win.L.menu)}` : esc(short(r.headline, 1))}</h2>
+    ${win ? `<div class="facts"><div><b>${win.perGuest ? fmt(win.perGuest) + ' JOD' : '—'}</b><span>per guest, all in</span></div><div><b>${jod(win.total)}</b><span>total for ${fmt(guests)} guests</span></div><div><b>${Number(win.overall_score).toFixed(1)} / 10</b><span>our score</span></div></div>
+    <p style="margin-top:16px">${esc(short(r.best_overall.why, 2))}</p>
+    <div style="margin-top:16px"><button class="btn gold" data-act="choose" data-menu="${win.L.m.id}">${S.selectedMenu === win.L.m.id ? '✓ In your budget' : 'Use this in our budget'}</button></div>` : ''}</div>
 
-  ${totalsList.length ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Total cost for ${fmt(num(S.settings.guests))} guests</h3>
-    ${totalsList.slice().sort((x, y) => x.total - y.total).map((x) => `<div class="hbar ${x.total === minT ? 'low' : ''}"><span>${esc(x.L.full)}</span><div class="trk"><i style="width:${(x.total / maxT) * 100}%"></i></div><b>${jod(x.total)}</b></div>`).join('')}
-    <p class="small muted" style="margin-top:8px">Includes service charge, sales tax, minimum guest numbers and hall fees where you entered them.</p></div>` : ''}
+  <div class="card" style="margin-top:16px"><h3 style="margin-bottom:6px">All your options, best first</h3>
+    ${rows.map((x) => `<div class="glance ${x === win ? 'win' : ''}">
+      <div class="n">${x.rank}</div>
+      <div class="g-main"><div class="g-name"><b>${esc(x.L.hotel)}</b> · ${esc(x.L.menu)} ${badges(x.menu_id)}</div>
+        <div class="g-bar"><i style="width:${((x.total || 0) / maxT) * 100}%"></i></div>
+        <div class="small muted">${esc(short(x.verdict, 2))}</div></div>
+      <div class="g-price"><b>${jod(x.total)}</b><span>${x.perGuest ? fmt(x.perGuest) + ' JOD per guest' : 'no price yet'}</span><span>score ${Number(x.overall_score).toFixed(1)}</span></div>
+      <div>${chooseBtn(x.L.m)}</div></div>`).join('')}
+    <p class="small muted" style="margin-top:10px">Totals include service charge, sales tax, minimum guest numbers and hall fees where known. The bar shows the cost compared with the most expensive option.</p></div>
 
-  <div class="section-head"><h2>Ranking</h2></div>
-  <div class="grid">${rows.map((x, i) => { const ex = x.L.m.extracted; return `<div class="card rank ${i === 0 ? 'first' : ''}"><div class="n">${x.rank}</div><div>
-    <div class="rank-head"><h3>${esc(x.L.hotel)} <span class="pill">${esc(x.L.menu)}</span></h3><span class="price">${num(x.L.m.pricePerGuest) ? fmt(num(x.L.m.pricePerGuest)) + ' JOD / guest' : 'No price yet'} · ${jod(menuTotal(x.L.h, x.L.m))}</span></div>
+  ${(r.questions_to_ask || []).length ? `<div class="card" style="margin-top:16px"><h3>Ask the hotel before you book</h3>${ul(r.questions_to_ask.slice(0, 3))}</div>` : ''}
+
+  <details class="full" style="margin-top:16px" ${fullOpen ? 'open' : ''}><summary class="btn ghost">Show the full study</summary>
+  <div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">The reasoning</h3>${String(r.summary || '').split(/\n+/).map((p) => `<p style="margin-bottom:8px">${esc(p)}</p>`).join('')}</div>
+
+  <div class="grid" style="margin-top:16px">${rows.map((x) => { const ex = x.L.m.extracted; return `<div class="card rank ${x === win ? 'first' : ''}"><div class="n">${x.rank}</div><div>
+    <div class="rank-head"><h3>${esc(x.L.hotel)} <span class="pill">${esc(x.L.menu)}</span></h3><span class="price">${jod(x.total)}</span></div>
     <div class="scores">${scoreBar('Overall', x.overall_score)}${scoreBar('Food', x.food_score)}${scoreBar('Variety', x.variety_score)}${scoreBar('Value', x.value_score)}</div>
     <p>${esc(x.verdict)}</p>
-    <div class="pc"><div class="pro"><h4>Strengths</h4>${ul(x.strengths)}</div><div class="con"><h4>Weaknesses</h4>${ul(x.weaknesses)}</div></div>
+    <div class="pc"><div class="pro"><h4>Good</h4>${ul(x.strengths)}</div><div class="con"><h4>Not so good</h4>${ul(x.weaknesses)}</div></div>
     ${ex ? `<details class="dishes" style="margin-top:10px"><summary>What's on this menu</summary>
       ${(ex.courses || []).map((c) => `<div class="course"><b>${esc(c.course)}</b>${esc(c.items.join(' · '))}</div>`).join('')}
       ${ex.beverages?.length ? `<div class="course"><b>Drinks</b>${esc(ex.beverages.join(' · '))}</div>` : ''}
       ${ex.inclusions?.length ? `<div class="course"><b>Included</b>${esc(ex.inclusions.join(' · '))}</div>` : ''}
       ${ex.conditions?.length ? `<div class="course"><b>Conditions</b>${esc(ex.conditions.join(' · '))}</div>` : ''}
       ${ex.reading_notes ? `<div class="course"><b>Double-check with the hotel</b>${esc(ex.reading_notes)}</div>` : ''}</details>` : ''}
-    <div style="margin-top:12px"><button class="btn ${S.selectedMenu === x.L.m.id ? 'gold' : 'ghost'} sm" data-act="choose" data-menu="${x.L.m.id}">${S.selectedMenu === x.L.m.id ? '✓ Chosen for the budget' : 'Choose this menu'}</button></div>
   </div></div>`; }).join('')}</div>
 
-  ${withCounts.length ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Dish count, side by side</h3><div class="tbl-wrap"><table>
-    <thead><tr><th>Menu</th><th>JOD / guest</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead>
-    <tbody>${withCounts.map((x) => `<tr><td>${esc(x.L.full)}</td><td>${fmt(num(x.L.m.pricePerGuest))}</td>${COLS.map(([k]) => { const v = x.L.m.extracted.counts[k] || 0; return `<td class="${v && v === colMax[k] && withCounts.length > 1 ? 'top' : ''}">${v}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}
+  ${withCounts.length ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Number of dishes</h3><div class="tbl-wrap"><table>
+    <thead><tr><th>Menu</th>${COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead>
+    <tbody>${withCounts.map((x) => `<tr><td>${esc(x.L.full)}</td>${COLS.map(([k]) => { const v = x.L.m.extracted.counts[k] || 0; return `<td class="${v && v === colMax[k] && withCounts.length > 1 ? 'top' : ''}">${v}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>` : ''}
 
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h3 style="margin-bottom:10px">What really separates them</h3><div class="diff">${r.key_differences.map((d) => `<div><b>${esc(d.topic)}</b><span class="small">${esc(d.detail)}</span></div>`).join('')}</div></div>
+    <div class="card"><h3 style="margin-bottom:10px">Main differences</h3><div class="diff">${r.key_differences.map((d) => `<div><b>${esc(d.topic)}</b><span class="small">${esc(d.detail)}</span></div>`).join('')}</div></div>
     <div class="grid" style="align-content:start">
-      <div class="card"><h3>Ask for this when you negotiate</h3>${ul(r.negotiation_tips)}</div>
-      <div class="card"><h3>Questions to ask the hotels</h3>${ul(r.questions_to_ask)}</div>
+      <div class="card"><h3>What to negotiate</h3>${ul(r.negotiation_tips)}</div>
+      <div class="card"><h3>All questions for the hotels</h3>${ul(r.questions_to_ask)}</div>
     </div>
   </div>
-  ${r.caveats?.length ? `<div class="card" style="margin-top:16px"><h3>Keep in mind</h3>${ul(r.caveats)}<p class="small muted" style="margin-top:10px">This study is written by AI from the files you uploaded. Confirm prices and terms with the hotel before you sign.</p></div>` : ''}`;
+  ${r.caveats?.length ? `<div class="card" style="margin-top:16px"><h3>Keep in mind</h3>${ul(r.caveats)}</div>` : ''}
+  </details>
+  <p class="small muted" style="margin-top:14px">Written by AI from the files you uploaded. Confirm prices and terms with the hotel before you sign.</p>`;
 }
 
 // ---------- uploads ----------
@@ -485,6 +500,7 @@ $app.addEventListener('focusout', () => setTimeout(() => {
   if (pendingRender && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render();
 }, 250));
 $app.addEventListener('toggle', (e) => {
+  if (e.target.matches && e.target.matches('details.full')) { fullOpen = e.target.open; return; }
   const d = e.target.closest && e.target.closest('details[data-cat]');
   if (!d || e.target !== d) return;
   d.open ? openCats.add(d.dataset.cat) : openCats.delete(d.dataset.cat);
