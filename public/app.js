@@ -186,6 +186,14 @@ function renderLogin(err = '') {
 
 // ---------- shell ----------
 const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study'], ['guests', 'Guests'], ['invitation', 'Invitation']];
+const NAV = {
+  overview: ['Home', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>'],
+  expenses: ['Costs', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>'],
+  hotels: ['Hotels', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 011-1h9a1 1 0 011 1v16M15 10h4a1 1 0 011 1v10M2 21h20M8 8h3M8 12h3M8 16h3"/></svg>'],
+  study: ['Study', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>'],
+  guests: ['Guests', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M18 14.5a6 6 0 013.5 5.5"/></svg>'],
+  invitation: ['Card', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>'],
+};
 function countdown() {
   if (!S.settings.date) return '';
   const d = Math.ceil((new Date(S.settings.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -200,7 +208,7 @@ function render() {
     <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
       <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</nav>
-  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
+  </div></header><nav class="bnav" aria-label="Sections">${TABS.map(([k]) => `<button data-tab="${k}" aria-current="${tab === k}">${NAV[k][1]}<span>${NAV[k][0]}</span></button>`).join('')}</nav><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
   updateSums();
   window.scrollTo(0, y);
 }
@@ -487,12 +495,12 @@ function applyGuestFilter() {
 function vGuest(g) {
   const base = ['guests', '#' + g.id], st = g.status === 'yes' ? 'yes' : g.status === 'no' ? 'no' : 'pending';
   return `<div class="guest" data-g="${g.id}" ${guestVisible(g) ? '' : 'style="display:none"'}>
-    <input class="in g-name" value="${esc(g.name)}" placeholder="Name or family" data-path="${P(...base, 'name')}" data-type="text" aria-label="Name">
-    <select class="in" data-path="${P(...base, 'side')}" data-type="text" aria-label="Side"><option value="groom" ${g.side !== 'bride' ? 'selected' : ''}>Groom</option><option value="bride" ${g.side === 'bride' ? 'selected' : ''}>Bride</option></select>
-    <input class="in" type="number" inputmode="numeric" min="1" max="50" value="${esc(g.seats ?? 1)}" data-path="${P(...base, 'seats')}" data-type="num" aria-label="Seats invited">
-    <input class="in g-phone" type="tel" value="${esc(g.phone || '')}" placeholder="07…" data-path="${P(...base, 'phone')}" data-type="text" aria-label="Phone">
-    <select class="in s-${st}" data-path="${P(...base, 'status')}" data-type="text" data-restyle aria-label="Reply"><option value="pending" ${st === 'pending' ? 'selected' : ''}>Waiting</option><option value="yes" ${st === 'yes' ? 'selected' : ''}>Coming</option><option value="no" ${st === 'no' ? 'selected' : ''}>Not coming</option></select>
-    <input class="in" type="number" inputmode="numeric" min="0" max="50" value="${esc(g.attending ?? '')}" placeholder="${st === 'yes' ? seatsOf(g) : '—'}" data-path="${P(...base, 'attending')}" data-type="num" aria-label="Number coming">
+    <label class="gc g-name"><span>Name</span><input class="in" value="${esc(g.name)}" placeholder="Name or family" data-path="${P(...base, 'name')}" data-type="text"></label>
+    <label class="gc g-side"><span>Side</span><select class="in" data-path="${P(...base, 'side')}" data-type="text"><option value="groom" ${g.side !== 'bride' ? 'selected' : ''}>Groom</option><option value="bride" ${g.side === 'bride' ? 'selected' : ''}>Bride</option></select></label>
+    <label class="gc g-seats"><span>Seats</span><input class="in" type="number" inputmode="numeric" min="1" max="50" value="${esc(g.seats ?? 1)}" data-path="${P(...base, 'seats')}" data-type="num"></label>
+    <label class="gc g-phone"><span>Phone</span><input class="in" type="tel" value="${esc(g.phone || '')}" placeholder="07…" data-path="${P(...base, 'phone')}" data-type="text"></label>
+    <label class="gc g-status"><span>Reply</span><select class="in s-${st}" data-path="${P(...base, 'status')}" data-type="text" data-restyle><option value="pending" ${st === 'pending' ? 'selected' : ''}>Waiting</option><option value="yes" ${st === 'yes' ? 'selected' : ''}>Coming</option><option value="no" ${st === 'no' ? 'selected' : ''}>Not coming</option></select></label>
+    <label class="gc g-coming"><span>Coming</span><input class="in" type="number" inputmode="numeric" min="0" max="50" value="${esc(g.attending ?? '')}" placeholder="${st === 'yes' ? seatsOf(g) : '—'}" data-path="${P(...base, 'attending')}" data-type="num"></label>
     <div class="acts"><button class="mini" data-act="g-copy" data-id="${g.id}" title="Copy this guest's RSVP link">Copy link</button><a class="mini wa" style="display:grid;place-items:center;text-decoration:none" href="${esc(waLink(g))}" target="_blank" rel="noopener" title="Send the link on WhatsApp">WhatsApp</a><button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="${esc(g.name || 'this guest')}" title="Remove">✕</button></div>
     ${g.message ? `<div class="msg">“${esc(g.message)}”${g.respondedAt ? ` · ${ago(g.respondedAt)}` : ''}</div>` : ''}
   </div>`;

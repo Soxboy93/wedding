@@ -223,6 +223,8 @@ details.full[open] > summary { display: none; }
 .guest { display: grid; grid-template-columns: minmax(0, 1.6fr) 110px 70px minmax(0, 1fr) 132px 70px auto; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0eadf; }
 .guest.head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; padding-bottom: 4px; }
 .guest .in { padding: 7px 9px; }
+.gc { display: block; min-width: 0; } .gc > span { display: none; }
+.bnav { display: none; }
 .guest .acts { display: flex; gap: 4px; }
 .guest .msg { grid-column: 1 / -1; font-size: 13px; color: var(--muted); background: #f7f1e6; border-radius: 9px; padding: 7px 10px; }
 .guest select.s-yes { border-color: var(--ok); color: var(--ok); font-weight: 600; }
@@ -281,3 +283,84 @@ details.full[open] > summary { display: none; }
   .hbar { grid-template-columns: 1fr auto; } .hbar .trk { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0s !important; } }
+
+/* ---------- phone layout ---------- */
+@media (max-width: 760px) {
+  /* 16px inputs stop iPhones zooming in on every tap */
+  .in, select.in, textarea.in, .login-card input, .guest .in { font-size: 16px; }
+  .in { padding: 11px 12px; min-height: 46px; } textarea.in { min-height: 80px; }
+  .money .in { padding-right: 42px; }
+  .top { position: static; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
+  .tabs { display: none; }
+  .brand h1 { font-size: 23px; } .brand .cd { display: none; }
+  .saved { font-size: 11px; }
+  main { padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
+  .bnav { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,253,249,.97); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px rgba(31,58,52,.08); }
+  .bnav button { border: 0; background: none; color: var(--muted); display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 11px; font-weight: 500; border-radius: 12px; min-height: 52px; }
+  .bnav svg { width: 23px; height: 23px; }
+  .bnav button[aria-current=true] { color: var(--green); background: var(--gold-soft); font-weight: 600; }
+  #toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+
+  h2 { font-size: 27px; } h3 { font-size: 21px; }
+  .section-head { margin: 22px 0 12px; gap: 10px; }
+  .section-head p { font-size: 14px; }
+  .card { padding: 16px; border-radius: 16px; }
+  .grid { gap: 12px; }
+  .g3 { grid-template-columns: 1fr 1fr; }
+  .g2 { grid-template-columns: 1fr; }
+  .stat .v { font-size: 30px; } .stat .v small { font-size: 13px; }
+  .stat .s { font-size: 12px; }
+  .card.g3 > .field:first-child { grid-column: 1 / -1; }
+  .g3 > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .btn { min-height: 46px; padding: 11px 16px; } .btn.sm { min-height: 40px; padding: 8px 12px; font-size: 14px; }
+  .icon-btn { width: 40px; height: 40px; font-size: 16px; }
+  .donut-wrap { justify-content: center; } .donut { width: 170px; height: 170px; }
+
+  /* expenses */
+  .cat > summary { padding: 14px; gap: 10px; } .cat-body { padding: 4px 14px 16px; }
+  .cat .ttl h3 { font-size: 19px; } .cat .emo { width: 36px; height: 36px; font-size: 17px; }
+  .row { grid-template-columns: minmax(0, 1fr) 118px 40px; gap: 8px; padding: 12px 0; }
+  .row .nm b { font-size: 15px; }
+  .more { padding: 12px; } .more .g3 { grid-template-columns: 1fr; }
+  .quote { grid-template-columns: minmax(0, 1fr) 112px 40px; }
+  .hotel-line { gap: 10px; } .hotel-line > div[style*="width:132px"] { width: 100% !important; }
+
+  /* hotels */
+  .hotel-top { padding: 14px; } .hotel-terms { padding: 14px; grid-template-columns: 1fr 1fr; }
+  .hotel-terms > .field:first-child { grid-column: 1 / -1; }
+  .menus { padding: 14px; grid-template-columns: 1fr; }
+  .menu.add { min-height: 64px; }
+  .section-head .btn.gold { width: 100%; }
+
+  /* study */
+  .hero { padding: 20px 16px; } .hero h2 { font-size: 26px; }
+  .hero .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; } .hero .facts div b { font-size: 23px; }
+  .hero .btn { width: 100%; }
+  .rank { grid-template-columns: 1fr; } .rank .n { width: 36px; height: 36px; font-size: 20px; }
+  .glance .btn { width: 100%; }
+
+  /* guests */
+  .gadd { grid-template-columns: 1fr 1fr; } .gadd > label:first-child { grid-column: 1 / -1; } .gadd .btn { grid-column: 1 / -1; }
+  .gadd > label:nth-child(4) { grid-column: 1 / -1; }
+  .gtools { gap: 8px; margin: 14px 0 10px; } .gtools .in { max-width: none; width: 100%; }
+  .gtools .seg { width: 100%; display: grid; grid-template-columns: repeat(4, auto); } .gtools .seg button { padding: 10px 6px; font-size: 14px; }
+  .gtools > span { display: none; } .gtools .btn { flex: 1; }
+  .guest { grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 14px 0; }
+  .gc > span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; margin-bottom: 3px; }
+  .gc.g-name, .gc.g-phone { grid-column: 1 / -1; }
+  .gc.g-name .in { font-weight: 600; }
+  .gc.g-side { display: none; }
+  .gc.g-status { grid-column: span 1; }
+  .guest .acts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; }
+  .mini { height: 44px; font-size: 14px; font-weight: 500; }
+  .guest { grid-template-areas: "name name name" "status seats coming" "phone phone phone" "acts acts acts"; }
+  .gc.g-name { grid-area: name; } .gc.g-status { grid-area: status; } .gc.g-seats { grid-area: seats; } .gc.g-coming { grid-area: coming; } .gc.g-phone { grid-area: phone; } .guest .acts { grid-area: acts; }
+  .guest .msg { grid-column: 1 / -1; }
+
+  /* invitation */
+  .inv-preview { max-width: 300px; } .inv-preview > div { position: static; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .seg button { padding: 10px 4px; font-size: 14px; }
+  .inv-form .g3 { grid-template-columns: 1fr 1fr; }
+  .swatches { justify-content: space-between; gap: 4px; } .swatch { width: 56px; } .swatch i { width: 48px; height: 62px; }
+  .modal { align-items: end; padding: 0; } .modal .card { width: 100%; border-radius: 20px 20px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+}
