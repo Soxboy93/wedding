@@ -55,21 +55,35 @@ function adopt(data) {
   S = data.state; names = data.users || names; aiReady = data.aiReady !== false;
   for (const p of pending.values()) setLocal(p.path, p.value);
 }
+const retryOps = [];
 async function send(ops, { render: doRender = true } = {}) {
+  let failed = false;
   try { adopt(await api('POST', 'ops', { ops })); lastSaved = Date.now(); }
-  catch (e) { if (e.data) adopt(e.data); toast(e.message); }
-  if (doRender) render(); else { updateSums(); markSaved(); }
+  catch (e) {
+    if (e.data) { adopt(e.data); toast(e.message); }
+    else if (me) { failed = true; retryOps.push(...ops); clearTimeout(send.t); send.t = setTimeout(() => send(retryOps.splice(0), { render: false }), 4000); }
+  }
+  if (doRender) render(); else updateSums();
+  const el = document.querySelector('.saved');
+  if (el) el.textContent = failed ? '⚠ Not saved yet, retrying…' : pending.size ? 'Saving…' : '✓ Saved';
 }
+// Push out anything still waiting when the page is closed, hidden or reloaded.
+function flushNow() {
+  const ops = [...retryOps.splice(0)];
+  for (const p of pending.values()) { clearTimeout(p.timer); ops.push({ path: p.path, value: p.value }); }
+  pending.clear();
+  if (!ops.length || !me) return;
+  fetch('api/ops', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'X-Requested-With': 'wedding', 'Content-Type': 'application/json' }, body: JSON.stringify({ ops }) }).catch(() => {});
+}
+window.addEventListener('pagehide', flushNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow(); });
+window.addEventListener('beforeunload', (e) => { if (retryOps.length) { e.preventDefault(); e.returnValue = ''; } });
 function queue(path, value, now) {
   const k = JSON.stringify(path);
   const prev = pending.get(k);
   if (prev) clearTimeout(prev.timer);
   const fire = () => { pending.delete(k); send([{ path, value }], { render: false }); };
   pending.set(k, { path, value, timer: setTimeout(fire, now ? 0 : 700) });
-}
-function markSaved() {
-  const el = document.querySelector('.saved');
-  if (el) el.textContent = '✓ Saved';
 }
 async function poll() {
   if (!me || document.hidden) return;

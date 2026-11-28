@@ -43,6 +43,19 @@ function save(user) {
   db.updatedAt = Date.now();
   if (user) db.updatedBy = user;
   writeJSON('db.json', db);
+  backup();
+}
+// One snapshot per day, kept for 60 days, so a mistake can always be undone.
+let lastBackupDay = '';
+function backup() {
+  const day = new Date().toISOString().slice(0, 10);
+  const dir = file('backups');
+  if (day !== lastBackupDay) {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of fs.readdirSync(dir).sort().slice(0, -60)) fs.rmSync(path.join(dir, f), { force: true });
+    lastBackupDay = day;
+  }
+  fs.copyFileSync(file('db.json'), path.join(dir, `db-${day}.json`));
 }
 
 // ---------- AI key (entered in the app, kept only on the server) ----------
