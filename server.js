@@ -345,6 +345,8 @@ async function handle(req, res) {
           groom_en: iv.groom_en ?? 'Yazan', bride_en: iv.bride_en ?? 'Jude', groom_ar: iv.groom_ar ?? 'يزن', bride_ar: iv.bride_ar ?? 'جود',
           date: db.settings.date || '', date_en: iv.date_en || '', date_ar: iv.date_ar || '', time_en: iv.time_en || '', time_ar: iv.time_ar || '',
           venue_en: iv.venue_en || (ch ? ch[0].name : ''), venue_ar: iv.venue_ar || '', template: iv.template || 'emerald',
+          opening_ar: iv.opening_ar || '', intro_ar: iv.intro_ar ?? 'نتشرّف بدعوتكم لحضور حفل زفافنا', closing_ar: iv.closing_ar ?? 'ودامت الأفراح حليفة دياركم العامرة',
+          intro_en: iv.intro_en ?? 'Together with their families', line_en: iv.line_en ?? 'request the pleasure of your company at their wedding',
         },
       });
     }

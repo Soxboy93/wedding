@@ -11,66 +11,135 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
-:root { --bg1: #1f3a34; --bg2: #2c5046; --ink: #f3ead7; --accent: #d9b77c; --sub: #cfd9d3; --paper: #fffdf9; --text: #1d2b27; --muted: #6d7a74; --line: #e6dfd2; }
-body.ivory { --bg1: #f6eedc; --bg2: #ecdfc4; --ink: #2b2a26; --accent: #a9834a; --sub: #6f6a5e; }
-body.blush { --bg1: #f6e3dc; --bg2: #eccabf; --ink: #4a2f2a; --accent: #b3776a; --sub: #8a6259; }
-body.navy { --bg1: #14213d; --bg2: #20335c; --ink: #f4efe4; --accent: #e0c08a; --sub: #c9d1e0; }
-body.minimal { --bg1: #f4f4f2; --bg2: #e9e9e6; --ink: #1d1d1d; --accent: #777; --sub: #666; }
+:root { --bg1: #1f3a34; --bg2: #2c5046; --ink: #f3ead7; --accent: #d9b77c; --sub: #cfd9d3; --page: #142823; --btn: #1f3a34; --btn-ink: #fff;
+  --paper: #fffdf9; --text: #1d2b27; --muted: #6d7a74; --line: #e9e1d2; --ok: #2e7d5b; --bad: #a8433c; }
+body.ivory { --bg1: #fcf8ef; --bg2: #f1e5cc; --ink: #2b2a26; --accent: #a9834a; --sub: #6f6a5e; --page: #e9dcc0; --btn: #a9834a; }
+body.blush { --bg1: #fbefea; --bg2: #f1d3c9; --ink: #4a2f2a; --accent: #b3776a; --sub: #8a6259; --page: #e8c3b8; --btn: #b3776a; }
+body.navy { --bg1: #14213d; --bg2: #20335c; --ink: #f4efe4; --accent: #e0c08a; --sub: #c9d1e0; --page: #0d1730; --btn: #14213d; }
+body.minimal { --bg1: #ffffff; --bg2: #f6f6f4; --ink: #1d1d1d; --accent: #8a8a8a; --sub: #666; --page: #e7e7e3; --btn: #1d1d1d; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; font: 16px/1.5 'Inter', system-ui, sans-serif; color: var(--text); background: linear-gradient(150deg, var(--bg1), var(--bg2)); display: grid; place-items: start center; padding: 28px 16px 48px; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; font: 16px/1.5 'Inter', system-ui, sans-serif; color: var(--text); background: var(--page);
+  background-image: radial-gradient(circle at 20% 0%, rgba(255,255,255,.10), transparent 45%), radial-gradient(circle at 90% 100%, rgba(255,255,255,.08), transparent 40%);
+  display: grid; justify-items: center; padding: max(18px, env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom)); }
 .ar { font-family: 'Amiri', serif; direction: rtl; unicode-bidi: isolate; }
-.wrap { width: min(520px, 100%); }
-.top { text-align: center; color: var(--ink); padding: 14px 8px 26px; }
-.top .orn { color: var(--accent); letter-spacing: .5em; font-size: 14px; }
-.top .names-ar { font-family: 'Aref Ruqaa', 'Amiri', serif; font-size: 46px; color: var(--accent); direction: rtl; line-height: 1.5; margin-top: 6px; }
-.top .names { font-family: 'Great Vibes', cursive; font-size: 54px; color: var(--accent); line-height: 1.2; }
-.top .when { margin-top: 12px; font-family: 'Cormorant Garamond', serif; font-size: 21px; font-weight: 600; letter-spacing: .04em; }
-.top .where { color: var(--sub); font-size: 15px; margin-top: 2px; }
-.top .when-ar { font-size: 19px; margin-top: 6px; }
-.card { background: var(--paper); border-radius: 20px; padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
-h1 { font: 600 27px/1.2 'Cormorant Garamond', serif; margin: 0; text-align: center; }
-.hello-ar { text-align: center; font-size: 22px; font-weight: 700; margin-top: 2px; }
-.seats { text-align: center; color: var(--muted); margin: 10px 0 20px; font-size: 15px; }
-.choice { display: grid; gap: 10px; }
-.choice button { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 12px; font: inherit; cursor: pointer; display: grid; gap: 2px; text-align: center; transition: .15s; color: inherit; }
-.choice button b { font-size: 17px; font-weight: 600; }
-.choice button span { font-size: 17px; }
-.choice button[aria-pressed=true].yes { border-color: #2e7d5b; background: #e6f3ec; }
-.choice button[aria-pressed=true].no { border-color: #a8433c; background: #f8e6e3; }
-.more { display: grid; gap: 14px; margin-top: 18px; }
-label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
-label .two { display: flex; justify-content: space-between; gap: 10px; }
-select, textarea { font: inherit; color: var(--text); border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fff; width: 100%; }
-textarea { min-height: 84px; resize: vertical; }
-select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.send { border: 0; background: #1f3a34; color: #fff; border-radius: 13px; padding: 15px; font: 600 16px 'Inter', sans-serif; cursor: pointer; width: 100%; margin-top: 18px; }
-.send:disabled { opacity: .5; cursor: default; }
-.done { text-align: center; display: grid; gap: 8px; }
-.done .big { font-size: 44px; line-height: 1; }
-.done p { margin: 0; color: var(--muted); }
-.link { background: none; border: 0; color: #1f3a34; text-decoration: underline; font: inherit; cursor: pointer; margin-top: 8px; }
-.err { color: #a8433c; text-align: center; min-height: 22px; font-size: 14px; margin-top: 8px; }
+.wrap { width: min(480px, 100%); }
 [hidden] { display: none !important; }
+
+/* ----- the invitation ----- */
+.invite { position: relative; background: linear-gradient(155deg, var(--bg1), var(--bg2)); color: var(--ink); border-radius: 6px; padding: 54px 30px 64px; text-align: center;
+  box-shadow: 0 30px 70px rgba(0,0,0,.35); overflow: hidden; }
+.invite::before, .invite::after { content: ''; position: absolute; pointer-events: none; border: 1.5px solid var(--accent); }
+.invite::before { inset: 12px; border-width: 2px; } .invite::after { inset: 19px; opacity: .7; }
+.corner { position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--bg1); z-index: 1; display: grid; place-items: center; }
+.corner::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 7px var(--bg1), 0 0 0 8.5px var(--accent); }
+.c1 { top: 3px; left: 3px; } .c2 { top: 3px; right: 3px; } .c3 { bottom: 3px; left: 3px; } .c4 { bottom: 3px; right: 3px; }
+.orn { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--accent); margin: 0 auto; width: 62%; }
+.orn::before, .orn::after { content: ''; flex: 1; height: 1.5px; background: var(--accent); opacity: .8; }
+.orn i { width: 9px; height: 9px; background: var(--accent); transform: rotate(45deg); }
+.opening { font-size: 21px; color: var(--accent); margin: 18px 0 2px; }
+.intro-ar { font-size: 19px; color: var(--sub); margin-top: 10px; }
+.names-ar { font-family: 'Aref Ruqaa', 'Amiri', serif; font-size: clamp(44px, 14vw, 60px); color: var(--accent); direction: rtl; line-height: 1.55; margin: 2px 0 0; font-weight: 700; }
+.intro { font: italic 500 18px 'Cormorant Garamond', serif; color: var(--sub); margin-top: 20px; }
+.names { font-family: 'Great Vibes', cursive; font-size: clamp(50px, 16vw, 68px); color: var(--accent); line-height: 1.15; margin: 4px 0; }
+.line { font: italic 500 18px/1.35 'Cormorant Garamond', serif; color: var(--sub); max-width: 26ch; margin: 0 auto; }
+.date { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 26px auto 6px; max-width: 340px; font-family: 'Cormorant Garamond', serif; text-transform: uppercase; letter-spacing: .16em; font-size: 15px; font-weight: 600; }
+.date span { border-top: 1.5px solid var(--accent); border-bottom: 1.5px solid var(--accent); padding: 7px 0; }
+.date b { font-size: 56px; line-height: 1; letter-spacing: 0; color: var(--accent); font-weight: 600; }
+.year { font: 600 17px 'Cormorant Garamond', serif; letter-spacing: .3em; }
+.time { font: 500 19px 'Cormorant Garamond', serif; margin-top: 10px; }
+.venue { font: 600 23px/1.25 'Cormorant Garamond', serif; margin-top: 4px; }
+.date-ar { font-size: 20px; margin-top: 14px; line-height: 1.7; }
+.closing { font-size: 17px; color: var(--sub); margin-top: 8px; }
+.chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 20px; position: relative; z-index: 2; }
+.chip { border: 1px solid var(--accent); color: var(--ink); background: transparent; border-radius: 99px; padding: 7px 14px; font: 500 13px 'Inter', sans-serif; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.chip.count { border-style: dashed; cursor: default; }
+
+/* ----- the reply card ----- */
+.reply { background: var(--paper); border-radius: 22px; padding: 28px 22px 24px; margin: -26px 12px 0; position: relative; z-index: 3; box-shadow: 0 22px 50px rgba(0,0,0,.28); }
+.reply .tag { display: block; width: max-content; margin: -42px auto 14px; background: var(--btn); color: var(--btn-ink); font: 600 11px 'Inter', sans-serif; letter-spacing: .18em; text-transform: uppercase; padding: 7px 16px; border-radius: 99px; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+h1 { font: 600 27px/1.2 'Cormorant Garamond', serif; margin: 0; text-align: center; text-wrap: balance; }
+.hello-ar { text-align: center; font-size: 21px; font-weight: 700; margin-top: 2px; }
+.seats { text-align: center; color: var(--muted); margin: 10px 0 20px; font-size: 15px; }
+.seats b { color: var(--text); }
+.choice { display: grid; gap: 10px; }
+.choice button { border: 2px solid var(--line); background: #fff; border-radius: 16px; padding: 14px; font: inherit; cursor: pointer; display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; text-align: left; transition: transform .12s, border-color .15s, background .15s; color: inherit; }
+.choice button:active { transform: scale(.98); }
+.choice .ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #f4eee2; color: var(--muted); transition: .15s; }
+.choice .ico svg { width: 22px; height: 22px; }
+.choice b { display: block; font-size: 16px; font-weight: 600; }
+.choice .ar { display: block; font-size: 17px; text-align: left; direction: rtl; unicode-bidi: plaintext; color: var(--muted); }
+.choice button.yes[aria-pressed=true] { border-color: var(--ok); background: #eaf5ef; } .choice button.yes[aria-pressed=true] .ico { background: var(--ok); color: #fff; }
+.choice button.no[aria-pressed=true] { border-color: var(--bad); background: #f9ebe9; } .choice button.no[aria-pressed=true] .ico { background: var(--bad); color: #fff; }
+.more { display: grid; gap: 16px; margin-top: 18px; animation: rise .35s ease both; }
+.lab { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); font-weight: 500; margin-bottom: 7px; }
+.stepper { display: grid; grid-template-columns: 54px 1fr 54px; align-items: center; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden; }
+.stepper button { border: 0; background: #f7f1e6; height: 54px; font-size: 26px; color: var(--text); cursor: pointer; }
+.stepper button:disabled { color: #c9c2b4; cursor: default; }
+.stepper output { text-align: center; font: 600 30px 'Cormorant Garamond', serif; }
+.stepper small { font: 400 13px 'Inter', sans-serif; color: var(--muted); margin-left: 6px; }
+textarea { font: inherit; color: var(--text); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; width: 100%; min-height: 88px; resize: vertical; display: block; }
+textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.send { border: 0; background: var(--btn); color: var(--btn-ink); border-radius: 15px; padding: 16px; font: 600 16px 'Inter', sans-serif; cursor: pointer; width: 100%; margin-top: 20px; box-shadow: 0 10px 22px rgba(0,0,0,.18); transition: transform .12s, opacity .2s; }
+.send:active { transform: scale(.98); } .send:disabled { opacity: .4; box-shadow: none; cursor: default; }
+.err { color: var(--bad); text-align: center; min-height: 20px; font-size: 14px; margin-top: 8px; }
+.done { text-align: center; display: grid; gap: 8px; justify-items: center; animation: rise .5s ease both; }
+.done .seal { width: 66px; height: 66px; border-radius: 50%; background: var(--btn); color: var(--btn-ink); display: grid; place-items: center; box-shadow: 0 0 0 6px var(--paper), 0 0 0 7.5px var(--accent); margin-bottom: 8px; }
+.done .seal svg { width: 30px; height: 30px; }
+.done p { margin: 0; color: var(--muted); }
+.done .pill { background: #eaf5ef; color: var(--ok); font-weight: 600; border-radius: 99px; padding: 6px 16px; margin-top: 4px; }
+.actions { display: grid; gap: 8px; width: 100%; margin-top: 12px; }
+.ghost { border: 1.5px solid var(--line); background: #fff; color: var(--text); border-radius: 14px; padding: 13px; font: 500 15px 'Inter', sans-serif; cursor: pointer; text-decoration: none; display: block; }
+.link { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; margin-top: 6px; }
+.foot { text-align: center; color: rgba(255,255,255,.55); font: italic 500 16px 'Cormorant Garamond', serif; margin-top: 26px; }
+body.ivory .foot, body.blush .foot, body.minimal .foot { color: rgba(0,0,0,.4); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.invite > * { animation: rise .7s ease both; }
+.invite > *:nth-child(n+5) { animation-delay: .08s; } .invite > *:nth-child(n+8) { animation-delay: .18s; } .invite > *:nth-child(n+11) { animation-delay: .28s; } .invite > *:nth-child(n+14) { animation-delay: .38s; }
+.reply { animation: rise .7s .45s ease both; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 9px; background: var(--accent); opacity: .9; animation: fall linear forwards; }
+.confetti i:nth-child(3n) { border-radius: 50%; background: #fff; } .confetti i:nth-child(4n) { width: 6px; height: 14px; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .confetti { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top" id="top" hidden>
-    <div class="orn">◆ ◆ ◆</div>
+  <section class="invite" id="invite" hidden>
+    <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+    <div class="orn"><i></i></div>
+    <div class="opening ar" id="opening"></div>
+    <div class="intro-ar ar" id="introAr"></div>
     <div class="names-ar" id="namesAr"></div>
+    <div class="orn" style="width:38%"><i></i></div>
+    <div class="intro" id="intro"></div>
     <div class="names" id="names"></div>
-    <div class="when" id="when"></div>
-    <div class="where" id="where"></div>
-    <div class="when-ar ar" id="whenAr"></div>
-  </div>
-  <div class="card" id="card"><p style="text-align:center;color:#6d7a74;margin:0">Loading… · جارٍ التحميل</p></div>
+    <div class="line" id="line"></div>
+    <div class="date" id="date" hidden><span id="dWeekday"></span><b id="dDay"></b><span id="dMonth"></span></div>
+    <div class="year" id="dYear"></div>
+    <div class="time" id="time"></div>
+    <div class="venue" id="venue"></div>
+    <div class="date-ar ar" id="dateAr"></div>
+    <div class="closing ar" id="closing"></div>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section class="reply" id="card"><p style="text-align:center;color:#6d7a74;margin:0">Loading… · جارٍ التحميل</p></section>
+  <div class="foot" id="foot" hidden>With love · مع خالص المحبة</div>
 </div>
 <script>
 (() => {
 const token = location.pathname.split('/').filter(Boolean).pop();
 const card = document.getElementById('card');
+const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let G = null, choice = null, editing = false;
+const ICON = {
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+};
+let G = null, EV = null, choice = null, count = 1, editing = false;
 
 async function call(method, body) {
   const res = await fetch('../api/rsvp/' + encodeURIComponent(token), { method, headers: { 'X-Requested-With': 'wedding', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -80,56 +149,89 @@ async function call(method, body) {
 }
 function header(ev) {
   if (['ivory', 'blush', 'navy', 'minimal'].includes(ev.template)) document.body.classList.add(ev.template);
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--page').trim();
   const d = ev.date ? new Date(ev.date + 'T12:00:00') : null;
-  const dateEn = ev.date_en || (d ? d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const set = (id, t) => { $(id).textContent = t || ''; $(id).hidden = !t; };
+  set('opening', ev.opening_ar); set('introAr', ev.intro_ar);
+  set('namesAr', [ev.groom_ar, ev.bride_ar].filter(Boolean).join('  و  '));
+  set('intro', ev.intro_en); set('names', [ev.groom_en, ev.bride_en].filter(Boolean).join(' & ')); set('line', ev.line_en);
+  if (d) {
+    $('date').hidden = false;
+    $('dWeekday').textContent = d.toLocaleDateString('en-GB', { weekday: 'long' });
+    $('dDay').textContent = d.getDate();
+    $('dMonth').textContent = d.toLocaleDateString('en-GB', { month: 'long' });
+    $('dYear').textContent = d.getFullYear();
+  } else set('dYear', ev.date_en);
+  set('time', ev.time_en); set('venue', ev.venue_en);
   const dateAr = ev.date_ar || (d ? d.toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '');
-  document.getElementById('namesAr').textContent = [ev.groom_ar, ev.bride_ar].filter(Boolean).join('  و  ');
-  document.getElementById('names').textContent = [ev.groom_en, ev.bride_en].filter(Boolean).join(' & ');
-  document.getElementById('when').textContent = [dateEn, ev.time_en].filter(Boolean).join(' · ');
-  document.getElementById('where').textContent = ev.venue_en || '';
-  document.getElementById('whenAr').textContent = [dateAr, ev.time_ar, ev.venue_ar].filter(Boolean).join(' · ');
+  $('dateAr').innerHTML = [dateAr, ev.time_ar, ev.venue_ar].filter(Boolean).map(esc).join('<br>'); $('dateAr').hidden = !$('dateAr').innerHTML;
+  set('closing', ev.closing_ar);
+  const chips = [];
+  if (d) { const days = Math.ceil((new Date(ev.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5); if (days > 0) chips.push(`<span class="chip count">${days} ${days === 1 ? 'day' : 'days'} to go · <span class="ar">باقي ${days} يوماً</span></span>`); else if (days === 0) chips.push('<span class="chip count">Today · <span class="ar">اليوم</span></span>'); }
+  const place = ev.venue_en || ev.venue_ar;
+  if (place) chips.push(`<a class="chip" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}">Open map · <span class="ar">الموقع</span></a>`);
+  $('chips').innerHTML = chips.join('');
   document.title = `${ev.groom_en} & ${ev.bride_en} · Wedding invitation`;
-  document.getElementById('top').hidden = false;
+  $('invite').hidden = false; $('foot').hidden = false;
+}
+function calendarLink(ev) {
+  if (!ev.date) return '';
+  const ymd = ev.date.replace(/-/g, ''), next = new Date(new Date(ev.date + 'T12:00:00').getTime() + 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  const title = `${ev.groom_en} & ${ev.bride_en} wedding`;
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wedding//rsvp//EN', 'BEGIN:VEVENT', `UID:${token}@wedding`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${ymd}`, `DTEND;VALUE=DATE:${next}`,
+    `SUMMARY:${title}`, `LOCATION:${(ev.venue_en || '').replace(/[,;]/g, ' ')}`, `DESCRIPTION:${(ev.time_en || '').replace(/[,;]/g, ' ')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  return `<a class="ghost" download="wedding.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Add to my calendar · <span class="ar">أضف إلى التقويم</span></a>`;
+}
+function celebrate() {
+  const c = document.createElement('div'); c.className = 'confetti';
+  for (let i = 0; i < 46; i++) { const p = document.createElement('i'); p.style.left = Math.random() * 100 + '%'; p.style.animationDuration = 2.2 + Math.random() * 2.2 + 's'; p.style.animationDelay = Math.random() * 0.8 + 's'; c.appendChild(p); }
+  document.body.appendChild(c); setTimeout(() => c.remove(), 5500);
 }
 function render(err = '') {
   const answered = G.status === 'yes' || G.status === 'no';
   if (answered && !editing) {
     card.innerHTML = G.status === 'yes'
-      ? `<div class="done"><div class="big">🤍</div><h1>Thank you, see you there</h1><div class="ar hello-ar">شكراً لكم، بانتظاركم</div>
-          <p>We have you down for <b>${G.attending}</b> ${G.attending === 1 ? 'guest' : 'guests'}.</p><p class="ar">تم تأكيد حضور ${G.attending} ${G.attending === 1 ? 'شخص' : 'أشخاص'}</p>
-          <button class="link" id="change">Change my reply · تعديل الرد</button></div>`
-      : `<div class="done"><div class="big">🤍</div><h1>Thank you for letting us know</h1><div class="ar hello-ar">شكراً لإعلامنا، سنفتقدكم</div>
+      ? `<div class="done"><div class="seal">${ICON.heart}</div><h1>Thank you, see you there</h1><div class="ar hello-ar">شكراً لكم، بانتظاركم</div>
+          <span class="pill">${G.attending} ${G.attending === 1 ? 'guest' : 'guests'} confirmed · <span class="ar">${G.attending === 1 ? 'شخص واحد' : G.attending + ' أشخاص'}</span></span>
+          <div class="actions">${calendarLink(EV)}</div>
+          <button class="link" id="change">Change my reply · <span class="ar">تعديل الرد</span></button></div>`
+      : `<div class="done"><div class="seal">${ICON.check}</div><h1>Thank you for letting us know</h1><div class="ar hello-ar">شكراً لإعلامنا، سنفتقدكم</div>
           <p>We are sorry you can't make it.</p>
-          <button class="link" id="change">Change my reply · تعديل الرد</button></div>`;
-    document.getElementById('change').onclick = () => { editing = true; choice = G.status; render(); };
+          <button class="link" id="change">Change my reply · <span class="ar">تعديل الرد</span></button></div>`;
+    $('change').onclick = () => { editing = true; choice = G.status; count = Math.min(G.seats, G.attending || G.seats); render(); };
     return;
   }
-  const n = G.seats, cur = Math.min(n, G.attending || n);
-  card.innerHTML = `<h1>Dear ${esc(G.name)}</h1><div class="ar hello-ar">${esc(G.name)} الأعزاء</div>
-    <p class="seats">We have reserved <b>${n}</b> ${n === 1 ? 'seat' : 'seats'} for you.<br><span class="ar">${n === 1 ? 'تم حجز مقعد واحد لكم' : `تم حجز ${n} مقاعد لكم`}</span></p>
+  const n = G.seats;
+  card.innerHTML = `<span class="tag">RSVP</span>${/[\u0600-\u06FF]/.test(G.name) ? `<h1 class="ar" style="font-family:'Amiri',serif;font-weight:700">${esc(G.name)} الأعزاء</h1>` : `<h1>Dear ${esc(G.name)}</h1>`}
+    <p class="seats">We have reserved <b>${n} ${n === 1 ? 'seat' : 'seats'}</b> for you<br><span class="ar">${n === 1 ? 'تم حجز مقعد واحد لكم' : `تم حجز ${n} مقاعد لكم`}</span></p>
     <div class="choice" role="group" aria-label="Will you attend?">
-      <button type="button" class="yes" data-c="yes" aria-pressed="${choice === 'yes'}"><b>We will be there</b><span class="ar">سنحضر بكل سرور</span></button>
-      <button type="button" class="no" data-c="no" aria-pressed="${choice === 'no'}"><b>Sorry, we can't come</b><span class="ar">نعتذر عن الحضور</span></button>
+      <button type="button" class="yes" data-c="yes" aria-pressed="${choice === 'yes'}"><span class="ico">${ICON.heart}</span><span><b>We will be there</b><span class="ar">سنحضر بكل سرور</span></span></button>
+      <button type="button" class="no" data-c="no" aria-pressed="${choice === 'no'}"><span class="ico">${ICON.x}</span><span><b>Sorry, we can't come</b><span class="ar">نعتذر عن الحضور</span></span></button>
     </div>
     <div class="more" ${choice ? '' : 'hidden'}>
-      <label ${choice === 'yes' && n > 1 ? '' : 'hidden'}><span class="two"><span>How many will come?</span><span class="ar">كم شخصاً سيحضر؟</span></span>
-        <select id="count">${Array.from({ length: n }, (_, i) => `<option ${i + 1 === cur ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
-      <label><span class="two"><span>A message for the couple (optional)</span><span class="ar">رسالة للعروسين</span></span>
-        <textarea id="msg" maxlength="500">${esc(G.message)}</textarea></label>
+      <div ${choice === 'yes' && n > 1 ? '' : 'hidden'}><div class="lab"><span>How many will come?</span><span class="ar">كم شخصاً سيحضر؟</span></div>
+        <div class="stepper"><button type="button" id="minus" aria-label="One fewer" ${count <= 1 ? 'disabled' : ''}>−</button><output id="count" aria-live="polite">${count}<small>of ${n}</small></output><button type="button" id="plus" aria-label="One more" ${count >= n ? 'disabled' : ''}>+</button></div></div>
+      <div><div class="lab"><span>A message for the couple (optional)</span><span class="ar">رسالة للعروسين</span></div>
+        <textarea id="msg" maxlength="500" aria-label="Message for the couple">${esc(G.message)}</textarea></div>
     </div>
     <button class="send" id="send" ${choice ? '' : 'disabled'}>Send reply · إرسال الرد</button>
     <div class="err" role="alert">${esc(err)}</div>`;
-  card.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { G.message = document.getElementById('msg').value; choice = b.dataset.c; render(); }; });
-  document.getElementById('send').onclick = async (e) => {
-    e.target.disabled = true;
+  const keep = () => { G.message = $('msg').value; };
+  card.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { keep(); choice = b.dataset.c; render(); }; });
+  $('minus').onclick = () => { keep(); count = Math.max(1, count - 1); render(); };
+  $('plus').onclick = () => { keep(); count = Math.min(n, count + 1); render(); };
+  $('send').onclick = async (e) => {
+    e.target.disabled = true; keep();
     try {
-      const data = await call('POST', { attending: choice === 'yes', count: Number(document.getElementById('count').value) || 1, message: document.getElementById('msg').value });
+      const data = await call('POST', { attending: choice === 'yes', count, message: G.message });
       G = data.guest; editing = false; render();
-    } catch (ex) { G.message = document.getElementById('msg').value; render(ex.message); }
+      if (G.status === 'yes') celebrate();
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (ex) { render(ex.message); }
   };
 }
-call('GET').then((data) => { G = data.guest; header(data.event); render(); })
-  .catch((e) => { card.innerHTML = `<div class="done"><h1>This link is not working</h1><div class="ar hello-ar">هذا الرابط غير صالح</div><p>${esc(e.message)}</p><p>Please ask the couple to send you a new link.</p></div>`; });
+call('GET').then((data) => { G = data.guest; EV = data.event; count = Math.min(G.seats, G.attending || G.seats); header(EV); render(); })
+  .catch((e) => { card.style.margin = '0'; card.innerHTML = `<div class="done"><h1>This link is not working</h1><div class="ar hello-ar">هذا الرابط غير صالح</div><p>${esc(e.message)}</p><p>Please ask the couple to send you a new link.</p></div>`; });
 })();
 </script>
 </body>
