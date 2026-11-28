@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f3a34">
+<title>Wedding invitation · دعوة زفاف</title>
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@700&family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+:root { --bg1: #1f3a34; --bg2: #2c5046; --ink: #f3ead7; --accent: #d9b77c; --sub: #cfd9d3; --paper: #fffdf9; --text: #1d2b27; --muted: #6d7a74; --line: #e6dfd2; }
+body.ivory { --bg1: #f6eedc; --bg2: #ecdfc4; --ink: #2b2a26; --accent: #a9834a; --sub: #6f6a5e; }
+body.blush { --bg1: #f6e3dc; --bg2: #eccabf; --ink: #4a2f2a; --accent: #b3776a; --sub: #8a6259; }
+body.navy { --bg1: #14213d; --bg2: #20335c; --ink: #f4efe4; --accent: #e0c08a; --sub: #c9d1e0; }
+body.minimal { --bg1: #f4f4f2; --bg2: #e9e9e6; --ink: #1d1d1d; --accent: #777; --sub: #666; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 16px/1.5 'Inter', system-ui, sans-serif; color: var(--text); background: linear-gradient(150deg, var(--bg1), var(--bg2)); display: grid; place-items: start center; padding: 28px 16px 48px; }
+.ar { font-family: 'Amiri', serif; direction: rtl; unicode-bidi: isolate; }
+.wrap { width: min(520px, 100%); }
+.top { text-align: center; color: var(--ink); padding: 14px 8px 26px; }
+.top .orn { color: var(--accent); letter-spacing: .5em; font-size: 14px; }
+.top .names-ar { font-family: 'Aref Ruqaa', 'Amiri', serif; font-size: 46px; color: var(--accent); direction: rtl; line-height: 1.5; margin-top: 6px; }
+.top .names { font-family: 'Great Vibes', cursive; font-size: 54px; color: var(--accent); line-height: 1.2; }
+.top .when { margin-top: 12px; font-family: 'Cormorant Garamond', serif; font-size: 21px; font-weight: 600; letter-spacing: .04em; }
+.top .where { color: var(--sub); font-size: 15px; margin-top: 2px; }
+.top .when-ar { font-size: 19px; margin-top: 6px; }
+.card { background: var(--paper); border-radius: 20px; padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+h1 { font: 600 27px/1.2 'Cormorant Garamond', serif; margin: 0; text-align: center; }
+.hello-ar { text-align: center; font-size: 22px; font-weight: 700; margin-top: 2px; }
+.seats { text-align: center; color: var(--muted); margin: 10px 0 20px; font-size: 15px; }
+.choice { display: grid; gap: 10px; }
+.choice button { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 12px; font: inherit; cursor: pointer; display: grid; gap: 2px; text-align: center; transition: .15s; color: inherit; }
+.choice button b { font-size: 17px; font-weight: 600; }
+.choice button span { font-size: 17px; }
+.choice button[aria-pressed=true].yes { border-color: #2e7d5b; background: #e6f3ec; }
+.choice button[aria-pressed=true].no { border-color: #a8433c; background: #f8e6e3; }
+.more { display: grid; gap: 14px; margin-top: 18px; }
+label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
+label .two { display: flex; justify-content: space-between; gap: 10px; }
+select, textarea { font: inherit; color: var(--text); border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fff; width: 100%; }
+textarea { min-height: 84px; resize: vertical; }
+select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.send { border: 0; background: #1f3a34; color: #fff; border-radius: 13px; padding: 15px; font: 600 16px 'Inter', sans-serif; cursor: pointer; width: 100%; margin-top: 18px; }
+.send:disabled { opacity: .5; cursor: default; }
+.done { text-align: center; display: grid; gap: 8px; }
+.done .big { font-size: 44px; line-height: 1; }
+.done p { margin: 0; color: var(--muted); }
+.link { background: none; border: 0; color: #1f3a34; text-decoration: underline; font: inherit; cursor: pointer; margin-top: 8px; }
+.err { color: #a8433c; text-align: center; min-height: 22px; font-size: 14px; margin-top: 8px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top" hidden>
+    <div class="orn">◆ ◆ ◆</div>
+    <div class="names-ar" id="namesAr"></div>
+    <div class="names" id="names"></div>
+    <div class="when" id="when"></div>
+    <div class="where" id="where"></div>
+    <div class="when-ar ar" id="whenAr"></div>
+  </div>
+  <div class="card" id="card"><p style="text-align:center;color:#6d7a74;margin:0">Loading… · جارٍ التحميل</p></div>
+</div>
+<script>
+(() => {
+const token = location.pathname.split('/').filter(Boolean).pop();
+const card = document.getElementById('card');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let G = null, choice = null, editing = false;
+
+async function call(method, body) {
+  const res = await fetch('../api/rsvp/' + encodeURIComponent(token), { method, headers: { 'X-Requested-With': 'wedding', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+  return data;
+}
+function header(ev) {
+  if (['ivory', 'blush', 'navy', 'minimal'].includes(ev.template)) document.body.classList.add(ev.template);
+  const d = ev.date ? new Date(ev.date + 'T12:00:00') : null;
+  const dateEn = ev.date_en || (d ? d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const dateAr = ev.date_ar || (d ? d.toLocaleDateString('ar-JO-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  document.getElementById('namesAr').textContent = [ev.groom_ar, ev.bride_ar].filter(Boolean).join('  و  ');
+  document.getElementById('names').textContent = [ev.groom_en, ev.bride_en].filter(Boolean).join(' & ');
+  document.getElementById('when').textContent = [dateEn, ev.time_en].filter(Boolean).join(' · ');
+  document.getElementById('where').textContent = ev.venue_en || '';
+  document.getElementById('whenAr').textContent = [dateAr, ev.time_ar, ev.venue_ar].filter(Boolean).join(' · ');
+  document.title = `${ev.groom_en} & ${ev.bride_en} · Wedding invitation`;
+  document.getElementById('top').hidden = false;
+}
+function render(err = '') {
+  const answered = G.status === 'yes' || G.status === 'no';
+  if (answered && !editing) {
+    card.innerHTML = G.status === 'yes'
+      ? `<div class="done"><div class="big">🤍</div><h1>Thank you, see you there</h1><div class="ar hello-ar">شكراً لكم، بانتظاركم</div>
+          <p>We have you down for <b>${G.attending}</b> ${G.attending === 1 ? 'guest' : 'guests'}.</p><p class="ar">تم تأكيد حضور ${G.attending} ${G.attending === 1 ? 'شخص' : 'أشخاص'}</p>
+          <button class="link" id="change">Change my reply · تعديل الرد</button></div>`
+      : `<div class="done"><div class="big">🤍</div><h1>Thank you for letting us know</h1><div class="ar hello-ar">شكراً لإعلامنا، سنفتقدكم</div>
+          <p>We are sorry you can't make it.</p>
+          <button class="link" id="change">Change my reply · تعديل الرد</button></div>`;
+    document.getElementById('change').onclick = () => { editing = true; choice = G.status; render(); };
+    return;
+  }
+  const n = G.seats, cur = Math.min(n, G.attending || n);
+  card.innerHTML = `<h1>Dear ${esc(G.name)}</h1><div class="ar hello-ar">${esc(G.name)} الأعزاء</div>
+    <p class="seats">We have reserved <b>${n}</b> ${n === 1 ? 'seat' : 'seats'} for you.<br><span class="ar">${n === 1 ? 'تم حجز مقعد واحد لكم' : `تم حجز ${n} مقاعد لكم`}</span></p>
+    <div class="choice" role="group" aria-label="Will you attend?">
+      <button type="button" class="yes" data-c="yes" aria-pressed="${choice === 'yes'}"><b>We will be there</b><span class="ar">سنحضر بكل سرور</span></button>
+      <button type="button" class="no" data-c="no" aria-pressed="${choice === 'no'}"><b>Sorry, we can't come</b><span class="ar">نعتذر عن الحضور</span></button>
+    </div>
+    <div class="more" ${choice ? '' : 'hidden'}>
+      <label ${choice === 'yes' && n > 1 ? '' : 'hidden'}><span class="two"><span>How many will come?</span><span class="ar">كم شخصاً سيحضر؟</span></span>
+        <select id="count">${Array.from({ length: n }, (_, i) => `<option ${i + 1 === cur ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label><span class="two"><span>A message for the couple (optional)</span><span class="ar">رسالة للعروسين</span></span>
+        <textarea id="msg" maxlength="500">${esc(G.message)}</textarea></label>
+    </div>
+    <button class="send" id="send" ${choice ? '' : 'disabled'}>Send reply · إرسال الرد</button>
+    <div class="err" role="alert">${esc(err)}</div>`;
+  card.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { G.message = document.getElementById('msg').value; choice = b.dataset.c; render(); }; });
+  document.getElementById('send').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      const data = await call('POST', { attending: choice === 'yes', count: Number(document.getElementById('count').value) || 1, message: document.getElementById('msg').value });
+      G = data.guest; editing = false; render();
+    } catch (ex) { G.message = document.getElementById('msg').value; render(ex.message); }
+  };
+}
+call('GET').then((data) => { G = data.guest; header(data.event); render(); })
+  .catch((e) => { card.innerHTML = `<div class="done"><h1>This link is not working</h1><div class="ar hello-ar">هذا الرابط غير صالح</div><p>${esc(e.message)}</p><p>Please ask the couple to send you a new link.</p></div>`; });
+})();
+</script>
+</body>
+</html>

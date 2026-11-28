@@ -36,6 +36,7 @@ const id = () => crypto.randomBytes(6).toString('hex');
 let db = readJSON('db.json', null);
 if (!db) { db = seed.initialState(id); writeJSON('db.json', db); }
 if (!db.invitation || typeof db.invitation !== 'object') db.invitation = {};
+if (!Array.isArray(db.guests)) db.guests = [];
 if (db.analysis && db.analysis.status === 'running') {
   db.analysis.status = 'error';
   db.analysis.error = 'The study was interrupted by a restart. Please run it again.';
@@ -86,6 +87,7 @@ let sessions = readJSON('sessions.json', {});
 const saveSessions = () => writeJSON('sessions.json', sessions);
 
 const attempts = new Map(); // ip -> {n, until}
+const rsvpHits = new Map();
 function throttled(ip) {
   const a = attempts.get(ip);
   return a && a.n >= 8 && a.until > Date.now();
@@ -165,7 +167,7 @@ function log(user, text) {
 
 // ---------- generic edits: path segments, "#id" selects an array element by id ----------
 const FORBIDDEN = new Set(['__proto__', 'prototype', 'constructor']);
-const EDITABLE_ROOTS = new Set(['settings', 'categories', 'hotels', 'selectedMenu', 'invitation']);
+const EDITABLE_ROOTS = new Set(['settings', 'categories', 'hotels', 'selectedMenu', 'invitation', 'guests']);
 function resolve(pathArr) {
   if (!Array.isArray(pathArr) || !pathArr.length || !EDITABLE_ROOTS.has(pathArr[0])) throw new Error('bad path');
   let parent = null, key = null, cur = db;
@@ -317,6 +319,35 @@ async function handle(req, res) {
       saveSessions();
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, sid, SESSION_DAYS * 86400) });
     }
+    // Public RSVP: guests open their personal link, no login.
+    if (p.startsWith('/api/rsvp/')) {
+      const g = db.guests.find((x) => x.token && x.token === p.slice('/api/rsvp/'.length));
+      if (!g) return send(res, 404, { error: 'This invitation link is not valid.' });
+      if (req.method === 'POST') {
+        const r = rsvpHits.get(ip) || { n: 0, until: Date.now() + 10 * 60e3 };
+        if (r.until < Date.now()) { r.n = 0; r.until = Date.now() + 10 * 60e3; }
+        if (++r.n > 30) return send(res, 429, { error: 'Too many tries. Please wait a few minutes.' });
+        rsvpHits.set(ip, r);
+        const b = await readJSONBody(req);
+        const seats = Math.max(1, Number(g.seats) || 1);
+        g.status = b.attending ? 'yes' : 'no';
+        g.attending = b.attending ? Math.min(seats, Math.max(1, Math.round(Number(b.count) || seats))) : 0;
+        g.message = String(b.message || '').slice(0, 500);
+        g.respondedAt = Date.now();
+        g.via = 'guest';
+        log('rsvp', `${g.name || 'A guest'} replied: ${b.attending ? `coming (${g.attending})` : 'not coming'}`);
+        save();
+      } else if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+      const iv = db.invitation || {}, ch = db.hotels.flatMap((h) => h.menus.map((m) => [h, m])).find(([, m]) => m.id === db.selectedMenu);
+      return send(res, 200, {
+        guest: { name: g.name, seats: Math.max(1, Number(g.seats) || 1), status: g.status || 'pending', attending: g.attending ?? null, message: g.message || '' },
+        event: {
+          groom_en: iv.groom_en ?? 'Yazan', bride_en: iv.bride_en ?? 'Jude', groom_ar: iv.groom_ar ?? 'يزن', bride_ar: iv.bride_ar ?? 'جود',
+          date: db.settings.date || '', date_en: iv.date_en || '', date_ar: iv.date_ar || '', time_en: iv.time_en || '', time_ar: iv.time_ar || '',
+          venue_en: iv.venue_en || (ch ? ch[0].name : ''), venue_ar: iv.venue_ar || '', template: iv.template || 'emerald',
+        },
+      });
+    }
     const user = currentUser(req);
     if (p === '/api/me') return send(res, 200, user ? { user, name: users[user].name } : { user: null });
     if (!user) return send(res, 401, { error: 'Please sign in.' });
@@ -404,7 +435,7 @@ async function handle(req, res) {
 
   // static
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
-  const rel = p === '/' ? 'index.html' : p.replace(/^\/+/, '');
+  const rel = p === '/' ? 'index.html' : /^\/rsvp\/[\w-]+$/.test(p) ? 'rsvp.html' : p.replace(/^\/+/, '');
   const full = path.normalize(path.join(PUBLIC, rel));
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'Not found');
   const buf = fs.readFileSync(full);

@@ -52,7 +52,7 @@ function locate(path) {
 function setLocal(path, value) { const r = locate(path); if (r.parent && r.key !== -1) r.parent[r.key] = value; }
 function adopt(data) {
   if (!data.state) return;
-  S = data.state; if (!S.invitation) S.invitation = {}; names = data.users || names; aiReady = data.aiReady !== false;
+  S = data.state; if (!S.invitation) S.invitation = {}; if (!S.guests) S.guests = []; names = data.users || names; aiReady = data.aiReady !== false;
   for (const p of pending.values()) setLocal(p.path, p.value);
 }
 const retryOps = [];
@@ -134,6 +134,8 @@ function setText(sel, txt) { document.querySelectorAll(sel).forEach((e) => { e.t
 function updateSums() {
   if (!S) return;
   drawInvite();
+  const gs = guestStats();
+  for (const k in gs) setText(`[data-sum="g:${k}"]`, fmt(gs[k]));
   const t = totals();
   setText('[data-sum=grand]', fmt(t.grand));
   setText('[data-sum=paid]', fmt(t.paid));
@@ -183,7 +185,7 @@ function renderLogin(err = '') {
 }
 
 // ---------- shell ----------
-const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study'], ['invitation', 'Invitation']];
+const TABS = [['overview', 'Overview'], ['expenses', 'Expenses'], ['hotels', 'Hotels & Menus'], ['study', 'Menu Study'], ['guests', 'Guests'], ['invitation', 'Invitation']];
 function countdown() {
   if (!S.settings.date) return '';
   const d = Math.ceil((new Date(S.settings.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -198,7 +200,7 @@ function render() {
     <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
       <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
     <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</nav>
-  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, invitation: vInvitation }[tab] || vOverview)()}</main>`;
+  </div></header><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
   updateSums();
   window.scrollTo(0, y);
 }
@@ -449,6 +451,79 @@ function vStudy() {
   <p class="small muted" style="margin-top:14px">Written by AI from the files you uploaded. Confirm prices and terms with the hotel before you sign.</p>`;
 }
 
+// ---------- guests & RSVP ----------
+let gFilter = 'all', gSearch = '';
+const seatsOf = (g) => Math.max(1, num(g.seats) || 1);
+const comingOf = (g) => (g.status === 'yes' ? Math.min(seatsOf(g), num(g.attending) || seatsOf(g)) : 0);
+function guestStats() {
+  const G = S.guests || [];
+  return {
+    invites: G.length, seats: G.reduce((a, g) => a + seatsOf(g), 0), coming: G.reduce((a, g) => a + comingOf(g), 0),
+    declined: G.filter((g) => g.status === 'no').reduce((a, g) => a + seatsOf(g), 0),
+    waiting: G.filter((g) => g.status !== 'yes' && g.status !== 'no').reduce((a, g) => a + seatsOf(g), 0),
+    replied: G.filter((g) => g.status === 'yes' || g.status === 'no').length,
+  };
+}
+const token = () => { const a = new Uint8Array(9); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_'); };
+const newGuest = (name, seats, side, phone) => ({ id: rid(), token: token(), name: String(name).trim().slice(0, 80), seats: Math.max(1, Math.min(50, Math.round(num(seats) || 1))), side: side || 'groom', phone: String(phone || '').trim().slice(0, 30), status: 'pending', attending: null, message: '' });
+const rsvpLink = (g) => new URL('rsvp/' + g.token, location.href).href;
+function waLink(g) {
+  let d = String(g.phone || '').replace(/\D/g, '');
+  if (/^07\d{8}$/.test(d)) d = '962' + d.slice(1);
+  if (d.startsWith('00')) d = d.slice(2);
+  const link = rsvpLink(g);
+  const text = `مرحباً ${g.name || ''}،\nيسعدنا دعوتكم لحضور حفل زفافنا. نرجو تأكيد حضوركم عبر الرابط:\n${link}\n\nHello ${g.name || ''},\nWe would love to have you at our wedding. Please let us know if you can come:\n${link}`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+}
+function guestVisible(g) {
+  const st = g.status === 'yes' ? 'yes' : g.status === 'no' ? 'no' : 'pending';
+  return (gFilter === 'all' || gFilter === st) && (!gSearch || (g.name + ' ' + g.phone).toLowerCase().includes(gSearch));
+}
+function applyGuestFilter() {
+  let shown = 0;
+  document.querySelectorAll('.guest[data-g]').forEach((el) => { const g = S.guests.find((x) => x.id === el.dataset.g); const v = g && guestVisible(g); el.style.display = v ? '' : 'none'; if (v) shown++; });
+  const n = document.getElementById('gNone'); if (n) n.style.display = shown || !S.guests.length ? 'none' : '';
+}
+function vGuest(g) {
+  const base = ['guests', '#' + g.id], st = g.status === 'yes' ? 'yes' : g.status === 'no' ? 'no' : 'pending';
+  return `<div class="guest" data-g="${g.id}" ${guestVisible(g) ? '' : 'style="display:none"'}>
+    <input class="in g-name" value="${esc(g.name)}" placeholder="Name or family" data-path="${P(...base, 'name')}" data-type="text" aria-label="Name">
+    <select class="in" data-path="${P(...base, 'side')}" data-type="text" aria-label="Side"><option value="groom" ${g.side !== 'bride' ? 'selected' : ''}>Groom</option><option value="bride" ${g.side === 'bride' ? 'selected' : ''}>Bride</option></select>
+    <input class="in" type="number" inputmode="numeric" min="1" max="50" value="${esc(g.seats ?? 1)}" data-path="${P(...base, 'seats')}" data-type="num" aria-label="Seats invited">
+    <input class="in g-phone" type="tel" value="${esc(g.phone || '')}" placeholder="07…" data-path="${P(...base, 'phone')}" data-type="text" aria-label="Phone">
+    <select class="in s-${st}" data-path="${P(...base, 'status')}" data-type="text" data-restyle aria-label="Reply"><option value="pending" ${st === 'pending' ? 'selected' : ''}>Waiting</option><option value="yes" ${st === 'yes' ? 'selected' : ''}>Coming</option><option value="no" ${st === 'no' ? 'selected' : ''}>Not coming</option></select>
+    <input class="in" type="number" inputmode="numeric" min="0" max="50" value="${esc(g.attending ?? '')}" placeholder="${st === 'yes' ? seatsOf(g) : '—'}" data-path="${P(...base, 'attending')}" data-type="num" aria-label="Number coming">
+    <div class="acts"><button class="mini" data-act="g-copy" data-id="${g.id}" title="Copy this guest's RSVP link">Copy link</button><a class="mini wa" style="display:grid;place-items:center;text-decoration:none" href="${esc(waLink(g))}" target="_blank" rel="noopener" title="Send the link on WhatsApp">WhatsApp</a><button class="icon-btn" data-act="del" data-path="${P(...base)}" data-what="${esc(g.name || 'this guest')}" title="Remove">✕</button></div>
+    ${g.message ? `<div class="msg">“${esc(g.message)}”${g.respondedAt ? ` · ${ago(g.respondedAt)}` : ''}</div>` : ''}
+  </div>`;
+}
+function vGuests() {
+  const st = guestStats();
+  const stat = (k, lab, sub) => `<div class="card stat"><div class="k">${lab}</div><div class="v"><span data-sum="g:${k}"></span></div><div class="s">${sub}</div></div>`;
+  return `
+  <div class="section-head"><div style="flex:1"><h2>Guests &amp; RSVP</h2><p class="muted">Add each person or family once. Everyone gets a personal link to say if they are coming; replies show up here on their own.</p></div>
+    <button class="btn ghost" data-act="g-export" ${st.invites ? '' : 'disabled'}>Download list</button></div>
+  <div class="grid g3">${stat('seats', 'Invited', `people, in <span data-sum="g:invites"></span> invitations`)}${stat('coming', 'Coming', 'people confirmed')}${stat('waiting', 'Waiting', 'people, no reply yet')}${stat('declined', 'Not coming', 'people')}</div>
+  <form class="card gadd" data-guestform style="margin-top:16px">
+    <label class="field"><span>Name or family</span><input class="in" name="name" placeholder="e.g. Ahmad Al-Masri and family" required maxlength="80"></label>
+    <label class="field"><span>Seats</span><input class="in" name="seats" type="number" inputmode="numeric" min="1" max="50" value="1"></label>
+    <label class="field"><span>Side</span><select class="in" name="side"><option value="groom" ${me.user === 'jude' ? '' : 'selected'}>Groom</option><option value="bride" ${me.user === 'jude' ? 'selected' : ''}>Bride</option></select></label>
+    <label class="field"><span>WhatsApp number (optional)</span><input class="in" name="phone" type="tel" placeholder="07…"></label>
+    <button class="btn">Add guest</button>
+  </form>
+  <div class="gtools">
+    <input class="in" id="gSearch" type="search" placeholder="Search name or phone" value="${esc(gSearch)}" aria-label="Search guests">
+    <div class="seg">${[['all', 'All'], ['pending', 'Waiting'], ['yes', 'Coming'], ['no', 'Not coming']].map(([k, l]) => `<button data-act="g-filter" data-v="${k}" aria-pressed="${gFilter === k}">${l}</button>`).join('')}</div>
+    <span style="flex:1"></span>
+    <button class="btn ghost sm" data-act="g-bulk">Add many at once</button>
+    <button class="btn ghost sm" data-act="g-count" ${st.seats ? '' : 'disabled'} title="Use the number of invited people as the guest count for the budget and hotel totals">Use ${fmt(st.seats)} as guest count</button>
+  </div>
+  <div class="card">
+    ${S.guests.length ? `<div class="guest head"><span>Name</span><span>Side</span><span>Seats</span><span>Phone</span><span>Reply</span><span>Coming</span><span></span></div>${S.guests.map(vGuest).join('')}<p id="gNone" class="muted small" style="display:none;padding:14px 0">No guests match this filter.</p>`
+      : '<div class="empty" style="padding:28px 10px"><h3>No guests yet</h3><p>Add your first guest above, or use “Add many at once” to paste a whole list.</p></div>'}
+  </div>`;
+}
+
 // ---------- invitation ----------
 const INV_DEF = {
   template: 'emerald', lang: 'both',
@@ -661,6 +736,8 @@ function readInput(el) {
 }
 $app.addEventListener('input', (e) => {
   const el = e.target;
+  if (el.id === 'gSearch') { gSearch = el.value.trim().toLowerCase(); return applyGuestFilter(); }
+  if (el.dataset && 'restyle' in el.dataset) el.className = 'in s-' + el.value;
   if (!el.dataset || !el.dataset.path) return;
   const path = JSON.parse(el.dataset.path), value = readInput(el);
   setLocal(path, value); updateSums();
@@ -758,11 +835,34 @@ $app.addEventListener('click', async (e) => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     return;
   }
+  if (act === 'g-filter') { gFilter = b.dataset.v; document.querySelectorAll('[data-act=g-filter]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === gFilter)); return applyGuestFilter(); }
+  if (act === 'g-copy') {
+    const link = rsvpLink(S.guests.find((x) => x.id === b.dataset.id));
+    try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch { prompt('Copy this link', link); }
+    return;
+  }
+  if (act === 'g-count') { const n = guestStats().seats; toast(`Guest count set to ${fmt(n)}`); return send([{ path: ['settings', 'guests'], value: n, log: `set the guest count to ${n}` }]); }
+  if (act === 'g-export') {
+    const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['Name', 'Side', 'Seats', 'Phone', 'Reply', 'Coming', 'Message', 'RSVP link'], ...S.guests.map((g) => [g.name, g.side === 'bride' ? 'Bride' : 'Groom', seatsOf(g), g.phone, g.status === 'yes' ? 'Coming' : g.status === 'no' ? 'Not coming' : 'Waiting', comingOf(g), g.message, rsvpLink(g)])];
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' })); a.download = 'wedding-guests.csv'; a.click();
+    return;
+  }
+  if (act === 'g-bulk') return bulkGuestsModal();
   if (act === 'account') return accountModal();
   void who;
 });
 
 $app.addEventListener('submit', async (e) => {
+  const gf = e.target.closest('[data-guestform]');
+  if (gf) {
+    e.preventDefault();
+    const g = newGuest(gf.name.value, gf.seats.value, gf.side.value, gf.phone.value);
+    if (!g.name) return;
+    await send([{ op: 'push', path: ['guests'], value: g, log: `added ${g.name} to the guest list` }]);
+    $app.querySelector('[data-guestform] [name=name]')?.focus();
+    return;
+  }
   const f = e.target.closest('[data-keyform]');
   if (!f) return;
   e.preventDefault();
@@ -771,6 +871,28 @@ $app.addEventListener('submit', async (e) => {
   catch (ex) { toast(ex.message, 5000); }
   render();
 });
+
+function bulkGuestsModal() {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<form class="card" style="width:min(520px,100%)"><h3>Add many guests</h3>
+    <p class="small muted">One guest or family per line. Add a comma and a number for the seats, and a phone number if you have it.<br>Example: <b>Ahmad Al-Masri and family, 4, 0791234567</b></p>
+    <textarea class="in" name="list" rows="9" placeholder="Name, seats, phone" required></textarea>
+    <label class="field"><span>Side</span><select class="in" name="side"><option value="groom">Groom</option><option value="bride">Bride</option></select></label>
+    <button class="btn">Add them</button><button type="button" class="btn ghost" data-x="close">Cancel</button></form>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', (e) => { if (e.target === m || e.target.dataset.x === 'close') m.remove(); });
+  m.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const list = f.list.value.split(/\n+/).map((l) => l.split(/[,،\t]/).map((x) => x.trim())).filter((c) => c[0]).slice(0, 500)
+      .map((c) => { const phone = c.slice(1).find((x) => /^\+?[\d\s-]{7,}$/.test(x)) || ''; const seats = c.slice(1).find((x) => /^\d{1,2}$/.test(x)) || 1; return newGuest(c[0], seats, f.side.value, phone); });
+    if (!list.length) return;
+    m.remove();
+    await send([...list.map((g) => ({ op: 'push', path: ['guests'], value: g })), { path: ['settings', 'guests'], value: S.settings.guests, log: `added ${list.length} guests` }]);
+    toast(`${list.length} guests added`);
+  });
+}
 
 function accountModal() {
   const m = document.createElement('div');
