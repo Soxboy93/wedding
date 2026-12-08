@@ -220,8 +220,8 @@ function render() {
   $app.innerHTML = `<header class="top"><div class="top-in">
     <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
       <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
-    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}<a class="tab-link" href="ballroom/">Ballroom 3D</a></nav>
-  </div></header><nav class="bnav" aria-label="Sections">${TABS.map(([k]) => `<button data-tab="${k}" aria-current="${tab === k}">${NAV[k][1]}<span>${NAV[k][0]}</span></button>`).join('')}<a href="ballroom/">${BALLROOM_ICON}<span>3D</span></a></nav><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
+    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}<a class="tab-link" href="ballroom/">Designer</a></nav>
+  </div></header><nav class="bnav" aria-label="Sections">${TABS.map(([k]) => `<button data-tab="${k}" aria-current="${tab === k}">${NAV[k][1]}<span>${NAV[k][0]}</span></button>`).join('')}<a href="ballroom/" aria-label="3D ballroom designer">${BALLROOM_ICON}<span>Designer</span></a></nav><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
   updateSums();
   window.scrollTo(0, y);
 }

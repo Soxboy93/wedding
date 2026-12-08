@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="only light">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1b1815">
@@ -36,6 +39,7 @@
       <div class="seg" role="group" aria-label="Lighting">
         <button data-mood="bright" title="House lights">Bright</button><button data-mood="reception" class="on" title="Evening reception">Evening</button><button data-mood="dance" title="First dance">Dance</button>
       </div>
+      <button class="btn" data-act="gallery">Gallery</button>
       <button class="btn" data-act="layout">✦ Auto layout</button>
       <button class="btn" data-act="seating">Seating</button>
       <button class="btn" data-act="quantities">Order list</button>
@@ -46,6 +50,7 @@
     </div>
   </header>
   <aside id="catalog" aria-label="Furniture catalog">
+    <div class="sheet-bar"><button class="grab" data-sheet-size aria-label="Make this panel taller or shorter"></button><b>Add furniture</b><button class="sx" data-sheet-close aria-label="Close">×</button></div>
     <div class="cat-head">
       <div class="cat-title">We Plan · Furniture 2026</div>
       <input id="search" type="search" placeholder="Search: gold, velvet, round…" aria-label="Search the catalog">
@@ -59,13 +64,36 @@
     <div id="loading"><div class="spin"></div><p>Setting up the ballroom…</p></div>
     <div id="walkpad" hidden>
       <button data-pad="pad-f">▲</button><div><button data-pad="pad-l">◀</button><button data-pad="pad-b">▼</button><button data-pad="pad-r">▶</button></div>
-      <small>Drag to look · W A S D to walk · Shift to hurry</small>
+      <small class="kb">Drag to look · W A S D to walk · Shift to hurry</small><small class="tc">Drag to look · hold an arrow to walk</small>
     </div>
     <div id="status"></div>
-    <div class="mobile-tabs"><button data-panel="catalog">＋ Add</button><button data-panel="props">✎ Edit</button></div>
+    <div id="selbar" hidden>
+      <span class="nm" id="selName"></span>
+      <button data-sel="rot-" aria-label="Turn left">⟲</button>
+      <button data-sel="rot+" aria-label="Turn right">⟳</button>
+      <button data-sel="dup" aria-label="Duplicate"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></svg></button>
+      <button data-sel="multi" aria-label="Select more pieces" title="Select more"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg></button>
+      <button data-sel="del" class="danger" aria-label="Delete"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v6M13.5 10.5v6"/></svg></button>
+      <button data-sel="edit" class="go">Edit</button>
+    </div>
   </main>
-  <aside id="props" aria-label="Selected item"></aside>
+  <aside id="props" aria-label="Selected item">
+    <div class="sheet-bar"><button class="grab" data-sheet-size aria-label="Make this panel taller or shorter"></button><b id="propsTitle">Edit</b><button class="sx" data-sheet-close aria-label="Close">×</button></div>
+    <div id="propsBody"></div>
+  </aside>
+  <aside id="quick" aria-label="View and lighting">
+    <div class="sheet-bar"><span class="grab"></span><b>View &amp; lighting</b><button class="sx" data-sheet-close aria-label="Close">×</button></div>
+    <div id="quickBody"></div>
+  </aside>
+  <nav id="mnav" aria-label="Designer">
+    <button data-nav="catalog"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
+    <button data-nav="props"><svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5-4-4L4 16v4zM13 7l4 4"/></svg><span>Edit</span></button>
+    <button data-nav="gallery"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg><span>Gallery</span></button>
+    <button data-nav="quick"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2.200M12 18.300v2.200M3.5 12h2.200M18.300 12h2.200M6 6l1.6 1.6M16.400 16.400L18 18M18 6l-1.6 1.6M7.6 16.400L6 18"/></svg><span>View</span></button>
+    <button data-nav="more"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18.5" cy="12" r="1.5"/></svg><span>More</span></button>
+  </nav>
 </div>
+<div id="gallery" hidden></div>
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
 <script type="module" src="js/main.js"></script>

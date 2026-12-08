@@ -51,6 +51,7 @@ function noiseCanvas(size, seed, scale = 1, alpha = 1) {
 // ---------- Carpet ----------
 // Hotel ballroom carpets are dense patterned wool: a field colour, a damask/medallion repeat and fine fibre noise.
 export const CARPETS = {
+  hyatt: { name: 'Grand Hyatt blue waves (the real carpet)', wave: ['#2e3c68', '#4c5b88', '#5670aa', '#7d8dab', '#a9b7ca'] },
   royal: { name: 'Royal blue damask', field: '#1d2a4a', a: '#2f4170', b: '#b8975a', c: '#14203a' },
   burgundy: { name: 'Burgundy & gold', field: '#4a1620', a: '#6a2330', b: '#c8a15c', c: '#35101a' },
   taupe: { name: 'Taupe & champagne', field: '#7d6d5d', a: '#8f7f6d', b: '#d6c2a0', c: '#685a4c' },
@@ -58,9 +59,67 @@ export const CARPETS = {
   emerald: { name: 'Emerald & gold', field: '#10382e', a: '#1a4c3f', b: '#c2a160', c: '#0b2a22' },
   ivory: { name: 'Ivory (event carpet)', field: '#d8cfc0', a: '#cfc4b2', b: '#b9a888', c: '#e3dbcd' },
 };
+// The ballroom's own carpet (from the hotel's venue photos): long flowing bands, like water or agate,
+// in deep blue, cobalt and pale blue with broken cream streaks, running along the length of the room.
+function waveCarpet(pal) {
+  const small = typeof window !== 'undefined' && (Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.maxTouchPoints || 0) > 1);
+  const S = small ? 1024 : 2048, [c, x] = canvas(S);
+  // value noise that wraps, so the tile repeats without a seam
+  const lattice = (nx, ny, seed) => {
+    const r = rng(seed), g = new Float32Array(nx * ny);
+    for (let i = 0; i < g.length; i++) g[i] = r();
+    return (u, v) => {
+      const fx = u * nx, fy = v * ny, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const i0 = ix % nx, i1 = (ix + 1) % nx, j0 = (iy % ny) * nx, j1 = ((iy + 1) % ny) * nx;
+      const a = g[j0 + i0], b = g[j0 + i1], cc = g[j1 + i0], d = g[j1 + i1];
+      return a + (b - a) * sx + (cc - a) * sy + (a - b - cc + d) * sx * sy;
+    };
+  };
+  const n1 = lattice(3, 6, 31), n2 = lattice(6, 16, 32), n3 = lattice(13, 44, 33), n4 = lattice(9, 20, 34), n5 = lattice(5, 14, 35), n6 = lattice(7, 17, 36);
+  const rgb = pal.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))); // straight sRGB, as painted on the canvas
+  // The real carpet is woven from five yarns in long thin streaks that run the length of the room, a few
+  // centimetres wide each, breaking and merging like wood grain. One cycle of streaks, as [width, yarn]:
+  // 0 dark blue, 1 ground blue, 2 brighter blue, 3 grey-blue, 4 off-white.
+  const SEQ = [[7, 1], [5, 0], [5, 1], [4, 4], [4, 1], [6, 0], [5, 2], [5, 4], [6, 1], [4, 0], [4, 3], [3.5, 4], [6, 1], [5, 0], [4, 2], [5, 1], [4.5, 4], [5, 0], [3, 3], [4, 2], [5, 1]];
+  const total = SEQ.reduce((a, b) => a + b[0], 0), start = []; { let a = 0; for (const b of SEQ) { start.push(a / total); a += b[0]; } }
+  const LUT = new Uint8Array(2048); { let b = 0; for (let i = 0; i < LUT.length; i++) { const f = i / LUT.length; while (b + 1 < SEQ.length && f >= start[b + 1]) b++; LUT[i] = b; } }
+  const N = 10, img = x.createImageData(S, S), d = img.data, r = rng(9);
+  const jit = new Float32Array(4096); for (let i = 0; i < jit.length; i++) jit[i] = r() - 0.5;
+  const gate = [0, 0, 0, 0, 0];
+  // where its noise runs low a streak gives way to a neighbouring yarn, so no streak runs on for ever
+  const yarn = (b, cycle) => {
+    const col = SEQ[b][1], g = gate[(b + cycle * 2) % 5];
+    if (col === 4) return g < 0.4 ? (b % 2 ? 1 : 3) : 4;
+    if (col === 0) return g < 0.36 ? 1 : 0;
+    if (col === 2) return g < 0.42 ? 1 : 2;
+    if (col === 3) return g < 0.45 ? 1 : 3;
+    return g > 0.8 ? 2 : g < 0.14 ? 0 : 1;
+  };
+  for (let j = 0; j < S; j++) {
+    const v = j / S;
+    for (let i = 0; i < S; i++) {
+      const u = i / S, k = (j * S + i) * 4, jj = jit[(i * 7 + j * 13) & 4095];
+      const t = v * N + 0.95 * (n1(u, v) - 0.5) + 0.5 * (n2(u, v) - 0.5) + 0.16 * (n3(u, v) - 0.5) + jj * 0.01;
+      const cyc = Math.floor(t), f = t - cyc, cycle = ((cyc % N) + N) % N, b = LUT[(f * 2048) | 0];
+      gate[0] = n4(u, v); gate[1] = n5(u, v); gate[2] = n6(u, v); gate[3] = 1 - gate[0]; gate[4] = 1 - gate[1];
+      const q = rgb[yarn(b, cycle)], edge = f - start[b];
+      let cr = q[0], cg = q[1], cb = q[2];
+      if (edge < 0.006) { // soften the join with the streak before
+        const pb = (b + SEQ.length - 1) % SEQ.length, pq = rgb[yarn(pb, b ? cycle : (cycle + N - 1) % N)], m = 0.5 + edge / 0.012;
+        cr = pq[0] + (cr - pq[0]) * m; cg = pq[1] + (cg - pq[1]) * m; cb = pq[2] + (cb - pq[2]) * m;
+      }
+      const n = jj * 16; // yarn speckle
+      d[k] = cr + n; d[k + 1] = cg + n; d[k + 2] = cb + n; d[k + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  return { map: tex(c, { aniso: 16 }), normalMap: tex(normalFromHeight(noiseCanvas(256, 3, 0.9), 1.4), { srgb: false }), tile: [13.275, 11.177] }; // a third of the room by half of it, so the repeat is hard to spot
+}
 export function carpetTextures(key) {
   return once('carpet:' + key, () => {
-    const P = CARPETS[key] || CARPETS.royal;
+    const P = CARPETS[key] || CARPETS.hyatt;
+    if (P.wave) return waveCarpet(P.wave);
     const S = 1024, [c, x] = canvas(S);
     x.fillStyle = P.field; x.fillRect(0, 0, S, S);
     // diagonal trellis

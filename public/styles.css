@@ -427,7 +427,7 @@ details.full[open] > summary { display: none; }
   .cat .ttl h3 { font-size: 18px; }
   .stat .v { font-size: 26px; }
   .card { padding: 14px; }
-  .bnav button { font-size: 10px; } .bnav svg { width: 21px; height: 21px; }
+  .bnav button, .bnav a { font-size: 10px; } .bnav svg, .bnav a svg { width: 21px; height: 21px; }
   .gtools .seg button { font-size: 13px; padding: 10px 2px; }
   .designs { grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .hero .facts div b { font-size: 21px; }

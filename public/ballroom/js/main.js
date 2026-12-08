@@ -9,6 +9,7 @@ import { SECTIONS, X0, Z0 } from './room.js';
 import { CARPETS, FLOWER_SETS } from './textures.js';
 import { defaultSeats, tableSize } from './models.js';
 import { store, FRAMED } from './store.js';
+import { createGallery } from './gallery.js';
 
 // ---------------------------------------------------------------- small helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -21,6 +22,10 @@ const STOOLS = ITEMS.filter((x) => x.cat === 'stools');
 const photoUrl = (it) => (it && it.photo ? (window.BALLROOM_PHOTOS && window.BALLROOM_PHOTOS[it.photo]) || `photos/${it.photo}` : null);
 const catOf = (it) => CATEGORIES.find((c) => c.id === it.cat);
 const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
+// Phone layout: bottom navigation, slide-up panels and touch controls.
+const MQ = matchMedia('(max-width: 900px), (max-height: 520px)');
+const isMobile = () => MQ.matches;
+const TOUCH = (navigator.maxTouchPoints || 0) > 0;
 const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
 
 function toast(msg, ms = 2600) {
@@ -60,7 +65,7 @@ window.ballroom = { viewer, editor };
 
 // ---------------------------------------------------------------- storage: this device + the planner server
 const LS_DESIGNS = 'ballroom:designs', LS_CUR = 'ballroom:current';
-const ROOM_DEFAULTS = { section: 'all', ceiling: 6, carpet: 'royal', wall: '#d8cbb5', stage: true, curtains: 'open' };
+const ROOM_DEFAULTS = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: true, curtains: 'open' };
 let designs = {};
 try { designs = JSON.parse(store.get(LS_DESIGNS) || '{}') || {}; } catch { designs = {}; }
 let current = null;
@@ -88,6 +93,7 @@ async function connect() {
       planner.names = `${iv.groom_en || 'Yazan'} & ${iv.bride_en || 'Jude'}`;
     }
     if (bd && bd.designs) for (const d of Object.values(bd.designs)) if (!designs[d.id] || (d.updatedAt || 0) > (designs[d.id].updatedAt || 0)) designs[d.id] = d;
+    if (bd && Array.isArray(bd.favs)) gallery.mergeFavs(bd.favs);
     writeLocal();
   } catch { /* not signed in or no server: this device only */ }
 }
@@ -135,11 +141,13 @@ const DEFAULT_LAYOUT = {
   runway: true, columns: true, buffet: false, cake: true, dj: true, uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7,
 };
 function blankDesign(name) {
-  return { id: uid(), name: name || 'Our wedding', room: { ...ROOM_DEFAULTS }, mood: 'reception', items: [], createdAt: Date.now(), updatedAt: Date.now() };
+  return { id: uid(), name: name || 'Our wedding', roomV: 2, room: { ...ROOM_DEFAULTS }, mood: 'reception', items: [], createdAt: Date.now(), updatedAt: Date.now() };
 }
 function openDesign(d, { intro = false } = {}) {
   saveNow();
   current = d;
+  // designs made before the room was matched to the hotel's photos move to the real carpet and wall colour
+  if (!d.roomV) { if (d.room && d.room.carpet === 'royal') delete d.room.carpet; if (d.room && d.room.wall === '#d8cbb5') delete d.room.wall; d.roomV = 2; }
   d.room = { ...ROOM_DEFAULTS, ...(d.room || {}) };
   viewer.buildRoom({ ...d.room });
   editor.load(d);
@@ -184,6 +192,7 @@ function focusPoint() {
 }
 function setMood(m, save = true) {
   viewer.setMood(m, focusPoint());
+  if (sheetOpen === 'quick') requestAnimationFrame(renderQuick);
   $$('[data-mood]').forEach((b) => b.classList.toggle('on', b.dataset.mood === m));
   if (current && current.mood !== m) { current.mood = m; if (save) scheduleSave(); }
 }
@@ -191,11 +200,13 @@ function setView(v) {
   viewer.setView(v);
   $$('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   $('#walkpad').hidden = v !== 'walk';
-  if (v === 'walk') { editor.select([]); toast('Drag to look around · W A S D or the arrows to walk'); }
+  if (v === 'walk') { editor.select([]); if (isMobile()) setSheet(null); toast(TOUCH ? 'Drag to look around · hold an arrow to walk' : 'Drag to look around · W A S D or the arrows to walk'); }
+  renderSelbar(); renderQuick();
 }
 
 // ---------------------------------------------------------------- catalog
 let catSel = 'dining', query = '';
+const TAP = TOUCH ? 'Tap' : 'Click';
 function renderCats() {
   const counts = {};
   for (const it of ITEMS) counts[it.cat] = (counts[it.cat] || 0) + 1;
@@ -212,10 +223,10 @@ function renderCards() {
   const list = words.length ? ITEMS.filter((it) => words.every((w) => hay(it).includes(w))) : ITEMS.filter((it) => it.cat === catSel);
   const c = CATEGORIES.find((x) => x.id === catSel);
   const hint = words.length ? `${list.length} matches.`
-    : c.dressing ? 'Click to put this on the selected tables (or on every table if none is selected).'
-      : catSel === 'chairs' ? 'Click to use these chairs at the selected tables — or, with nothing selected, add a single chair. Drag onto the floor to place one.'
-        : catSel === 'lounge' ? 'Drag onto the floor, or click to add. With the kosha selected, a click puts the sofa on the kosha.'
-          : 'Drag onto the floor, or click to add in the middle of the view.';
+    : c.dressing ? `${TAP} to put this on the selected tables (or on every table if none is selected).`
+      : catSel === 'chairs' ? `${TAP} to use these chairs at the selected tables — or, with nothing selected, to add a single chair.`
+        : catSel === 'lounge' ? `${TAP} to add. With the kosha selected, it puts the sofa on the kosha.`
+          : TOUCH ? 'Tap to add it to the room, then drag it into place.' : 'Drag onto the floor, or click to add in the middle of the view.';
   $('#catHint').textContent = hint;
   $('#cards').innerHTML = list.map(cardHtml).join('') || '<p class="empty">Nothing matches — try another word.</p>';
 }
@@ -227,8 +238,8 @@ $('#cats').addEventListener('click', (e) => {
 $('#search').addEventListener('input', (e) => { query = e.target.value; renderCats(); renderCards(); });
 $('#cards').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ref]'); if (!b) return;
-  useCatalogItem(b.dataset.ref);
-  if (matchMedia('(max-width: 900px)').matches) $('#catalog').classList.remove('open');
+  // a new piece closes the panel so you can see and move it; dressing the tables keeps it open to try more
+  if (useCatalogItem(b.dataset.ref) === 'added' && isMobile()) { setSheet(null); toast('Added — drag it into place', 2200); }
 });
 $('#cards').addEventListener('dragstart', (e) => {
   const b = e.target.closest('[data-ref]'); if (!b) return;
@@ -237,25 +248,25 @@ $('#cards').addEventListener('dragstart', (e) => {
 
 const diningSel = () => editor.selected().filter((o) => o.o.dining);
 const allDining = () => [...editor.objs.values()].filter((o) => o.o.dining);
-function useCatalogItem(ref, at = null) {
+function useCatalogItem(ref, at = null, place = false) {
   const it = byId[ref]; if (!it) return;
   const c = catOf(it);
   if (c.dressing) {
     let targets = at && at.owner ? [editor.objs.get(at.owner)].filter((o) => o && o.o.dining) : diningSel();
     const all = !targets.length;
     if (all) targets = allDining();
-    if (!targets.length) return toast('Add some dining tables first.');
+    if (!targets.length) return void toast('Add some dining tables first.');
     editor.update(targets.map((o) => o.d.id), { [c.dressing]: ref });
-    return toast(`${c.dressing === 'charger' ? 'Show plate' : 'Glasses'} set on ${all ? 'all ' : ''}${targets.length} table${targets.length > 1 ? 's' : ''}`);
+    return void toast(`${c.dressing === 'charger' ? 'Show plate' : 'Glasses'} set on ${all ? 'all ' : ''}${targets.length} table${targets.length > 1 ? 's' : ''}`);
   }
-  if (!at && (it.cat === 'chairs' || it.cat === 'stools') && diningSel().length) {
+  if (!at && !place && (it.cat === 'chairs' || it.cat === 'stools') && diningSel().length) {
     const t = diningSel();
     editor.update(t.map((o) => o.d.id), { chair: ref });
-    return toast(`Chairs changed on ${t.length} table${t.length > 1 ? 's' : ''}`);
+    return void toast(`Chairs changed on ${t.length} table${t.length > 1 ? 's' : ''}`);
   }
-  if (!at && it.cat === 'lounge') {
+  if (!at && !place && it.cat === 'lounge') {
     const k = editor.selected().find((o) => o.o.model === 'kosha');
-    if (k) { editor.update([k.d.id], { sofa: ref }); return toast('Sofa set on the kosha'); }
+    if (k) { editor.update([k.d.id], { sofa: ref }); return void toast('Sofa set on the kosha'); }
   }
   let p = at && at.point;
   if (!p) {
@@ -266,6 +277,7 @@ function useCatalogItem(ref, at = null) {
   const obj = editor.add(ref, p.x, p.z);
   if (!['kosha', 'dancefloor', 'runway', 'riser'].includes(obj.o.model)) findFree(obj);
   renderProps();
+  return 'added';
 }
 // Nudge a newly added piece out of the way of what is already there.
 function findFree(obj) {
@@ -289,29 +301,61 @@ const canvas = viewer.renderer.domElement;
 let press = null;
 const guides = new THREE.Group(); viewer.scene.add(guides);
 const ndcOf = (e) => { const r = canvas.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
-function restoreControls() { viewer.controls.enabled = viewer.view === 'orbit' && !viewer.walk.on; viewer.topControls.enabled = viewer.view === 'top'; }
-$('#view').addEventListener('pointerdown', (e) => {
-  if (e.target !== canvas) return;
-  if (matchMedia('(max-width: 900px)').matches) { $('#catalog').classList.remove('open'); }
-  if (viewer.walk.on) { press = { walk: true, x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); return; }
-  if (e.button !== 0) return;
-  const ndc = ndcOf(e), hit = viewer.pick(ndc);
-  press = { x: e.clientX, y: e.clientY, hit, moved: false, add: e.shiftKey || e.ctrlKey || e.metaKey };
-  if (!hit) return;
-  const obj = editor.objs.get(hit.owner); if (!obj) { press.hit = null; return; }
-  if (press.add) return;
-  if (!editor.sel.has(hit.owner)) editor.select([hit.owner]);
+function restoreControls() { viewer.controls.enabled = viewer.view === 'orbit' && !viewer.walk.on; viewer.topControls.enabled = viewer.view === 'top' && !viewer.walk.on; }
+// Mouse: press a piece to select and drag it. Touch: a tap selects; one finger on a piece that is already
+// selected moves it, anywhere else it turns the camera; holding a finger still on a piece picks it up.
+const fingers = new Set();
+let multiPick = false, holdT = 0;
+// a held finger must not open the browser's long-press menu: that would cancel the touch mid-drag
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+function beginDrag(ndc, obj, hit) {
   viewer.controls.enabled = false; viewer.topControls.enabled = false;
   press.plane = obj.d.y || 0;
   press.start = viewer.floorPoint(ndc, press.plane);
   press.primary = hit.owner;
   press.orig = new Map([...editor.sel].map((id) => { const o = editor.objs.get(id); return [id, { x: o.d.x, z: o.d.z }]; }));
+}
+function endPress() {
+  clearTimeout(holdT);
+  const p = press; press = null;
+  if (p && p.hit && p.moved && p.start) { drawGuides([]); renderProps(); }
+  canvas.style.cursor = '';
+  if (!fingers.size) restoreControls();
+  return p;
+}
+$('#view').addEventListener('pointerdown', (e) => {
+  if (e.target !== canvas) return;
+  const touch = e.pointerType === 'touch';
+  if (touch) {
+    fingers.add(e.pointerId);
+    // a second finger means pinch or pan: drop any drag and leave it to the camera
+    if (fingers.size > 1) { if (press && !press.walk) endPress(); return; }
+  }
+  if (viewer.walk.on) { press = { walk: true, id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); return; }
+  if (e.button !== 0) return;
+  const ndc = ndcOf(e), hit = viewer.pick(ndc);
+  press = { id: e.pointerId, x: e.clientX, y: e.clientY, hit, moved: false, touch, add: e.shiftKey || e.ctrlKey || e.metaKey || (touch && multiPick) };
+  if (!hit) return;
+  const obj = editor.objs.get(hit.owner); if (!obj) { press.hit = null; return; }
+  if (press.add) return;
+  if (touch && !editor.sel.has(hit.owner)) {
+    const mine = press;
+    holdT = setTimeout(() => {
+      if (press !== mine || mine.moved) return;
+      editor.select([hit.owner]); navigator.vibrate?.(12);
+      beginDrag(ndc, obj, hit);
+    }, 380);
+    return;
+  }
+  if (!editor.sel.has(hit.owner)) editor.select([hit.owner]);
+  beginDrag(ndc, obj, hit);
 }, true);
 window.addEventListener('pointermove', (e) => {
-  if (!press) return hover(e);
+  if (!press) { if (e.pointerType !== 'touch') hover(e); return; }
+  if (e.pointerId !== press.id) return;
   if (press.walk) { viewer.walkLook(e.clientX - press.x, e.clientY - press.y); press.x = e.clientX; press.y = e.clientY; return; }
-  if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 5) return;
-  if (!press.hit || press.add || !press.start) { press.moved = true; return; }
+  if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < (press.touch ? 9 : 5)) return;
+  if (!press.hit || press.add || !press.start) { press.moved = true; clearTimeout(holdT); return; }
   if (!press.moved) { press.moved = true; editor.snap(); canvas.style.cursor = 'grabbing'; }
   const p = viewer.floorPoint(ndcOf(e), press.plane); if (!p) return;
   const o0 = press.orig.get(press.primary);
@@ -325,16 +369,15 @@ window.addEventListener('pointermove', (e) => {
   editor.emit('change', { move: true });
 });
 window.addEventListener('pointerup', (e) => {
-  if (!press) return;
-  const p = press; press = null;
+  fingers.delete(e.pointerId);
+  if (!press || e.pointerId !== press.id) { if (!press && !fingers.size) restoreControls(); return; }
+  const p = endPress();
   if (p.walk) return;
   if (p.hit && p.add && !p.moved) editor.select([p.hit.owner], true);
+  else if (p.hit && !p.moved && !p.start) editor.select([p.hit.owner]);
   else if (!p.hit && !p.moved && !p.add && e.target === canvas) editor.select([]);
-  if (p.hit && p.moved && !p.add) { drawGuides([]); renderProps(); }
-  canvas.style.cursor = '';
-  restoreControls();
 });
-window.addEventListener('pointercancel', () => { press = null; drawGuides([]); restoreControls(); });
+window.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); if (press) { press.moved = true; endPress(); } drawGuides([]); if (!fingers.size) restoreControls(); });
 canvas.addEventListener('dblclick', (e) => {
   if (viewer.view !== 'orbit' || viewer.walk.on) return;
   const hit = viewer.pick(ndcOf(e)); if (!hit) return;
@@ -393,6 +436,7 @@ viewEl.addEventListener('drop', (e) => {
 const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
 window.addEventListener('keydown', (e) => {
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+  if (gallery.isOpen()) { if (gallery.key(e)) e.preventDefault(); return; }
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (k === 'escape') { if (!modal.hidden) closeModal(); else if (viewer.walk.on) setView('orbit'); else editor.select([]); return; }
   if (typing || !modal.hidden) return;
@@ -500,15 +544,18 @@ function fieldHtml(f, o) {
 }
 const PICK_LISTS = {};
 function renderProps() {
-  const el = $('#props');
+  const el = $('#propsBody');
   const sel = editor.selected();
   if (!current) { el.innerHTML = ''; return; }
+  $('#propsTitle').textContent = !sel.length ? 'Your design' : sel.length > 1 ? `${sel.length} pieces` : (byId[sel[0].d.ref] || { name: 'Item' }).name;
   if (!sel.length) return renderOverview(el);
   const first = sel[0], o = first.o, it = byId[first.d.ref] || { name: 'Item' };
   const multi = sel.length > 1;
   const allTables = sel.every((x) => x.o.dining);
   const sameModel = sel.every((x) => x.o.model === o.model);
-  let h = '';
+  // on a phone the dressing options come first and the exact position last
+  let h = '', pos = '';
+  const phone = isMobile();
   if (multi) {
     h += `<h2>${sel.length} pieces selected</h2><p class="sub">${allTables ? 'Changes below apply to every selected table.' : 'Move them together by dragging; Q / E rotates the group.'}</p>`;
     h += `<div class="btns"><button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button><button class="b" data-act2="rowx">Line up in a row</button><button class="b" data-act2="rowz">Line up in a column</button><button class="b" data-act2="spread">Space evenly</button></div>`;
@@ -517,10 +564,11 @@ function renderProps() {
     if (url) h += `<img class="photo" src="${url}" alt="" data-zoom="${url}">`;
     h += `<h2>${esc(it.name)}</h2><p class="sub">${it.page ? `We Plan catalog · page ${it.page} · ref ${esc(it.id)}` : 'Venue piece'}</p>`;
     if (it.page) h += `<div class="btns" style="margin:-2px 0 6px"><button class="b" data-act2="swap">Swap for another style…</button></div>`;
-    h += `<h3>Position</h3>`;
-    h += `<div class="row"><label>From west wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="x" value="${r2(first.d.x - X0)}"> <span class="muted">m</span></div></div>`;
-    h += `<div class="row"><label>From foyer wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="z" value="${r2(first.d.z - Z0)}"> <span class="muted">m</span></div></div>`;
-    h += `<div class="row"><label>Rotation</label><div class="grow" style="display:flex;gap:8px;align-items:center"><input type="range" min="0" max="355" step="5" data-pos="r" value="${deg(first.d.r)}"><span class="muted" id="rotVal" style="width:34px">${deg(first.d.r)}°</span></div></div>`;
+    pos += `<h3>Position</h3>`;
+    pos += `<div class="row"><label>From west wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="x" value="${r2(first.d.x - X0)}"> <span class="muted">m</span></div></div>`;
+    pos += `<div class="row"><label>From foyer wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="z" value="${r2(first.d.z - Z0)}"> <span class="muted">m</span></div></div>`;
+    pos += `<div class="row"><label>Rotation</label><div class="grow" style="display:flex;gap:8px;align-items:center"><input type="range" min="0" max="355" step="5" data-pos="r" value="${deg(first.d.r)}"><span class="muted" id="rotVal" style="width:34px">${deg(first.d.r)}°</span></div></div>`;
+    if (!phone) h += pos;
   }
   // model options
   if (sameModel) {
@@ -550,8 +598,10 @@ function renderProps() {
     }
     h += `<div class="btns"><button class="b gold" data-act2="dress-all">Use this setting on all ${allDining().length} tables</button></div>`;
   }
+  if (phone) h += pos;
   h += `<h3>${multi ? 'Selection' : 'Item'}</h3><div class="btns"><button class="b" data-act2="focus">Look at it</button>${multi ? '' : '<button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button>'}<button class="b" data-act2="dup">Duplicate</button><button class="b danger" data-act2="del">Delete</button></div>`;
-  h += `<p class="muted" style="font-size:12px;margin-top:14px">Drag to move · <span class="kbd">Q</span>/<span class="kbd">E</span> rotate · arrows nudge · <span class="kbd">Del</span> remove · Shift-click to select more</p>`;
+  h += TOUCH ? `<p class="muted" style="font-size:12px;margin-top:14px">Drag the selected piece to move it. Hold a finger on any piece to pick it up straight away.</p>`
+    : `<p class="muted" style="font-size:12px;margin-top:14px">Drag to move · <span class="kbd">Q</span>/<span class="kbd">E</span> rotate · arrows nudge · <span class="kbd">Del</span> remove · Shift-click to select more</p>`;
   el.innerHTML = h;
 }
 function renderOverview(el) {
@@ -563,12 +613,15 @@ function renderOverview(el) {
     <div class="note" style="font-size:13px"><b>${s.tables}</b> tables · <b>${s.seats}</b> seats${guests ? ` · <b>${guests}</b> guests${s.seats < guests ? ` — <span style="color:#a33a2b">${guests - s.seats} seats short</span>` : ''}` : ''}${s.assigned ? ` · ${s.assigned} parties seated` : ''}</div>
     <h3>Start here</h3>
     <ul>
-      <li><b>Click anything</b> in the room to change it — chairs, cloths, plates, flowers, size.</li>
+      ${TOUCH ? `<li><b>Tap anything</b> in the room, then <b>Edit</b>, to change it — chairs, cloths, plates, flowers, size.</li>
+      <li><b>Drag</b> a selected piece to move it. One finger turns the room, two fingers slide and zoom.</li>
+      <li><b>Add</b> opens the furniture catalog; <b>Gallery</b> has every photo and ideas to save.</li>`
+    : `<li><b>Click anything</b> in the room to change it — chairs, cloths, plates, flowers, size.</li>
       <li><b>Drag</b> a photo from the catalog on the left onto the floor to add it.</li>
-      <li>Pick a <b>show plate or glass</b> in the catalog to set it on every table at once.</li>
+      <li>Pick a <b>show plate or glass</b> in the catalog to set it on every table at once.</li>`}
       <li><b>Walk</b> lets you see the room the way your guests will.</li>
     </ul>
-    <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button></div>
+    <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button><button class="b" data-act="gallery">Gallery</button></div>
     <h3>Add quickly</h3>
     <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
     <h3>Ask the hotel</h3>
@@ -585,7 +638,7 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.k && t.dataset.v != null) { const v = 'num' in t.dataset ? Number(t.dataset.v) : t.dataset.v; return setOpt(t.dataset.k, v); }
   if (t.dataset.seats) { const o = editor.selected()[0].o; const n = Math.max(0, Math.min(24, (o.seats ?? defaultSeats(o)) + Number(t.dataset.seats))); return setOpt('seats', n); }
   if (t.dataset.pick) return openPicker(t.dataset.pick);
-  if (t.dataset.add) return useCatalogItem(t.dataset.add);
+  if (t.dataset.add) { if (useCatalogItem(t.dataset.add) === 'added' && isMobile()) { setSheet(null); toast('Added — drag it into place', 2200); } return; }
   const a = t.dataset.act2; if (!a) return;
   if (a === 'del') editor.remove(ids);
   else if (a === 'dup') editor.duplicate(ids);
@@ -678,7 +731,8 @@ function renderStatus() {
   if (!current) return;
   const s = editor.stats(), g = guestTotal();
   const pills = [`<span class="pill"><b>${s.tables}</b> tables</span>`, `<span class="pill ${g && s.seats < g ? 'warn' : ''}"><b>${s.seats}</b> seats${g ? ` for <b>${g}</b> guests` : ''}</span>`];
-  if (editor.sel.size) pills.push(`<span class="pill"><b>${editor.sel.size}</b> selected</span>`);
+  if (editor.sel.size === 1) pills.push(`<span class="pill sel">${esc((byId[editor.selected()[0].d.ref] || { name: 'Item' }).name)}</span>`);
+  else if (editor.sel.size) pills.push(`<span class="pill sel"><b>${editor.sel.size}</b> selected</span>`);
   pills.push(`<span class="pill">${esc((SECTIONS[current.room.section] || SECTIONS.all).name)}</span>`);
   $('#status').innerHTML = pills.join('');
 }
@@ -687,7 +741,7 @@ editor.on('change', (ev) => {
   scheduleSave();
   if (!statusQueued) { statusQueued = true; requestAnimationFrame(() => { statusQueued = false; renderStatus(); if (!editor.sel.size && !ev.move) renderProps(); }); }
 });
-editor.on('select', () => { renderProps(); renderStatus(); if (editor.sel.size && matchMedia('(max-width: 900px)').matches) $('.mobile-tabs [data-panel="props"]').classList.add('on'); });
+editor.on('select', () => { renderProps(); renderStatus(); renderSelbar(); });
 editor.on('room', () => applyRoom());
 
 // ---------------------------------------------------------------- room settings
@@ -713,14 +767,110 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a !== 'undo' && a !== 'redo' && !modal.hidden && !b.closest('.sheet')) return;
-  ({ undo: () => editor.undo(), redo: () => editor.redo(), layout: openLayout, seating: openSeating, quantities: openQuantities, photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
+  if (a !== 'undo' && a !== 'redo' && isMobile()) setSheet(null);
+  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), layout: openLayout, seating: openSeating, quantities: openQuantities, photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
 });
 $('#shot').addEventListener('change', (e) => { if (e.target.value) viewer.frame(e.target.value); setView('orbit'); e.target.value = ''; });
 $('#designName').addEventListener('change', (e) => { current.name = e.target.value.trim() || 'Untitled design'; scheduleSave(); renderProps(); });
-$$('.mobile-tabs [data-panel]').forEach((b) => b.addEventListener('click', () => {
-  const p = $('#' + b.dataset.panel), other = $(b.dataset.panel === 'catalog' ? '#props' : '#catalog');
-  other.classList.remove('open'); p.classList.toggle('open');
-}));
+
+// ---------------------------------------------------------------- phone: panels, bottom bar, selection bar
+const SHEETS = { catalog: $('#catalog'), props: $('#props'), quick: $('#quick') };
+let sheetOpen = null;
+function applyInset() {
+  let b = 0, r = 0;
+  const el = isMobile() && sheetOpen ? SHEETS[sheetOpen] : null;
+  if (el) { if (el.offsetWidth < window.innerWidth * 0.9) r = el.offsetWidth; else b = el.offsetHeight; }
+  const st = $('#stage').style; st.setProperty('--inset-b', b + 'px'); st.setProperty('--inset-r', r + 'px');
+  viewer.setInset(b, r);
+}
+function setSheet(name) {
+  if (!isMobile()) name = null;
+  sheetOpen = name && name === sheetOpen ? null : name;
+  for (const [k, el] of Object.entries(SHEETS)) { el.classList.toggle('open', k === sheetOpen); if (k !== sheetOpen) el.classList.remove('tall'); }
+  $$('#mnav [data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === sheetOpen));
+  if (sheetOpen === 'quick') renderQuick();
+  applyInset();
+  if (sheetOpen === 'props' && editor.sel.size) revealSelection();
+}
+// Bring the selection into the part of the view the panel leaves free.
+function revealSelection() {
+  const c = editor.centerOf([...editor.sel]); if (!c) return;
+  // project() already includes the shift, so compare against the part of the canvas the panel leaves free
+  const w = viewer.el.clientWidth || 1, h = viewer.el.clientHeight || 1, { b, r } = viewer.inset;
+  const p = new THREE.Vector3(c.x, 0.6, c.z).project(viewer.activeCamera), x = p.x, y = p.y;
+  if (p.z > 1 || x < -0.85 || x > 1 - (2 * r) / w - 0.15 || y > 0.8 || y < -1 + (2 * b) / h + 0.2) focusSelection();
+}
+$('#mnav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-nav]'); if (!b) return;
+  const n = b.dataset.nav;
+  if (n === 'gallery') { setSheet(null); openGallery(); }
+  else if (n === 'more') { setSheet(null); openMore(); }
+  else setSheet(n);
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-sheet-close]')) setSheet(null);
+  else if (e.target.closest('[data-sheet-size]') && sheetOpen) { SHEETS[sheetOpen].classList.toggle('tall'); applyInset(); }
+});
+MQ.addEventListener('change', () => { setSheet(null); renderSelbar(); });
+window.addEventListener('resize', () => { if (sheetOpen) applyInset(); });
+
+function renderSelbar() {
+  const sel = editor.selected(), bar = $('#selbar');
+  if (!sel.length) multiPick = false;
+  bar.hidden = !sel.length || viewer.walk.on;
+  if (bar.hidden) return;
+  $('#selName').textContent = sel.length > 1 ? `${sel.length} pieces` : (byId[sel[0].d.ref] || { name: 'Item' }).name;
+  $('[data-sel="multi"]', bar).classList.toggle('on', multiPick);
+}
+$('#selbar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sel]'); if (!b) return;
+  const a = b.dataset.sel, ids = [...editor.sel];
+  if (a === 'rot-') editor.rotate(ids, Math.PI / 12);
+  else if (a === 'rot+') editor.rotate(ids, -Math.PI / 12);
+  else if (a === 'dup') { editor.duplicate(ids); toast('Copied — drag the copy into place', 2200); }
+  else if (a === 'del') editor.remove(ids);
+  else if (a === 'edit') { if (sheetOpen !== 'props') setSheet('props'); }
+  else if (a === 'multi') { multiPick = !multiPick; renderSelbar(); toast(multiPick ? 'Tap more pieces to add them to the selection' : 'Selecting one piece at a time', 2200); }
+});
+
+// View & lighting panel (phone): what the top bar holds on a laptop.
+const SHOTS = [['overview', 'Overview'], ['entrance', 'From the foyer doors'], ['kosha', 'Facing the kosha'], ['corner', 'Terrace corner']];
+function renderQuick() {
+  if (sheetOpen !== 'quick') return;
+  const v = viewer.walk.on ? 'walk' : viewer.view, m = (current && current.mood) || 'reception';
+  const chips = (attr, list, cur) => `<div class="chips big">${list.map(([k, l]) => `<button class="chip ${k === cur ? 'on' : ''}" data-${attr}="${k}">${l}</button>`).join('')}</div>`;
+  $('#quickBody').innerHTML = `<h3>Lighting</h3>${chips('qmood', [['bright', 'Bright'], ['reception', 'Evening'], ['dance', 'First dance']], m)}
+    <h3>View</h3>${chips('qview', [['orbit', '3D'], ['top', 'Floor plan'], ['walk', 'Walk through']], v)}
+    <h3>Jump to</h3>${chips('qshot', SHOTS, null)}
+    <h3>Show</h3><div class="chips big"><button class="chip ${editor.labels ? 'on' : ''}" data-qlabels>Table numbers</button><button class="chip ${current && current.room.curtains === 'closed' ? 'on' : ''}" data-qcurtains>Curtains closed</button></div>`;
+}
+$('#quick').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.qmood) setMood(d.qmood);
+  else if (d.qview) setView(d.qview);
+  else if (d.qshot) { viewer.frame(d.qshot); setView('orbit'); }
+  else if ('qlabels' in d) { editor.labels = !editor.labels; store.set('ballroom-labels', editor.labels ? '1' : '0'); editor.refreshLabels(); }
+  else if ('qcurtains' in d) setRoom({ curtains: current.room.curtains === 'closed' ? 'open' : 'closed' });
+  else return;
+  renderQuick();
+});
+function openMore() {
+  const item = (act, title, sub) => `<button class="menu-item" data-act="${act}"><b>${title}</b><small>${sub}</small></button>`;
+  const s = openModal(`<h2>More</h2>
+    <label class="name-edit"><span>Design name</span><input class="in" id="mName" value="${esc(current.name)}" maxlength="80" enterkeyhint="done"></label>
+    <div class="menu">
+      ${item('layout', '✦ Auto layout', 'Fill the room for your guest count')}
+      ${item('seating', 'Seating plan', 'Put your guests at tables')}
+      ${item('quantities', 'Order list', 'Everything to order, with catalog pages')}
+      ${item('photo', 'Photo', 'Save a picture of this view')}
+      ${item('designs', 'Designs', 'Versions, copies, import and export')}
+      ${item('settings', 'Room & display', 'Sections, ceiling, carpet, quality')}
+      ${item('help', 'How it works', 'Touch controls and tips')}
+    </div>
+    ${OFFLINE ? '' : '<a class="menu-item" href="../"><b>‹ Back to the wedding planner</b><small>Your design is saved</small></a>'}`);
+  $('#mName', s).addEventListener('change', (e) => { current.name = e.target.value.trim() || 'Untitled design'; $('#designName').value = current.name; scheduleSave(); renderProps(); });
+}
 
 // ---------------------------------------------------------------- auto layout
 function layoutForm(p) {
@@ -956,7 +1106,7 @@ function openSettings() {
     <label><span>Room (the ballroom divides into three)</span><select class="in" name="section">${Object.entries(SECTIONS).map(([k, s]) => `<option value="${k}" ${R.section === k ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
     <label><span>Ceiling height — <b id="ceilV">${R.ceiling} m</b> <i>(please confirm with the hotel)</i></span><input type="range" name="ceiling" min="4" max="9" step="0.25" value="${R.ceiling}"></label>
     <label><span>Carpet</span><select class="in" name="carpet">${Object.entries(CARPETS).map(([k, c]) => `<option value="${k}" ${R.carpet === k ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <label><span>Wall fabric</span><div style="display:flex;gap:6px;align-items:center">${['#d8cbb5', '#e9e2d6', '#c9b79c', '#b7a58e', '#a7a29a', '#6e6257'].map((c) => `<button type="button" class="sw ${R.wall === c ? 'on' : ''}" data-wall="${c}" style="background:${c}"></button>`).join('')}<input type="color" name="wall" value="${R.wall}" style="width:32px;height:28px;border:0;background:none;padding:0"></div></label>
+    <label><span>Wall fabric</span><div style="display:flex;gap:6px;align-items:center">${['#bdbec0', '#d9d9d7', '#d8cbb5', '#e9e2d6', '#c9b79c', '#6e6257'].map((c) => `<button type="button" class="sw ${R.wall === c ? 'on' : ''}" data-wall="${c}" style="background:${c}"></button>`).join('')}<input type="color" name="wall" value="${R.wall}" style="width:32px;height:28px;border:0;background:none;padding:0"></div></label>
     <label class="check"><input type="checkbox" name="stage" ${R.stage ? 'checked' : ''}> Show the hotel's built-in stage</label>
     <label class="check"><input type="checkbox" name="curtains" ${R.curtains === 'closed' ? 'checked' : ''}> Close the window curtains</label>
     <label><span>Picture quality</span><select class="in" name="quality">${[['high', 'High (best looking)'], ['medium', 'Medium'], ['low', 'Low (older laptops & phones)']].map(([v, l]) => `<option value="${v}" ${viewer.quality === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -983,23 +1133,31 @@ editor.labels = store.get('ballroom-labels') !== '0';
 
 // ---------------------------------------------------------------- help
 function openHelp() {
-  openModal(`<h2>How it works</h2>
-  <div class="form" style="align-items:start">
-    <div><h3>Look around</h3><ul style="padding-left:18px;margin:0">
-      <li><b>3D</b>: drag to turn, right-drag (or two fingers) to slide, scroll / pinch to zoom.</li>
+  const look = TOUCH ? `<li><b>3D</b>: one finger turns the room, two fingers slide it, pinch to zoom.</li>
+      <li><b>Floor plan</b> (in <b>View</b>): the room from above — best for arranging tables. One finger slides, pinch zooms.</li>
+      <li><b>Walk through</b>: be a guest. Drag to look, hold an arrow to walk.</li>
+      <li><b>View</b> also has the lighting (Bright / Evening / First dance) and jumps to good camera spots.</li>`
+    : `<li><b>3D</b>: drag to turn, right-drag (or two fingers) to slide, scroll / pinch to zoom.</li>
       <li><b>Plan</b>: the floor plan from above — best for arranging tables.</li>
       <li><b>Walk</b>: be a guest. Drag to look, <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> or the arrows to walk, Shift to hurry.</li>
       <li><b>Camera</b> jumps to good spots; <b>Bright / Evening / Dance</b> change the lighting.</li>
-      <li>Double-click a piece to fly to it.</li></ul></div>
-    <div><h3>Arrange</h3><ul style="padding-left:18px;margin:0">
-      <li>Drag a photo from the catalog onto the floor, or click it.</li>
+      <li>Double-click a piece to fly to it.</li>`;
+  const arrange = TOUCH ? `<li><b>Add</b> opens the catalog: tap a photo and the piece appears in the middle of the view.</li>
+      <li><b>Tap</b> a piece to select it, then <b>drag it</b> with one finger. Or hold your finger on any piece for a moment to pick it up straight away.</li>
+      <li>The bar above the menu turns, copies or deletes the selected piece; its <b>select more</b> button (the squares with a +) lets you tap several pieces to move them together.</li>
+      <li>Pieces snap to a 5 cm grid and line up with their neighbours. <b>↶</b> at the top undoes any step.</li>`
+    : `<li>Drag a photo from the catalog onto the floor, or click it.</li>
       <li>Click a piece to select it, drag to move. Shift-click to select several.</li>
       <li><span class="kbd">Q</span> / <span class="kbd">E</span> rotate · arrows nudge 5 cm (Shift: 50 cm) · <span class="kbd">Ctrl</span>+<span class="kbd">D</span> duplicate · <span class="kbd">Del</span> delete · <span class="kbd">Ctrl</span>+<span class="kbd">Z</span> undo.</li>
-      <li>Pieces snap to a 5 cm grid and line up with their neighbours. Hold Alt to move freely.</li></ul></div>
+      <li>Pieces snap to a 5 cm grid and line up with their neighbours. Hold Alt to move freely.</li>`;
+  openModal(`<h2>How it works</h2>
+  <div class="form" style="align-items:start">
+    <div><h3>Look around</h3><ul style="padding-left:18px;margin:0">${look}</ul></div>
+    <div><h3>Arrange</h3><ul style="padding-left:18px;margin:0">${arrange}</ul></div>
     <div><h3>Dress the tables</h3><ul style="padding-left:18px;margin:0">
-      <li>Select a table: choose chairs, cloth, runner, show plate, glasses, centerpiece, flowers, napkins and cutlery — every option is a real photo from the We Plan catalog.</li>
+      <li>Select a table${TOUCH ? ' and tap <b>Edit</b>' : ''}: choose chairs, cloth, runner, show plate, glasses, centerpiece, flowers, napkins and cutlery — every option is a real photo from the We Plan catalog.</li>
       <li>“Use this setting on all tables” copies it everywhere.</li>
-      <li>Clicking a show plate or glass in the catalog changes all tables (or just the selected ones).</li></ul></div>
+      <li>The <b>Gallery</b> shows every table, chair, show plate and glass as a large photo, centerpiece and flower looks, and ideas from real weddings. Tap ♥ to keep a shortlist; “Use on all tables” tries a piece in your room.</li></ul></div>
     <div><h3>Plan & share</h3><ul style="padding-left:18px;margin:0">
       <li><b>Auto layout</b> fills the room for your guest count.</li>
       <li><b>Seating</b> puts your planner's guests at tables.</li>
@@ -1009,6 +1167,39 @@ function openHelp() {
   </div>
   <p class="muted" style="font-size:12px;margin-top:16px">Room measured from the Grand Hyatt Amman CAD layout. The ceiling height (${current.room.ceiling} m) is an estimate — confirm it with the hotel and adjust it in ⚙ Settings. Furniture models are drawn to look like each catalog photo; sizes are typical for each kind of piece.</p>`, { wide: true });
 }
+
+// ---------------------------------------------------------------- gallery
+const FLOWER_MODELS = new Set(['kosha', 'arch', 'column', 'flowerwall', 'cake', 'sweetheart']);
+const gallery = createGallery({
+  el: $('#gallery'), photoUrl, offline: OFFLINE,
+  context: () => ({ tables: allDining().length, selected: diningSel().length }),
+  onFav: (id, on) => { if (server.on) api('ballroom-favs', { method: 'POST', body: JSON.stringify({ id, on }) }).catch(() => {}); },
+  onClose: () => { try { if (history.state && history.state.gallery) history.back(); } catch { /* sandboxed frame */ } },
+  act(what, e) {
+    const picked = diningSel(), tables = picked.length ? picked : allDining(), ids = tables.map((o) => o.d.id);
+    const where = `${picked.length ? '' : 'all '}${tables.length} table${tables.length > 1 ? 's' : ''}`;
+    if (what === 'add') {
+      if (useCatalogItem(e.item.id, null, true) === 'added') toast(TOUCH ? 'Added — drag it into place' : 'Added — drag it where you want it', 2400);
+    } else if (what === 'dress') useCatalogItem(e.item.id);
+    else if (!ids.length) toast('Add some dining tables first.');
+    else if (what === 'tables') { editor.setRef(ids, e.item.id); editor.settle(ids); toast(`${e.item.name} used for ${where}`); }
+    else if (what === 'chairs') { editor.update(ids, { chair: e.item.id }); toast(`Chairs changed at ${where}`); }
+    else if (what === 'look') { editor.update(ids, { centerpiece: e.style, flower: e.flower }); toast(`Centerpiece set on ${where}`); }
+    else if (what === 'flower') {
+      const all = picked.length ? ids : [...editor.objs.values()].filter((o) => o.o.dining || FLOWER_MODELS.has(o.o.model)).map((o) => o.d.id);
+      editor.update(all, { flower: e.flower });
+      toast(`${nice(e.flower)} flowers ${picked.length ? `on ${where}` : 'everywhere'}`);
+    }
+  },
+});
+function openGallery(tab) {
+  if (isMobile()) setSheet(null);
+  if (!modal.hidden) closeModal();
+  const was = gallery.isOpen();
+  gallery.open(tab);
+  try { if (!was && !(history.state && history.state.gallery)) history.pushState({ gallery: 1 }, ''); } catch { /* sandboxed frame */ }
+}
+window.addEventListener('popstate', () => gallery.close(true));
 
 // ---------------------------------------------------------------- start
 async function boot() {
@@ -1021,7 +1212,9 @@ async function boot() {
   if (d) openDesign(d, { intro: true });
   else { const nd = makeDefault(); openDesign(nd, { intro: true }); dirty = true; saveNow(); }
   setTimeout(() => { $('#loading').hidden = true; }, 120);
-  if (!store.get('ballroom-welcomed')) { store.set('ballroom-welcomed', '1'); setTimeout(() => toast('Welcome! Click any table to dress it, or drag furniture in from the catalog.', 5000), 1600); }
+  const deep = /^#gallery(?:[=/]([\w-]+))?$/.exec(location.hash);
+  if (deep) { try { history.replaceState(null, '', location.pathname + location.search); } catch { /* fine */ } openGallery(deep[1]); }
+  if (!store.get('ballroom-welcomed')) { store.set('ballroom-welcomed', '1'); setTimeout(() => toast(TOUCH ? 'Welcome! Tap a table, then Edit, to dress it. Drag with one finger to look around.' : 'Welcome! Click any table to dress it, or drag furniture in from the catalog.', 5000), 1600); }
 }
 boot().catch((e) => {
   console.error(e);

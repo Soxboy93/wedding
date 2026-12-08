@@ -78,7 +78,6 @@ export class Viewer {
   constructor(el) {
     this.el = el;
     const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -119,7 +118,11 @@ export class Viewer {
     this.spot = new THREE.SpotLight('#fff4e0', 0, 0, 0.32, 0.6, 1.4); this.spot.position.set(0, 5.6, 0); this.spot.castShadow = true; this.spot.shadow.mapSize.set(1024, 1024);
     this.scene.add(this.hemi, this.key, this.key.target, this.spot, this.spot.target);
 
-    this.quality = store.get('ballroom-quality') || 'high';
+    // phones start on the lighter picture quality; it can be changed in Settings
+    const phone = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(max-width: 900px), (max-height: 520px)').matches;
+    this.quality = store.get('ballroom-quality') || (phone ? 'medium' : 'high');
+    r.setPixelRatio(this.pixelRatioFor(this.quality));
+    this.inset = { b: 0, r: 0 };
     this.setupComposer();
     this.clock = new THREE.Clock();
     this.walk = { on: false, yaw: 0, pitch: 0, keys: new Set(), eye: 1.62, floor: 0 };
@@ -159,9 +162,10 @@ export class Viewer {
     this.key.shadow.mapSize.set(this.quality === 'high' ? 4096 : 2048, this.quality === 'high' ? 4096 : 2048);
     if (this.key.shadow.map) { this.key.shadow.map.dispose(); this.key.shadow.map = null; }
   }
+  pixelRatioFor(q) { return q === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, q === 'high' ? 2 : 1.5); }
   setQuality(q) {
     this.quality = q; store.set('ballroom-quality', q);
-    this.renderer.setPixelRatio(q === 'low' ? 1 : Math.min(window.devicePixelRatio, q === 'high' ? 2 : 1.5));
+    this.renderer.setPixelRatio(this.pixelRatioFor(q));
     this.setupComposer(); this.resize(); this.invalidate();
   }
   get activeCamera() { return this.view === 'top' ? this.ortho : this.camera; }
@@ -170,15 +174,37 @@ export class Viewer {
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
     this.composer.setSize(w, h);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    // a tall phone screen gets a wider lens, so the room still fits
+    const a = w / h;
+    this.camera.aspect = a; this.camera.fov = 50 + 22 * Math.min(1, Math.max(0, (1.25 - a) / 0.65)); this.camera.updateProjectionMatrix();
     this.fitTop();
     this.invalidate();
   }
+  // Part of the view is covered by a panel (b pixels at the bottom, r on the right): shift the picture so
+  // the middle of the scene sits in the middle of what is still visible.
+  setInset(b = 0, r = 0) {
+    if (this.inset.b === b && this.inset.r === r) return;
+    this.inset = { b, r };
+    this.fitTop(); this.invalidate(3);
+  }
+  applyInset() {
+    const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, { b, r } = this.inset;
+    for (const cam of [this.camera, this.ortho]) { if (b || r) cam.setViewOffset(w, h, r / 2, b / 2, w, h); else if (cam.view) cam.clearViewOffset(); }
+  }
   fitTop() {
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1, b = this.room.bounds;
-    const rw = b.x1 - b.x0 + 2, rd = D + 2, k = Math.max(rw / w, rd / h);
+    const vw = Math.max(80, w - this.inset.r), vh = Math.max(80, h - this.inset.b);
+    const rw = b.x1 - b.x0 + 2, rd = D + 2, k0 = Math.max(rw / vw, rd / vh), k1 = Math.max(rd / vw, rw / vh);
+    // on a tall screen the plan is turned a quarter so the long side of the room runs up the screen
+    const turned = k1 < k0 * 0.85, k = turned ? k1 : k0;
+    if (turned !== this.planTurned) {
+      this.planTurned = turned;
+      if (turned) this.ortho.up.set(1, 0, 0); else this.ortho.up.set(0, 0, -1);
+      this.ortho.lookAt(this.topControls.target);
+    }
     this.ortho.left = -w * k / 2; this.ortho.right = w * k / 2; this.ortho.top = h * k / 2; this.ortho.bottom = -h * k / 2;
     this.ortho.updateProjectionMatrix();
+    this.applyInset();
   }
   invalidate(n = 2) { this.needs = Math.max(this.needs, n); }
 
@@ -227,9 +253,10 @@ export class Viewer {
   }
   frame(name) {
     const b = this.room.bounds, cx = (b.x0 + b.x1) / 2, span = b.x1 - b.x0;
+    const tall = this.camera.aspect < 0.9;
     const shots = {
       entrance: [[cx - span * 0.08, 3.2, Z0 + 1.2], [cx, 1.0, 2]],
-      overview: [[cx - span * 0.35, Math.max(9, span * 0.33), -Z0 + span * 0.32], [cx, 0.5, -1]],
+      overview: tall ? [[b.x0 - Math.max(5, span * 0.17), Math.max(12, span * 0.5), 5], [cx - span * 0.1, 0, 0.3]] : [[cx - span * 0.35, Math.max(9, span * 0.33), -Z0 + span * 0.32], [cx, 0.5, -1]],
       kosha: [[cx, 2.2, Z0 + 4], [cx, 1.4, -Z0 - 3]],
       corner: [[b.x0 + 1.5, 4.2, -Z0 - 1.5], [cx + span * 0.1, 1, -2]],
     }[name] || null;
@@ -304,6 +331,7 @@ export class Viewer {
   photo(scale = 2) {
     const r = this.renderer, size = r.getSize(new THREE.Vector2()), pr = r.getPixelRatio();
     this.overlay.visible = false;
+    const inset = this.inset; this.inset = { b: 0, r: 0 }; this.applyInset();
     r.setPixelRatio(1);
     const w = Math.round(size.x * pr * scale / Math.max(1, pr)), h = Math.round(size.y * pr * scale / Math.max(1, pr));
     r.setSize(w, h, false); this.composer.setSize(w, h);
@@ -311,6 +339,7 @@ export class Viewer {
     this.composer.render();
     const url = r.domElement.toDataURL('image/jpeg', 0.92);
     r.setPixelRatio(pr); this.overlay.visible = true;
+    this.inset = inset;
     this.resize();
     return url;
   }

@@ -12,7 +12,7 @@ Claude reads the uploaded menus and writes a comparative study with a recommenda
 
 ## Ballroom 3D designer
 
-Open `/wedding/ballroom/` (or the **Ballroom 3D** link in the planner). It is a realistic 3D model of
+Open `/wedding/ballroom/` (or the **Designer** button in the planner's navigation). It is a realistic 3D model of
 the Grand Ballroom (Iris, Jasmine and Orchid, 39.8 × 22.4 m, measured from the hotel's CAD layout of
 28 Sep 2022) furnished from the We Plan 2026 catalog: every photo in the catalog is a piece you can place.
 
@@ -23,10 +23,23 @@ the Grand Ballroom (Iris, Jasmine and Orchid, 39.8 × 22.4 m, measured from the 
 - Auto layout for a guest count, seating plan from the planner's guest list, order list with catalog
   pages (CSV / print), high-resolution photos, several saved designs (shared through the server when signed in).
 - The ceiling height is not on the plans: it defaults to 6 m and can be changed in ⚙ Settings.
+- Made for phones first: a bottom bar (Add / Edit / Gallery / View / More), slide-up panels that keep the
+  room in view, tap to select, drag a selected piece with one finger, or hold a finger on any piece to
+  pick it up; two fingers slide and zoom. On a laptop it keeps the three-column layout.
+- **Gallery**: every table, chair, show plate and glass in the catalog as large photos, centerpiece and
+  flower looks rendered in the room, and inspiration photos from real weddings. ♥ keeps a shared
+  shortlist (`data/ballroom-favs.json`); "Use on all tables" tries a piece in the design.
+- The carpet, wall panels, ceiling trays and chandeliers follow the hotel's own venue photos.
 
 Code: `js/room.js` (the hall), `js/models.js` (procedural furniture), `js/catalog.js` (photo → model
 mapping), `js/editor.js` (design data, undo, auto layout), `js/scene.js` (rendering), `js/main.js` (UI).
 Three.js r180 is vendored in `public/vendor/three/`. Designs are stored in `data/ballroom.json`.
+
+The gallery's inspiration photos are Creative Commons / public-domain pictures found through Openverse
+(mostly Flickr). Only the list, with each photo's author, licence and source, is in git
+(`public/ballroom/gallery/ideas.json`); the pictures themselves live in `public/ballroom/gallery/ideas/`
+on the server. After a fresh checkout run `node scripts/fetch-gallery.js` (needs ImageMagick) to download
+them again. The centerpiece looks (`public/ballroom/photos/look-*.jpg`) are renders of the designer itself.
 
 A single offline file (opens from disk, no server) can be built with
 `npm i --no-save esbuild && node scripts/build-ballroom.js` → `dist/ballroom-designer.html`.

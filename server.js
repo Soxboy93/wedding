@@ -415,7 +415,18 @@ async function handle(req, res) {
       return res.end(buf);
     }
     // 3D ballroom designs: one JSON document per design, shared by everyone signed in.
-    if (p === '/api/ballroom' && req.method === 'GET') return send(res, 200, { designs: readJSON('ballroom.json', {}) });
+    if (p === '/api/ballroom' && req.method === 'GET') return send(res, 200, { designs: readJSON('ballroom.json', {}), favs: readJSON('ballroom-favs.json', []) });
+    // Gallery favourites (catalog ids, look ids, idea ids) — one shared shortlist for the couple.
+    if (p === '/api/ballroom-favs' && req.method === 'POST') {
+      const b = await readJSONBody(req), fid = String(b.id || '');
+      if (!/^[\w:.-]{1,80}$/.test(fid)) return send(res, 400, { error: 'bad id' });
+      let favs = readJSON('ballroom-favs.json', []);
+      if (!Array.isArray(favs)) favs = [];
+      favs = favs.filter((x) => x !== fid);
+      if (b.on) favs.push(fid);
+      writeJSON('ballroom-favs.json', favs.slice(-2000));
+      return send(res, 200, { ok: true, n: favs.length });
+    }
     if (p.startsWith('/api/ballroom/')) {
       const did = decodeURIComponent(p.slice('/api/ballroom/'.length));
       if (!/^[\w-]{1,40}$/.test(did)) return send(res, 400, { error: 'bad id' });
@@ -462,13 +473,18 @@ async function handle(req, res) {
   if (rel.endsWith('/')) rel += 'index.html';
   const full = path.normalize(path.join(PUBLIC, rel));
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'Not found');
-  let buf = fs.readFileSync(full);
   const isPage = full.endsWith('.html');
+  // Everything but pages carries a validator, so a phone re-downloads a file only when it has changed;
+  // the designer's photos may also be reused for a day without asking.
+  const st = fs.statSync(full), etag = `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"`;
+  const cache = isPage ? 'no-store' : /^ballroom\/(photos|gallery)\/.+\.(jpe?g|png|webp)$/.test(rel) ? 'public, max-age=86400' : 'no-cache';
+  if (!isPage && req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache }); return res.end(); }
+  let buf = fs.readFileSync(full);
   // Pages are never cached and point at versioned assets, so a deploy reaches every device straight away.
   if (isPage) buf = Buffer.from(buf.toString('utf8').replace(/(href|src)="((?:\.\.\/)?(?:styles\.css|app\.js))"/g, `$1="$2?v=${BUILD}"`).replace('<head>', `<head>\n<meta name="build" content="${BUILD}">`));
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Content-Length': buf.length,
-    'Cache-Control': isPage ? 'no-store' : 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+    'Cache-Control': cache, ...(isPage ? {} : { ETag: etag }), 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'X-Robots-Tag': 'noindex, nofollow',
   });
   res.end(req.method === 'HEAD' ? undefined : buf);

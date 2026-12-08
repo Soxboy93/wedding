@@ -2,10 +2,13 @@
 // 39.82 m x 22.35 m inside, split by two movable partitions into Iris (west), Jasmine and Orchid (east).
 // Foyer doors on the north wall, terrace doors and glazing on the west, a built-in stage on the south wall.
 // The ceiling height is not on the drawings; it defaults to 6 m and can be changed in Settings.
+// Finishes follow the hotel's venue photos: blue wave carpet, dove-grey panelled walls, a white tray ceiling
+// with cove lighting and one modern crystal fixture on a mirror plate in each section.
 import * as THREE from 'three';
-import { T, box, block, cyl, torus, lathe, rod, Parts } from './geo.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { T, block, cyl, Parts } from './geo.js';
 import { mat } from './materials.js';
-import { carpetTextures, wallFabric, glowTexture, textTexture, woodTexture } from './textures.js';
+import { carpetTextures, wallFabric, glowTexture, textTexture } from './textures.js';
 
 export const W = 39.824, D = 22.354;
 export const X0 = -W / 2, Z0 = -D / 2;
@@ -36,7 +39,7 @@ export class Ballroom {
     this.scene = scene;
     this.group = new THREE.Group(); this.group.name = 'ballroom';
     scene.add(this.group);
-    this.cfg = { section: 'all', ceiling: 6, carpet: 'royal', wall: '#d8cbb5', stage: true, curtains: 'open' };
+    this.cfg = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: true, curtains: 'open' };
     this.lights = [];
   }
   build(cfg = {}) {
@@ -52,6 +55,7 @@ export class Ballroom {
     this.buildChandeliers(H);
     this.buildStage();
     this.buildPartitions(H);
+    this.updateCurtains();
     this.group.traverse((o) => { if (o.isMesh && !o.userData.noShadow) { o.receiveShadow = true; } });
   }
   setConfig(cfg) {
@@ -65,7 +69,8 @@ export class Ballroom {
   buildFloor() {
     const { map, normalMap, tile } = carpetTextures(this.cfg.carpet);
     const m = new THREE.MeshStandardMaterial({ map: map.clone(), normalMap: normalMap.clone(), roughness: 0.96, normalScale: new THREE.Vector2(0.6, 0.6) });
-    m.map.repeat.set(W / tile, D / tile); m.normalMap.repeat.set(W / 0.6, D / 0.6); m.map.needsUpdate = m.normalMap.needsUpdate = true;
+    const [tx, tz] = Array.isArray(tile) ? tile : [tile, tile];
+    m.map.repeat.set(W / tx, D / tz); m.map.anisotropy = 16; m.normalMap.repeat.set(W / 0.6, D / 0.6); m.map.needsUpdate = m.normalMap.needsUpdate = true;
     this.carpetMat = m;
     const g = new THREE.PlaneGeometry(W, D); g.rotateX(-PI2);
     const floor = new THREE.Mesh(g, m); floor.name = 'floor'; floor.userData.floor = true;
@@ -75,11 +80,13 @@ export class Ballroom {
 
   wallMaterials() {
     const fab = wallFabric(this.cfg.wall).clone(); fab.repeat.set(3, 1); fab.needsUpdate = true;
+    // mouldings and doors are painted a lighter shade of the wall colour, as in the real room
+    const wall = new THREE.Color(this.cfg.wall), white = new THREE.Color('#ffffff');
     return {
       fabric: new THREE.MeshStandardMaterial({ map: fab, roughness: 0.88, color: '#fff' }),
-      trim: new THREE.MeshPhysicalMaterial({ color: '#efe6d6', roughness: 0.45, clearcoat: 0.3 }),
-      wood: new THREE.MeshStandardMaterial({ map: woodTexture('#5a3a22', 9), roughness: 0.42 }),
-      brass: mat('gold'),
+      trim: new THREE.MeshPhysicalMaterial({ color: wall.clone().lerp(white, 0.62), roughness: 0.5, clearcoat: 0.2 }),
+      wood: new THREE.MeshStandardMaterial({ color: wall.clone().lerp(white, 0.42), roughness: 0.5 }),
+      brass: mat('silver'),
       dark: new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.7 }),
       glass: new THREE.MeshPhysicalMaterial({ color: '#cfe0ea', roughness: 0.05, transparent: true, opacity: 0.25, metalness: 0 }),
       outside: new THREE.MeshBasicMaterial({ map: this.outsideTexture(), toneMapped: false }),
@@ -108,12 +115,21 @@ export class Ballroom {
     piece(x, len, 0, H);
     // wainscot, dado, skirting, crown
     const run = (y, hh, dd, material) => { let s = 0; for (const c of [...cuts, { a: len, b: len }]) { if (c.a - s > 0.02) g.add(new THREE.Mesh(block(c.a - s, hh, dd, (s + c.a) / 2, y, dd / 2), material)); s = c.b; } };
-    run(0, 1.05, 0.03, M.trim); run(1.03, 0.06, 0.06, M.trim); run(0, 0.14, 0.05, M.dark);
+    run(0, 1.05, 0.03, M.trim); run(1.03, 0.06, 0.06, M.trim); run(0, 0.16, 0.05, M.trim);
     g.add(new THREE.Mesh(block(len, 0.22, 0.14, len / 2, H - 0.22, 0.07, 0.02), M.trim));
     g.add(new THREE.Mesh(block(len, 0.06, 0.2, len / 2, H - 0.3, 0.1), M.trim));
     // pilasters, kept clear of openings
     const busy = openings.map((o) => [o.a - 0.35, o.b + 0.35]);
     const n = Math.max(2, Math.round(len / 3.4));
+    // a framed panel in every clear bay between pilasters
+    const strip = (w, h, x, y) => g.add(new THREE.Mesh(block(w, h, 0.025, x, y, 0.0125), M.trim));
+    for (let i = 0; i < n; i++) {
+      const a = Math.min(len - 0.25, Math.max(0.25, (len * i) / n)) + 0.42, b = Math.min(len - 0.25, Math.max(0.25, (len * (i + 1)) / n)) - 0.42;
+      if (b - a < 0.9 || openings.some((o) => a < o.b + 0.3 && b > o.a - 0.3)) continue;
+      const y0 = 1.32, y1 = H - 0.72;
+      strip(b - a, 0.05, (a + b) / 2, y0); strip(b - a, 0.05, (a + b) / 2, y1 - 0.05); strip(0.05, y1 - y0, a + 0.025, y0); strip(0.05, y1 - y0, b - 0.025, y0);
+      if (b - a > 1.5) { const m = 0.22; strip(b - a - 2 * m, 0.03, (a + b) / 2, y0 + m); strip(b - a - 2 * m, 0.03, (a + b) / 2, y1 - m - 0.03); strip(0.03, y1 - y0 - 2 * m, a + m + 0.015, y0 + m); strip(0.03, y1 - y0 - 2 * m, b - m - 0.015, y0 + m); }
+    }
     for (let i = 0; i <= n; i++) {
       const px = Math.min(len - 0.25, Math.max(0.25, (len * i) / n));
       if (busy.some(([a, b]) => px > a && px < b)) continue;
@@ -151,6 +167,7 @@ export class Ballroom {
         g.add(new THREE.Mesh(block(w + 1.0, 0.4, 0.3, c, y1 + 0.3, 0.15, 0.02), M.trim));
       }
     }
+    mergeStatic(g);
     place(g);
     g.updateMatrixWorld();
     g.userData.inward = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
@@ -167,11 +184,12 @@ export class Ballroom {
     return new THREE.Mesh(geo);
   }
   sconce(g, x, y) {
-    const b = new THREE.Mesh(T(lathe([[0, 0], [1, 0], [1, 0.2], [0.3, 0.3], [0.3, 1], [0, 1]], 0.08, 0.12, 16), x, y - 0.1, 0.15, PI2), mat('gold'));
-    const shade = new THREE.Mesh(T(lathe([[0.6, 0], [1, 0], [0.75, 1], [0.5, 1]], 0.13, 0.26, 20, true), x, y + 0.1, 0.24), new THREE.MeshStandardMaterial({ color: '#fff2dc', emissive: '#ffd9a0', emissiveIntensity: 1.6, side: THREE.DoubleSide, roughness: 0.8 }));
+    // a frosted glass slab on a polished plate, as on the real pilasters
+    g.add(new THREE.Mesh(block(0.2, 0.62, 0.03, x, y - 0.2, 0.135), mat('silver')));
+    const shade = new THREE.Mesh(block(0.13, 0.5, 0.07, x, y - 0.14, 0.185, 0.015), new THREE.MeshStandardMaterial({ color: '#fffaf0', emissive: '#ffe6c2', emissiveIntensity: 1.7, roughness: 0.8 }));
     shade.userData.lamp = true;
-    g.add(b, shade);
-    const glow = new THREE.Mesh(T(new THREE.PlaneGeometry(1.4, 1.8), x, y + 0.1, 0.02), new THREE.MeshBasicMaterial({ map: glowTexture(0.8), color: '#ffcf8f', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    g.add(shade);
+    const glow = new THREE.Mesh(T(new THREE.PlaneGeometry(1.5, 2.2), x, y + 0.1, 0.125), new THREE.MeshBasicMaterial({ map: glowTexture(0.8), color: '#ffdcae', transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     glow.userData.noShadow = true; glow.userData.sconceGlow = true;
     g.add(glow);
   }
@@ -219,8 +237,8 @@ export class Ballroom {
     }
   }
   buildCeilingParts(H) {
-    const ceilMat = new THREE.MeshStandardMaterial({ color: '#f1ece4', roughness: 0.92 });
-    const trayMat = new THREE.MeshStandardMaterial({ color: '#f6f1e8', roughness: 0.9 });
+    const ceilMat = new THREE.MeshStandardMaterial({ color: '#f2f1ee', roughness: 0.92 });
+    const trayMat = new THREE.MeshStandardMaterial({ color: '#f7f6f3', roughness: 0.9 });
     this.coves = [];
     const coveMat = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffd7a1', emissiveIntensity: 2.2 });
     this.coveMat = coveMat;
@@ -246,8 +264,10 @@ export class Ballroom {
         const lip = new THREE.Mesh(block(len, 0.12, 0.3, 0, -0.12, 0.15), ceilMat); lip.position.set(px, H, pz); lip.rotation.y = ry; this.group.add(lip);
         const glow = new THREE.Mesh(T(new THREE.PlaneGeometry(len, 1.6), 0, H + depth - 0.01, 0.8, PI2), glowMat); glow.position.x = px; glow.position.z = pz; glow.rotation.y = ry; glow.userData.noShadow = true; this.group.add(glow);
       }
-      // ornate centre rose in the tray (crown moulding rings)
-      for (const k of [0.5, 0.75]) { const r = new THREE.Mesh(T(torus(1, 0.04, 6, 64), cx, H + depth - 0.03, 0, PI2, 0, 0, tw * k / 2, td * k / 2.4, 1), mat('gold')); this.group.add(r); }
+      // a stepped moulding around the tray opening
+      for (const [px, pz, ry, len] of [[cx, -td / 2, 0, tw], [cx, td / 2, Math.PI, tw], [cx - tw / 2, 0, PI2, td], [cx + tw / 2, 0, -PI2, td]]) {
+        const step = new THREE.Mesh(block(len + 0.5, 0.07, 0.25, 0, -0.07, -0.125), ceilMat); step.position.set(px, H, pz); step.rotation.y = ry; step.userData.noShadow = true; this.group.add(step);
+      }
       // recessed downlights on the flat ceiling band
       for (let x = a + 1.2; x < b - 0.8; x += 2.4) for (const z of [Z0 + 0.9, -Z0 - 0.9]) down.push([x, z]);
       for (let z = -td / 2 + 1.5; z < td / 2 - 1; z += 2.8) for (const x of [a + 0.8, b - 0.8]) down.push([x, z]);
@@ -255,6 +275,7 @@ export class Ballroom {
     const dm = new THREE.InstancedMesh(T(cyl(0.09, 0.09, 0.02, 16), 0, 0, 0), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff1dc', emissiveIntensity: 3 }), down.length);
     down.forEach(([x, z], i) => dm.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, H - 0.005, z)));
     dm.userData.noShadow = true; this.downlights = dm; this.group.add(dm);
+    mergeStatic(this.group);
   }
   coveGlowTexture() {
     const c = document.createElement('canvas'); c.width = 16; c.height = 128; const x = c.getContext('2d');
@@ -270,50 +291,52 @@ export class Ballroom {
     try { this.buildChandelierParts(H); } finally { this.group = root; }
   }
   buildChandelierParts(H) {
+    // One fixture per section: a mirror plate in the tray with a wreath of hanging crystal that rises and falls like a wave.
     this.chandeliers = [];
-    const gold = mat('gold'), crystal = mat('crystal');
-    const bulbMat = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffe2b5', emissiveIntensity: 5 });
+    const crystal = mat('crystal');
+    const bulbMat = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff0d8', emissiveIntensity: 5 });
     this.bulbMat = bulbMat;
-    const drop = new THREE.OctahedronGeometry(0.035, 0); drop.scale(1, 1.8, 1);
-    const spots = [];
-    for (const t of this.trays) for (const z of [-t.td / 3, 0, t.td / 3]) spots.push([t.cx, z]);
+    const drop = new THREE.OctahedronGeometry(0.045, 0); drop.scale(0.8, 1.9, 0.8);
     const drops = [], frame = new Parts(), bulbs = new Parts();
-    const top = H + 0.7;
-    for (const [cx, cz] of spots) {
-      const bottom = H - 1.9;
-      frame.add(T(cyl(0.025, 0.025, top - bottom, 8), cx, (top + bottom) / 2, cz), 'gold');
-      frame.add(T(lathe([[0, 0], [1, 0], [0.6, 0.4], [0.2, 1], [0, 1]], 0.35, 0.15, 24), cx, top - 0.15, cz), 'gold');
-      const tiers = [[1.05, H - 0.9, 44], [0.8, H - 1.25, 34], [0.52, H - 1.55, 24], [0.26, H - 1.8, 14]];
-      for (const [r, y, n] of tiers) {
-        frame.add(T(torus(r, 0.02, 6, 64), cx, y, cz, PI2), 'gold');
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-          const strand = r > 0.6 ? 6 : 5;
-          for (let k = 0; k < strand; k++) drops.push([x + Math.sin(a) * k * 0.004, y - 0.06 - k * 0.075, z + Math.cos(a) * k * 0.004]);
-          if (r > 0.75 && i % 3 === 0) { bulbs.add(T(cyl(0.012, 0.012, 0.12, 8), x, y + 0.08, z), 'wax'); bulbs.add(T(new THREE.SphereGeometry(0.025, 8, 6), x, y + 0.16, z, 0, 0, 0, 1, 1.4, 1), 'flame'); }
+    const top = H + 0.7, fixtures = [];
+    for (const t of this.trays) {
+      const cx = t.cx, cz = 0, R = Math.min(1.25, t.tw / 6);
+      fixtures.push([cx, cz]);
+      frame.add(block(R * 2 + 0.9, 0.04, R * 2 + 0.9, cx, top - 0.045, cz), 'chrome');
+      frame.add(block(R * 2 + 1.1, 0.03, R * 2 + 1.1, cx, top - 0.03, cz), 'silver');
+      const rows = [[-0.16, 0.0], [0, 1.3], [0.16, 2.6], [0.32, 3.9]];
+      const n = Math.round((R * 8) / 0.075);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        // a rounded square ring
+        const k = 1 / Math.pow(Math.pow(Math.abs(ca), 4) + Math.pow(Math.abs(sa), 4), 0.25);
+        for (const [off, ph] of rows) {
+          const rr = (R - off) * k, x = cx + ca * rr, z = cz + sa * rr;
+          const len = 0.5 + 0.3 * Math.sin(a * 4 + ph) + 0.12 * Math.sin(a * 9 + ph * 2.3) - off * 0.5;
+          for (let y = 0.1; y < len; y += 0.14) drops.push([x, top - 0.06 - y, z, a + y * 3]);
         }
-        // swags of crystal between tiers
-        for (let i = 0; i < n; i += 2) { const a = (i / n) * Math.PI * 2; for (let k = 1; k < 6; k++) { const t2 = k / 6, a2 = a + (Math.PI * 2 / n) * 2 * t2; drops.push([cx + Math.sin(a2) * r * 1.01, y - 0.05 - Math.sin(t2 * Math.PI) * 0.16, cz + Math.cos(a2) * r * 1.01]); } }
+        if (i % 9 === 0) bulbs.add(T(new THREE.SphereGeometry(0.035, 10, 8), cx + ca * (R - 0.08) * k, top - 0.16, cz + sa * (R - 0.08) * k), 'flame');
       }
-      // spokes from the stem to the rings
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; frame.add(rod([cx, H - 0.75, cz], [cx + Math.sin(a) * 1.05, H - 0.9, cz + Math.cos(a) * 1.05], 0.012, 6), 'gold'); }
-      frame.add(T(new THREE.SphereGeometry(0.11, 16, 12), cx, H - 2.0, cz), 'crystal');
-      const light = new THREE.PointLight('#ffd8a8', 40, 0, 2);
-      light.position.set(cx, H - 1.35, cz);
-      this.lightRoot.add(light); this.lights.push(light);
-      this.chandeliers.push({ x: cx, z: cz, light });
     }
-    for (const part of frame.build()) { const m = new THREE.Mesh(part.geom, mat(part.mat)); m.castShadow = false; m.userData.noShadow = true; this.group.add(m); }
-    for (const part of bulbs.build()) { const m = new THREE.Mesh(part.geom, part.mat === 'flame' ? bulbMat : mat(part.mat)); m.userData.noShadow = true; this.group.add(m); }
+    // the room's general light: three soft sources along each section
+    for (const t of this.trays) for (const z of [-t.td / 3, 0, t.td / 3]) {
+      const light = new THREE.PointLight('#ffdcb4', 40, 0, 2);
+      light.position.set(t.cx, H - 0.9, z);
+      this.lightRoot.add(light); this.lights.push(light);
+      this.chandeliers.push({ x: t.cx, z, light });
+    }
+    // the mirror plates belong to the ceiling, so they disappear with it in the dollhouse view
+    for (const part of frame.build()) { const m = new THREE.Mesh(part.geom, mat(part.mat)); m.castShadow = false; m.userData.noShadow = true; this.ceiling.add(m); }
+    for (const part of bulbs.build()) { const m = new THREE.Mesh(part.geom, bulbMat); m.userData.noShadow = true; this.group.add(m); }
     const im = new THREE.InstancedMesh(drop, crystal, drops.length);
-    const q = new THREE.Matrix4();
-    drops.forEach(([x, y, z], i) => im.setMatrixAt(i, q.makeTranslation(x, y, z)));
+    const q = new THREE.Matrix4(), e = new THREE.Euler(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3();
+    drops.forEach(([x, y, z, r], i) => im.setMatrixAt(i, q.compose(pos.set(x, y, z), qq.setFromEuler(e.set(0, r, 0)), one)));
     im.userData.noShadow = true;
     this.group.add(im);
-    // soft halo sprites so the chandeliers read as glowing in the photo
-    const haloMat = new THREE.SpriteMaterial({ map: glowTexture(0.9), color: '#ffd9a6', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    // soft halo sprites so the fixtures read as glowing in the photo
+    const haloMat = new THREE.SpriteMaterial({ map: glowTexture(0.9), color: '#ffe7c4', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     this.haloMat = haloMat;
-    for (const c of this.chandeliers) { const s = new THREE.Sprite(haloMat); s.position.set(c.x, H - 1.3, c.z); s.scale.set(2.6, 2.6, 1); this.group.add(s); }
+    for (const [x, z] of fixtures) { const s = new THREE.Sprite(haloMat); s.position.set(x, top - 0.45, z); s.scale.set(5.2, 3.2, 1); this.group.add(s); }
   }
 
   buildStage() {
@@ -349,7 +372,8 @@ export class Ballroom {
       const m = new THREE.MeshStandardMaterial({ map: this.M.fabric.map, roughness: 0.9 });
       g.add(new THREE.Mesh(block(0.16, H, D, x, 0, 0), m));
       for (let z = Z0 + 1.2; z < -Z0; z += 1.2) g.add(new THREE.Mesh(block(0.18, H, 0.02, x, 0, z), this.M.trim));
-      g.add(new THREE.Mesh(block(0.2, 0.15, D, x, 0, 0), this.M.dark));
+      g.add(new THREE.Mesh(block(0.2, 0.15, D, x, 0, 0), this.M.trim));
+      mergeStatic(g);
       this.group.add(g); this.partitions.push(g);
     }
     // dim the closed-off sections by covering their floor
@@ -375,3 +399,26 @@ export class Ballroom {
   }
 }
 const PI2 = Math.PI / 2;
+
+// Fewer draw calls: fold a group's plain meshes into one mesh per material (anything tagged in userData,
+// other than noShadow, stays separate because it is switched or animated on its own).
+function mergeStatic(group) {
+  const by = new Map();
+  for (const m of [...group.children]) {
+    const keys = Object.keys(m.userData);
+    if (!m.isMesh || m.isInstancedMesh || keys.some((k) => k !== 'noShadow')) continue;
+    m.updateMatrix();
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    g.applyMatrix4(m.matrix);
+    const key = m.material.uuid + (m.userData.noShadow ? '|n' : '');
+    if (!by.has(key)) by.set(key, { material: m.material, noShadow: !!m.userData.noShadow, list: [] });
+    by.get(key).list.push(g);
+    group.remove(m);
+  }
+  for (const { material, noShadow, list } of by.values()) {
+    const mesh = new THREE.Mesh(list.length > 1 ? mergeGeometries(list, false) : list[0], material);
+    if (noShadow) mesh.userData.noShadow = true;
+    group.add(mesh);
+  }
+}
