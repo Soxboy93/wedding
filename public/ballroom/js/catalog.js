@@ -1,0 +1,188 @@
+// The We Plan 2026 furniture catalog, photo by photo.
+// Every photo cut from the PDF becomes an item you can place: it points at a 3D model family
+// (table, chair, sofa, …) and the options that make the model look like the photo.
+
+export const COLORS = {
+  white: '#f3efe7', ivory: '#ece4d4', cream: '#e6dccb', beige: '#d4c4aa', champagne: '#d9c7a3', taupe: '#a89a88',
+  black: '#1b1a19', grey: '#8d8b88', charcoal: '#4a4a4c', pink: '#dba3a8', blush: '#e9c4c0', rose: '#c97f88', lilac: '#c4b2d2',
+  purple: '#6e4a7e', burgundy: '#6d1b2b', red: '#a8202c', green: '#5d7a3a', olive: '#6b7038', emerald: '#145a43', sage: '#8fa68e',
+  teal: '#277d7a', lightblue: '#a8c5d8', blue: '#2f5d9a', navy: '#1e2a52', gold: '#c9a55a', silver: '#c3c6c9', brown: '#6b4a32',
+};
+
+export const CATEGORIES = [
+  { id: 'dining', name: 'Dining tables', icon: '◯' },
+  { id: 'cocktail', name: 'Cocktail tables', icon: '⌶' },
+  { id: 'chairs', name: 'Dining chairs', icon: '⑁' },
+  { id: 'stools', name: 'Stools', icon: '⊥' },
+  { id: 'coffee', name: 'Coffee tables', icon: '▭' },
+  { id: 'lounge', name: 'Lounges & kosha sofas', icon: '⌓' },
+  { id: 'pouf', name: 'Poufs', icon: '●' },
+  { id: 'bar', name: 'Bar counters', icon: '▬' },
+  { id: 'plates', name: 'Show plates', icon: '◎', dressing: 'charger' },
+  { id: 'glass', name: 'Glassware', icon: '♈', dressing: 'glass' },
+  { id: 'extras', name: 'Heaters & extras', icon: '✦' },
+  { id: 'decor', name: 'Stage, dance floor & decor', icon: '❀' },
+];
+
+// Defaults per catalog page, then one entry per photo on that page (in reading order).
+// An entry is "key=value key=value"; it is merged over the page defaults.
+const PAGES = {
+  // ---- Dining tables (pages 3-25) ----
+  3: ['dining', 'model=table base=baluster finish=white top=glass', ['shape=round', 'shape=oval top=white', 'shape=round', 'shape=rect', 'shape=oval finish=cream', 'shape=oval finish=cream', 'shape=oval finish=cream', 'shape=oval finish=cream']],
+  4: ['dining', 'model=table base=baluster finish=black top=glass', ['shape=long', 'shape=round', 'shape=rect', 'shape=round', 'shape=oval', 'shape=rect']],
+  5: ['dining', 'model=table base=baluster finish=gold top=glass', ['shape=round', 'shape=rect', 'shape=oval top=white', 'shape=round', 'shape=long top=mirror', 'shape=oval']],
+  6: ['dining', 'model=table base=baluster finish=pewter top=glass', ['shape=oval', 'shape=round', 'shape=oval', 'shape=oval top=white', 'shape=long', 'shape=square']],
+  7: ['dining', 'model=table finish=white shape=rect', ['base=turned top=glass', 'base=turned top=white', 'base=block top=white', 'base=block top=white', 'base=block top=glass', 'base=block top=glass']],
+  8: ['dining', 'model=table finish=white top=glass', ['shape=oval base=block', 'shape=round base=drum top=white', 'shape=rect base=ribbon', 'shape=serpentine base=block', 'shape=long base=block']],
+  9: ['dining', 'model=table finish=white base=scroll top=white', ['shape=rect', 'shape=oval top=glass', 'shape=rect', 'shape=round top=glass', 'shape=square top=glass']],
+  10: ['dining', 'model=table finish=white base=fluted top=glass', ['shape=rect base=cone top=mirror', 'shape=oval base=cone', 'shape=rect', 'shape=rect base=flutedblock top=white', 'shape=rect base=flutedblock top=white', 'shape=round top=glass']],
+  11: ['dining', 'model=table finish=white base=fluted top=white', ['shape=long', 'shape=oval', 'shape=rect top=glass', 'shape=round', 'shape=round top=glass']],
+  12: ['dining', 'model=table finish=black top=black', ['shape=rect base=block top=glass', 'shape=rect base=block', 'shape=round base=drum', 'shape=long base=turned', 'shape=rect base=turned top=glass', 'shape=rect base=turned']],
+  13: ['dining', 'model=table finish=black base=fluted top=black', ['shape=long', 'shape=rect top=glass', 'shape=long base=block top=glass', 'shape=long base=block top=glass', 'shape=oval base=block', 'shape=long']],
+  14: ['dining', 'model=table finish=wood shape=rect', ['base=slab top=wood', 'base=slab top=stone finish=stone', 'base=xleg finish=black top=glass', 'base=xleg finish=black top=grey', 'base=xleg finish=black top=wood', 'base=xleg finish=black top=stone']],
+  15: ['dining', 'model=table base=carved finish=cream top=white name=White vintage', ['shape=rect', 'shape=rect base=turned', 'shape=round']],
+  16: ['dining', 'model=table finish=walnut top=wood', ['shape=round base=slab', 'shape=rect base=slab', 'shape=long base=slab', 'shape=half base=slab', 'shape=long base=xleg finish=black', 'shape=long base=turned', 'shape=rect base=slab finish=oak', 'shape=rect base=fluted finish=oak']],
+  17: ['dining', 'model=table top=mirror', ['shape=rect base=block finish=gold', 'shape=round base=drum finish=gold top=gold', 'shape=round base=drum finish=gold', 'shape=rect base=mirrorbox finish=mirror', 'shape=round base=drum finish=mirror', 'shape=long base=mirrorbox finish=mirror']],
+  18: ['dining', 'model=table finish=silver top=mirror shape=rect', ['base=legs', 'base=legs', 'base=legs', 'base=mirrorbox finish=mirror', 'shape=long base=legs', 'base=mirrorbox finish=mirror']],
+  19: ['dining', 'model=table finish=gold base=cage top=glass', ['shape=long', 'shape=rect top=blue', 'shape=round', 'shape=round base=twist', 'shape=oval base=legs', 'shape=rect base=frame']],
+  20: ['dining', 'model=table base=cone top=glass', ['shape=rect finish=gold', 'shape=oval finish=gold', 'shape=rect finish=gold top=marble', 'shape=rect finish=silver', 'shape=oval finish=silver', 'shape=rect finish=silver top=marble']],
+  21: ['dining', 'model=table finish=gold top=glass', ['shape=rect base=lattice', 'shape=rect base=lattice', 'shape=round base=lattice', 'shape=rect base=lattice', 'shape=rect base=bowtie', 'shape=rect base=bowtie', 'shape=long base=bowtie', 'shape=oval base=bowtie']],
+  22: ['dining', 'model=table base=vase finish=copper top=glass', ['shape=round', 'shape=round', 'shape=rect top=white', 'shape=rect', 'shape=oval']],
+  23: ['dining', 'model=table base=faceted finish=gold top=glass shape=rect', ['', '', 'shape=long', 'shape=long']],
+  24: ['dining', 'model=table base=faceted finish=silver top=glass shape=rect', ['', '', 'shape=long', '', '', 'shape=round base=cage']],
+  25: ['dining', 'model=table base=block finish=black top=white shape=rect name=New table', ['', '']],
+  // ---- Cocktail tables (high, pages 26-31) ----
+  26: ['cocktail', 'model=table h=1.08 finish=white top=white', ['shape=console base=baluster', 'shape=round base=baluster', 'shape=console base=carved', 'shape=round base=stack finish=stone top=glass', 'shape=round base=drum finish=stone top=stone', 'shape=round base=legs finish=gold top=wood']],
+  27: ['cocktail', 'model=table h=1.08 finish=white top=white', ['shape=console base=block top=glass', 'shape=console base=fluted', 'shape=console base=vleg', 'shape=round base=fluted top=mirror', 'shape=round base=fluted', 'shape=round base=fluted top=black', 'shape=round base=scroll']],
+  28: ['cocktail', 'model=table h=1.08 finish=black top=black', ['shape=round base=bistro', 'shape=round base=baluster', 'shape=round base=legs', 'shape=round base=fluted top=mirror', 'shape=console base=block top=glass', 'shape=round base=fluted', 'shape=round base=fluted top=glass', 'shape=console base=fluted', 'shape=console base=fluted top=glass']],
+  29: ['cocktail', 'model=table h=1.08 top=glass shape=console', ['base=rings finish=gold', 'base=legs finish=champagne top=white', 'base=cone finish=gold', 'base=cage finish=gold', 'base=cage finish=silver', 'base=cone finish=silver', 'base=mirrorbox finish=mirror top=mirror']],
+  30: ['cocktail', 'model=table h=1.08 top=glass shape=round', ['base=cone finish=silver', 'base=pole finish=silver', 'base=cage finish=silver', 'base=cage finish=gold', 'base=cone finish=gold', 'base=pole finish=gold', 'base=cage finish=gold']],
+  31: ['cocktail', 'model=table h=1.08 finish=walnut top=wood', ['shape=console base=frame finish=black', 'shape=console base=xleg finish=black', 'shape=console base=slab', 'shape=half base=legs', 'shape=round base=rattan finish=rattan top=gold', 'shape=round base=barrel', 'shape=round base=crate']],
+  // ---- Dining chairs (pages 32-43) ----
+  32: ['chairs', 'model=chair frame=white seat=white', ['style=tufted', 'style=tufted', 'style=tufted', 'style=channel', 'style=keyhole', 'style=tub', 'style=tub', 'style=louis', 'style=crossback']],
+  33: ['chairs', 'model=chair frame=white seat=white', ['style=barrel', 'style=open', 'style=keyhole', 'style=sculpt', 'style=cane', 'style=louis', 'style=stoolback', 'style=sculpt frame=beige seat=beige']],
+  34: ['chairs', 'model=chair frame=gold seat=white', ['style=tub seat=beige', 'style=tub', 'style=channel', 'style=louis', 'style=tub', 'style=chiavari seat=white', 'style=medallion']],
+  35: ['chairs', 'model=chair frame=gold seat=white', ['style=scoop', 'style=louis frame=gold seat=ivory', 'style=louis', 'style=tufted', 'style=louis', 'style=keyhole frame=white', 'style=tub', 'style=louis frame=white', 'style=channel', 'style=tub frame=black']],
+  36: ['chairs', 'model=chair frame=black seat=black', ['style=tub frame=gold', 'style=tub', 'style=keyhole', 'style=scoop', 'style=louis', 'style=bentwood', 'style=louis', 'style=tub', 'style=tufted', 'style=barrel']],
+  37: ['chairs', 'model=chair frame=black seat=black', ['style=stoolback', 'style=keyhole seat=emerald', 'style=barrel', 'style=barrel', 'style=sculpt', 'style=louis seat=stripe frame=black', 'style=disc frame=black seat=white', 'style=stoolback seat=white', 'style=stoolback seat=white', 'style=scoop frame=gold', 'style=sculpt', 'style=medallion frame=gold']],
+  38: ['chairs', 'model=chair frame=gold seat=pink', ['style=louis frame=white', 'style=tub', 'style=keyhole', 'style=medallion', 'style=shell', 'style=scoop', 'style=scoop seat=olive', 'style=barrel seat=olive', 'style=tufted seat=olive', 'style=scoop seat=olive']],
+  39: ['chairs', 'model=chair frame=gold seat=lightblue', ['style=louis frame=white seat=white', 'style=tub frame=white', 'style=medallion', 'style=scoop', 'style=louis frame=cream seat=burgundy', 'style=barrel seat=navy frame=white', 'style=tub seat=navy', 'style=tufted seat=navy', 'style=scoop seat=teal', 'style=tub seat=grey frame=silver']],
+  40: ['chairs', 'model=chair frame=gold seat=emerald', ['style=keyhole', 'style=medallion', 'style=shell', 'style=keyhole', 'style=medallion seat=teal', 'style=tufted seat=sage']],
+  41: ['chairs', 'model=chair frame=walnut seat=natural', ['style=bentwood', 'style=bentwood', 'style=cane', 'style=fan', 'style=bentwood', 'style=cane frame=walnut seat=cream', 'style=cane seat=cream frame=oak', 'style=cane frame=oak', 'style=cane seat=beige frame=oak']],
+  42: ['chairs', 'model=chair frame=walnut seat=cream', ['style=cane', 'style=open', 'style=open frame=oak', 'style=open frame=oak', 'style=louis frame=oak seat=cream back=cane', 'style=crossback seat=natural', 'style=rattan frame=rattan', 'style=disc frame=black seat=white', 'style=chiavari frame=white seat=white']],
+  43: ['chairs', 'model=chair style=louis frame=clear seat=clear', ['', 'style=ghostarm', '', '', 'frame=goldclear seat=goldclear', 'frame=smoke seat=smoke']],
+  // ---- Stools (pages 44-46) ----
+  44: ['stools', 'model=stool', ['style=louis frame=white seat=white', 'style=louis frame=gold seat=white']],
+  45: ['stools', 'model=stool frame=black seat=black', ['style=ladder', 'style=scoop seat=emerald frame=black']],
+  46: ['stools', 'model=stool frame=oak seat=cream', ['style=louis', 'style=louis seat=grey', 'style=bentwood', 'style=spindle frame=walnut seat=brown', 'style=rattan frame=rattan', 'style=scoop frame=walnut seat=cream']],
+  47: ['extras', 'model=garden', ['finish=white', 'finish=black']],
+  // ---- Coffee tables (pages 48-49) ----
+  48: ['coffee', 'model=table h=0.45 finish=white top=white', ['shape=console base=carved', 'shape=oval base=ring', 'shape=blob base=drum', 'shape=round base=drum', 'shape=round base=baluster', 'shape=round base=cage finish=gold top=glass', 'shape=round base=bowl finish=gold top=glass', 'shape=round base=pole finish=gold top=marble', 'shape=round base=pole finish=gold top=glass', 'shape=round base=cone finish=gold top=gold']],
+  49: ['coffee', 'model=table h=0.42 top=glass', ['shape=round base=ribbon finish=black', 'shape=round base=ribbon finish=white', 'shape=round base=baluster finish=black top=black', 'shape=round base=cone finish=walnut top=wood', 'shape=round base=cone finish=white top=white', 'shape=rect base=mirrorbox finish=mirror top=mirror', 'shape=rect base=scroll finish=silver top=mirror', 'shape=rect base=legs finish=walnut top=wood', 'shape=blob base=slab finish=oak top=wood', 'shape=round base=pole finish=silver']],
+  // ---- Lounges (pages 50-56) ----
+  50: ['lounge', 'model=sofa color=cream', ['style=round', 'style=set', 'style=pod', 'style=longcurve', 'style=curve', 'style=channel', 'style=classic']],
+  51: ['lounge', 'model=sofa color=black', ['style=round', 'style=curve', 'style=pod', 'style=longcurve', 'style=modular']],
+  52: ['lounge', 'model=sofa color=emerald', ['style=round', 'style=modular', 'style=curve', 'style=pod', 'style=round color=sage', 'style=curve color=sage']],
+  53: ['lounge', 'model=sofa color=charcoal', ['style=round', 'style=modular', 'style=pod', 'style=curve color=navy', 'style=curve color=blue']],
+  54: ['lounge', 'model=sofa', ['style=set color=rose', 'style=louisset color=lilac']],
+  55: ['lounge', 'model=sofa color=white name=Vintage lounge', ['style=louisset', 'style=rattanset color=cream', 'style=woodset', 'style=rattanset color=white', 'style=louisset color=ivory', 'style=woodset', 'style=woodset']],
+  56: ['lounge', 'model=sofa color=ivory name=Kosha sofa', ['style=curve', 'style=chaise', 'style=daybed', 'style=sculpt', 'style=louis', 'style=channel', 'style=cloud', 'style=scallop']],
+  57: ['pouf', 'model=pouf color=cream', ['style=chair', 'style=round', 'style=cube color=white', 'style=stacked color=white', 'style=goldbase color=white', 'style=chair color=black', 'style=round color=sage', 'style=stacked color=pink', 'style=round color=olive', 'style=tassel color=blue']],
+  58: ['bar', 'model=bar', ['style=grid color=white', 'style=curved color=white', 'style=curved color=black', 'style=wood color=walnut', 'style=panel color=white', 'style=panel color=black']],
+  // ---- Show plates (pages 59-64) ----
+  59: ['plates', 'model=charger', ['style=rim color=white', 'style=beaded color=clear', 'style=beaded color=clear rim=gold', 'style=lace color=clear', 'style=sunburst color=pearl', 'style=petal color=pearl', 'style=scallop color=clear', 'style=scallop color=clear', 'style=rim color=clear rim=black', 'style=lace color=clear']],
+  60: ['plates', 'model=charger', ['style=lace color=clear', 'style=ruffle color=silver', 'style=sunburst color=silver', 'style=petal color=white', 'style=rattan color=natural', 'style=flower color=natural', 'style=rattan color=natural', 'style=beaded color=mirror', 'style=scallop color=white']],
+  61: ['plates', 'model=charger color=black', ['style=scallop', 'style=sunburst rim=gold', 'style=sunburst', 'style=chevron', 'style=beaded rim=silver', 'style=rim', 'style=ruffle']],
+  62: ['plates', 'model=charger color=gold', ['style=sunburst', 'style=lace', 'style=sunburst color=champagne', 'style=beaded color=champagne', 'style=lace color=champagne', 'style=scallop color=ivory', 'style=rattan color=natural', 'style=baroque', 'style=sunburst', 'style=rim color=champagne']],
+  63: ['plates', 'model=charger color=pink', ['style=baroque color=blush', 'style=ruffle', 'style=scallop', 'style=petal', 'style=swirl', 'style=sunburst color=blush', 'style=sunburst color=burgundy', 'style=baroque color=lilac', 'style=sunburst color=purple']],
+  64: ['plates', 'model=charger', ['style=china color=blue', 'style=rim color=navy', 'style=sunburst color=blue', 'style=petal color=blue', 'style=swirl color=blue', 'style=china color=blue', 'style=scallop color=lightblue', 'style=baroque color=silver', 'style=lace color=lightblue', 'style=sunburst color=teal', 'style=beaded color=green', 'style=sunburst color=emerald']],
+  // ---- Glassware (pages 65-66) ----
+  65: ['glass', 'model=glass', ['style=goblet color=white', 'style=goblet color=lilac', 'style=goblet color=red', 'style=goblet color=black', 'style=goblet color=green', 'style=goblet color=blue', 'style=gold color=clear', 'style=gold color=clear', 'style=faceted color=black', 'style=vintage color=amber']],
+  66: ['glass', 'model=glass color=clear', ['style=crystal', 'style=goblet', 'style=crystal']],
+  // ---- Extras (pages 67-69) ----
+  67: ['extras', 'model=heater', ['style=box', 'style=mushroom', 'style=pyramid']],
+  68: ['extras', 'model=extra', ['style=cart', 'style=screen', 'style=cooler', 'style=fan', null, null, 'style=beanbag color=white', 'style=beanbag color=red']],
+  69: ['extras', 'model=majlis name=Bedouin majlis', ['']],
+};
+
+function parse(s) {
+  const o = {};
+  if (!s) return o;
+  const nm = s.match(/name=(.+)$/);
+  if (nm) { o.name = nm[1].trim(); s = s.slice(0, nm.index); }
+  for (const kv of s.trim().split(/\s+/)) {
+    if (!kv) continue;
+    const [k, v] = kv.split('=');
+    o[k] = isNaN(+v) || v === '' ? v : +v;
+  }
+  return o;
+}
+
+const SHAPE = { round: 'round', oval: 'oval', rect: 'rectangle', long: 'long imperial', square: 'square', half: 'half-moon', serpentine: 'serpentine', console: 'console', blob: 'organic' };
+const BASE = { baluster: 'baluster', turned: 'turned-leg', block: 'block', drum: 'drum', fluted: 'fluted', flutedblock: 'fluted', cone: 'hourglass', cage: 'wire', lattice: 'lattice', bowtie: 'bow-tie', faceted: 'faceted', vase: 'vase', xleg: 'X-leg', scroll: 'scroll-leg', ribbon: 'ribbon', carved: 'carved', slab: 'wooden', legs: 'slim-leg', mirrorbox: 'mirror', twist: 'twist', frame: 'frame', rings: 'ring', stack: 'stacked stone', bistro: 'bistro', vleg: 'V-leg', pole: 'pole', rattan: 'rattan', barrel: 'barrel', crate: 'crate', ring: 'ring', bowl: 'wire bowl' };
+const CHAIR = { tufted: 'Tufted', channel: 'Channel-back', keyhole: 'Keyhole', tub: 'Tub', louis: 'Louis', crossback: 'Cross-back', barrel: 'Barrel armchair', open: 'Open-back', sculpt: 'Sculpted', cane: 'Cane-back', stoolback: 'Low-back', medallion: 'Medallion', chiavari: 'Chiavari', scoop: 'Scoop', bentwood: 'Bentwood', shell: 'Shell', disc: 'Disc-back', fan: 'Fan-back', rattan: 'Rattan', ghostarm: 'Ghost armchair', ladder: 'Ladder-back', spindle: 'Spindle' };
+const SOFA = { round: 'Round banquette', pod: 'Oval pod banquette', curve: 'Curved sofa', longcurve: 'Long curved sofa', channel: 'Channel sofa', classic: 'Classic sofa', modular: 'Modular sofa', set: 'Lounge set', louisset: 'Louis lounge set', rattanset: 'Rattan lounge set', woodset: 'Wood-frame lounge set', chaise: 'Tufted chaise', daybed: 'Daybed', sculpt: 'Sculpted loveseat', louis: 'Carved loveseat', cloud: 'Cloud sofa', scallop: 'Scallop loveseat' };
+const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const colorName = (c) => ({ goldclear: 'gold ghost', smoke: 'smoked', clear: 'clear', pewter: 'pewter', stone: 'stone', walnut: 'walnut', oak: 'oak', copper: 'copper & white', mirror: 'mirror', natural: 'natural', stripe: 'striped', rattan: 'rattan' }[c] || c);
+
+function nameFor(cat, o) {
+  if (o.name && cat !== 'dining' && cat !== 'lounge') return o.name;
+  switch (o.model) {
+    case 'table': return `${cap(SHAPE[o.shape] || o.shape)} ${BASE[o.base] || o.base} ${cat === 'cocktail' ? 'cocktail table' : cat === 'coffee' ? 'coffee table' : 'table'} · ${colorName(o.finish)}`;
+    case 'chair': return `${CHAIR[o.style] || cap(o.style)} chair · ${o.seat === o.frame ? colorName(o.seat) : `${colorName(o.seat)} / ${colorName(o.frame)}`}`;
+    case 'stool': return `${CHAIR[o.style] || cap(o.style)} bar stool · ${colorName(o.seat)} / ${colorName(o.frame)}`;
+    case 'sofa': return `${o.name && o.name !== 'Vintage lounge' ? o.name + ' · ' : ''}${SOFA[o.style] || cap(o.style)} · ${colorName(o.color)}`;
+    case 'pouf': return `${{ chair: 'Slipper chair', round: 'Round pouf', cube: 'Cube pouf', stacked: 'Ribbed pouf', goldbase: 'Pouf on gold base', tassel: 'Tassel pouf' }[o.style]} · ${colorName(o.color)}`;
+    case 'bar': return `${{ grid: 'Glass-grid bar', curved: 'Curved bar', wood: 'Wooden bar', panel: 'Panelled bar' }[o.style]} · ${colorName(o.color)}`;
+    case 'charger': return `${cap(o.style === 'china' ? 'china-pattern' : o.style)} show plate · ${colorName(o.color)}${o.rim ? ` with ${o.rim} rim` : ''}`;
+    case 'glass': return `${{ goblet: 'Goblet', gold: 'Gold-stem glass', faceted: 'Faceted goblet', vintage: 'Pressed vintage goblet', crystal: 'Cut-crystal glass' }[o.style]} · ${colorName(o.color)}`;
+    case 'heater': return { box: 'Box fire heater', mushroom: 'Mushroom patio heater', pyramid: 'Glass-tube pyramid heater' }[o.style];
+    case 'garden': return `Cast garden chairs & table · ${o.finish}`;
+    case 'extra': return { cart: 'Wooden kiosk cart', screen: 'Slatted wooden screen', cooler: 'Evaporative air cooler', fan: 'Mist fan', beanbag: `Bean bag · ${o.color}` }[o.style];
+    case 'majlis': return 'Bedouin majlis with sadu cushions';
+  }
+  return cap(o.model);
+}
+
+export const ITEMS = [];
+for (const [page, [cat, defs, list]] of Object.entries(PAGES)) {
+  const base = parse(defs);
+  list.forEach((spec, i) => {
+    if (spec === null) return; // photos we do not offer indoors (toilets, tent)
+    const o = { ...base, ...parse(spec) };
+    const photo = `p${String(page).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}.jpg`;
+    const id = photo.replace('.jpg', '');
+    const { name, ...opts } = o;
+    ITEMS.push({ id, cat, page: +page, photo, name: nameFor(cat, o), opts });
+  });
+}
+
+// Venue pieces that are not in the We Plan catalog but every wedding layout needs.
+export const DECOR = [
+  { id: 'd-kosha', name: 'Kosha stage (bride & groom)', opts: { model: 'kosha', w: 8, d: 4, h: 0.6, backdrop: 'flowers', sofa: 'p56-01', flower: 'white' } },
+  { id: 'd-dance', name: 'Dance floor', opts: { model: 'dancefloor', w: 8, d: 8, style: 'whitegloss' } },
+  { id: 'd-runway', name: 'Zaffeh runway (raised aisle)', opts: { model: 'runway', w: 2.4, d: 12, h: 0.3, style: 'mirror' } },
+  { id: 'd-stage', name: 'Stage riser', opts: { model: 'riser', w: 6, d: 3, h: 0.6, style: 'carpet' } },
+  { id: 'd-arch', name: 'Flower arch', opts: { model: 'arch', w: 3.2, h: 3.2, flower: 'white' } },
+  { id: 'd-column', name: 'Flower column', opts: { model: 'column', h: 1.4, flower: 'white' } },
+  { id: 'd-flowerwall', name: 'Flower wall', opts: { model: 'flowerwall', w: 4, h: 3, flower: 'blush' } },
+  { id: 'd-cake', name: 'Wedding cake table', opts: { model: 'cake', tiers: 5 } },
+  { id: 'd-sweetheart', name: 'Sweetheart table', opts: { model: 'sweetheart' } },
+  { id: 'd-buffet', name: 'Buffet station', opts: { model: 'buffet', w: 6 } },
+  { id: 'd-dj', name: 'DJ booth', opts: { model: 'dj' } },
+  { id: 'd-screen', name: 'LED screen', opts: { model: 'ledscreen', w: 5, h: 3 } },
+  { id: 'd-speaker', name: 'Speaker on stand', opts: { model: 'speaker' } },
+  { id: 'd-uplight', name: 'Uplight', opts: { model: 'uplight', color: '#ffb36b' } },
+  { id: 'd-candles', name: 'Candle cluster (floor)', opts: { model: 'candles' } },
+  { id: 'd-tree', name: 'Olive tree in pot', opts: { model: 'tree' } },
+  { id: 'd-easel', name: 'Welcome sign on easel', opts: { model: 'easel', text: 'Yazan & Jude' } },
+  { id: 'd-photobooth', name: 'Photo-booth backdrop', opts: { model: 'flowerwall', w: 3, h: 2.6, flower: 'pink' } },
+  { id: 'd-gift', name: 'Gift / guest-book table', opts: { model: 'table', shape: 'rect', base: 'block', finish: 'white', top: 'white', w: 1.8, d: 0.6, cloth: 'floor', clothColor: 'ivory' } },
+];
+for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: null });
+
+export const byId = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
+export const CHAIRS = ITEMS.filter((x) => x.cat === 'chairs');
+export const CHARGERS = ITEMS.filter((x) => x.cat === 'plates');
+export const GLASSES = ITEMS.filter((x) => x.cat === 'glass');
+export const KOSHA_SOFAS = ITEMS.filter((x) => x.page === 56 || x.page === 50 || x.page === 54);

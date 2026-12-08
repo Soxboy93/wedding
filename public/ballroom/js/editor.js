@@ -1,0 +1,427 @@
+// The design: what is placed where. Keeps the 3D scene in step with the data, handles selection,
+// dragging, undo/redo and the automatic layout.
+import * as THREE from 'three';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { byId, ITEMS } from './catalog.js';
+import { compose, DINING_DEFAULTS, defaultSeats, tableSize } from './models.js';
+import { textTexture, washTexture, glowTexture } from './textures.js';
+import { X0, Z0, W, D, STAGE, SECTIONS } from './room.js';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const PLATFORM = new Set(['kosha', 'riser', 'runway', 'dancefloor']);
+export const isDining = (ref) => byId[ref] && byId[ref].cat === 'dining';
+
+// A table-number badge: an ivory disc with a gold rim and the number.
+const numCache = new Map();
+function numberTexture(n) {
+  if (numCache.has(n)) return numCache.get(n);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fillStyle = 'rgba(255,251,242,0.94)'; x.fill();
+  x.lineWidth = 5; x.strokeStyle = '#b8913f'; x.stroke();
+  x.fillStyle = '#2b1f10'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `600 ${String(n).length > 2 ? 52 : 70}px "Cormorant Garamond", Georgia, serif`; x.fillText(String(n), 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  numCache.set(n, t); return t;
+}
+
+export function effective(d) {
+  const it = byId[d.ref];
+  const base = it ? it.opts : {};
+  if (it && it.cat === 'dining') return { ...DINING_DEFAULTS, dining: true, ...base, ...d.o };
+  return { ...base, ...d.o };
+}
+
+export class Editor {
+  constructor(viewer) {
+    this.v = viewer;
+    this.objs = new Map();
+    this.sel = new Set();
+    this.undoStack = []; this.redoStack = [];
+    this.listeners = {};
+    this.design = null;
+    this.labels = true;
+    this.snapGrid = 0.05;
+    this.lineMat = new LineMaterial({ color: 0xe8b84f, linewidth: 2.5, worldUnits: false, depthTest: false, transparent: true });
+    this.lineMatSoft = new LineMaterial({ color: 0xffffff, linewidth: 1.2, worldUnits: false, depthTest: false, transparent: true, opacity: 0.5 });
+    viewer.floorAt = (x, z) => this.floorAt(x, z);
+  }
+  on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
+  emit(ev, a) { for (const f of this.listeners[ev] || []) f(a); }
+
+  // ---------------- design lifecycle
+  load(design) {
+    for (const o of this.objs.values()) this.destroy(o);
+    this.objs.clear(); this.sel.clear();
+    this.design = design;
+    design.items ||= [];
+    for (const d of design.items) this.create(d);
+    this.v.invalidate(3);
+    this.emit('select'); this.emit('change', { load: true });
+  }
+  snapshot() { return JSON.stringify({ items: this.design.items, room: this.design.room }); }
+  snap() { this.undoStack.push(this.snapshot()); if (this.undoStack.length > 120) this.undoStack.shift(); this.redoStack = []; }
+  restore(s) {
+    const { items, room } = JSON.parse(s);
+    const roomChanged = JSON.stringify(room) !== JSON.stringify(this.design.room);
+    this.design.items = items; this.design.room = room;
+    const keep = new Set(this.sel);
+    this.load(this.design);
+    for (const id of keep) if (this.objs.has(id)) this.sel.add(id);
+    this.updateOutlines(); this.emit('select');
+    if (roomChanged) this.emit('room');
+  }
+  undo() { if (!this.undoStack.length) return; this.redoStack.push(this.snapshot()); this.restore(this.undoStack.pop()); this.emit('change', {}); }
+  redo() { if (!this.redoStack.length) return; this.undoStack.push(this.snapshot()); this.restore(this.redoStack.pop()); this.emit('change', {}); }
+
+  // ---------------- objects
+  create(d) {
+    const obj = { d, slots: [], extra: new THREE.Group(), foot: null, top: 0 };
+    this.v.extras.add(obj.extra);
+    this.objs.set(d.id, obj);
+    this.realize(obj);
+    return obj;
+  }
+  destroy(obj) {
+    for (const s of obj.slots) this.v.inst.remove(s);
+    obj.slots = [];
+    this.v.extras.remove(obj.extra);
+    obj.extra.traverse((o) => { if (o.material && o.material.map && o.userData.ownMap) o.material.map.dispose(); });
+  }
+  realize(obj) {
+    for (const s of obj.slots) this.v.inst.remove(s);
+    const o = effective(obj.d);
+    const { placements, foot, top } = compose(o);
+    obj.o = o; obj.foot = foot; obj.top = top;
+    obj.slots = [];
+    for (const p of placements) obj.slots.push(...this.v.inst.add(p.key, obj.d.id, p.m));
+    this.buildExtras(obj);
+    this.place(obj);
+  }
+  matrixOf(d) {
+    return new THREE.Matrix4().compose(new THREE.Vector3(d.x, d.y || 0, d.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.r || 0), new THREE.Vector3(1, 1, 1));
+  }
+  place(obj) {
+    const M = this.matrixOf(obj.d), t = new THREE.Matrix4();
+    for (const s of obj.slots) this.v.inst.set(s, t.multiplyMatrices(M, s.local));
+    obj.extra.position.set(obj.d.x, obj.d.y || 0, obj.d.z); obj.extra.rotation.y = obj.d.r || 0;
+    if (obj.label) obj.label.position.set(0, (obj.top || 0.8) + 1.1, 0);
+    this.v.invalidate();
+  }
+  buildExtras(obj) {
+    obj.extra.clear(); obj.label = null;
+    const o = obj.o, d = obj.d;
+    if (o.dining && d.n != null && this.labels) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture(d.n), depthTest: this.v.view !== 'top', depthWrite: false, transparent: true }));
+      const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(1, 0.4), color: '#fff7e6', transparent: true, opacity: 0.6, depthTest: this.v.view !== 'top', depthWrite: false }));
+      sp.scale.set(0.5, 0.5, 1); disc.scale.set(0.72, 0.72, 1);
+      sp.renderOrder = 6; disc.renderOrder = 5;
+      const g = new THREE.Group(); g.add(disc, sp); g.renderOrder = 5; g.userData.label = true; g.scale.setScalar(this.v.view === 'top' ? 2.4 : 1);
+      obj.extra.add(g); obj.label = g;
+    }
+    if (o.dining && (o.h || 0.76) < 0.9) {
+      const [w, dd] = tableSize(o);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.3, dd * 1.3), new THREE.MeshBasicMaterial({ map: glowTexture(0.9, 0.2), color: '#ffcf8a', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      pool.rotation.x = -Math.PI / 2; pool.position.y = (o.h || 0.76) + 0.012; pool.userData.moodGlow = true; pool.visible = this.v.mood && this.v.mood !== 'bright';
+      obj.extra.add(pool);
+    }
+    if (o.model === 'uplight') this.uplightWash(obj);
+    if ((o.model === 'easel' || o.model === 'ledscreen') && (o.text ?? (o.model === 'easel' ? 'Yazan & Jude' : 'Yazan & Jude'))) {
+      const text = o.text ?? 'Yazan & Jude';
+      const scr = o.model === 'ledscreen';
+      const t = textTexture(text, { w: 1024, h: scr ? 576 : 1365, color: scr ? '#f5e6c8' : '#4a3a24', bg: scr ? '#1b1410' : '#fbf8f1', font: scr ? 'italic 600 120px "Cormorant Garamond", Georgia, serif' : 'italic 600 110px "Cormorant Garamond", Georgia, serif' });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(scr ? o.w || 5 : 0.56, scr ? o.h || 3 : 0.8), new THREE.MeshBasicMaterial({ map: t, toneMapped: !scr }));
+      m.userData.ownMap = true;
+      if (scr) m.position.set(0, 0.65 + (o.h || 3) / 2, 0.075);
+      else { m.position.set(0, 1.2, 0.137); m.rotation.x = -0.12; }
+      obj.extra.add(m);
+    }
+  }
+  uplightWash(obj) {
+    const d = obj.d, col = new THREE.Color(obj.o.color || '#ffb36b');
+    const H = this.v.room.H || 6;
+    // the beam on the wall nearest to the light, if any
+    const walls = [[d.z - Z0, 'n'], [-Z0 - d.z, 's'], [d.x - X0, 'w'], [-X0 - d.x, 'e']].sort((a, b) => a[0] - b[0]);
+    const [dist, side] = walls[0];
+    const mat = new THREE.MeshBasicMaterial({ map: washTexture(), color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+    const wash = new THREE.Mesh(new THREE.PlaneGeometry(2.2, Math.min(H, 5.5)), mat);
+    wash.userData.wash = true;
+    const g = new THREE.Group(); g.add(wash);
+    wash.position.y = Math.min(H, 5.5) / 2;
+    if (dist < 2.5) {
+      // place in world space, then convert into the object's local frame
+      const p = new THREE.Vector3(d.x, 0, d.z), rot = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side];
+      if (side === 'n') p.z = Z0 + 0.16; if (side === 's') p.z = -Z0 - 0.16; if (side === 'w') p.x = X0 + 0.16; if (side === 'e') p.x = -X0 - 0.16;
+      g.position.set(p.x - d.x, 0, p.z - d.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(d.r || 0));
+      g.rotation.y = rot - (d.r || 0);
+      wash.scale.x = 0.8 + dist * 0.5;
+    } else { wash.scale.set(0.35, 0.6, 1); wash.position.y = 1.2; }
+    const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(1), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    dot.scale.set(0.6, 0.6, 1); dot.position.y = 0.2;
+    obj.extra.add(g, dot);
+  }
+
+  // ---------------- edits
+  newItem(ref, x, z, extra = {}) {
+    const it = byId[ref];
+    const d = { id: uid(), ref, o: {}, x, z, r: 0, ...extra };
+    if (it && it.cat === 'dining') d.n = this.nextTableNumber();
+    return d;
+  }
+  add(ref, x, z, extra = {}) {
+    this.snap();
+    const d = this.newItem(ref, x, z, extra);
+    d.y = this.floorAt(d.x, d.z, d);
+    this.design.items.push(d);
+    const obj = this.create(d);
+    this.select([d.id]);
+    this.emit('change', {});
+    return obj;
+  }
+  nextTableNumber() { let n = 0; for (const o of this.objs.values()) if (o.d.n != null) n = Math.max(n, o.d.n); return n + 1; }
+  remove(ids = [...this.sel]) {
+    if (!ids.length) return;
+    this.snap();
+    for (const id of ids) { const o = this.objs.get(id); if (o) { this.destroy(o); this.objs.delete(id); } }
+    this.design.items = this.design.items.filter((d) => !ids.includes(d.id));
+    this.sel.clear(); this.updateOutlines();
+    this.emit('select'); this.emit('change', {});
+  }
+  duplicate(ids = [...this.sel]) {
+    if (!ids.length) return;
+    this.snap();
+    const fresh = [];
+    for (const id of ids) {
+      const o = this.objs.get(id); if (!o) continue;
+      const d = JSON.parse(JSON.stringify(o.d));
+      d.id = uid(); d.x += 0.6 + (o.foot?.w || 1) * 0.6; d.z += 0.3; delete d.g;
+      if (d.n != null) d.n = this.nextTableNumber();
+      this.clamp(d); d.y = this.floorAt(d.x, d.z, d);
+      this.design.items.push(d); this.create(d); fresh.push(d.id);
+    }
+    this.select(fresh); this.emit('change', {});
+  }
+  // Patch the options (o) or fields of items; rebuilds their geometry.
+  update(ids, patch, fields = {}) {
+    this.snap();
+    for (const id of ids) {
+      const obj = this.objs.get(id); if (!obj) continue;
+      for (const [k, v] of Object.entries(patch)) { if (v === undefined) delete obj.d.o[k]; else obj.d.o[k] = v; }
+      Object.assign(obj.d, fields);
+      this.realize(obj);
+    }
+    this.updateOutlines(); this.v.invalidate();
+    this.emit('change', {}); this.emit('select');
+  }
+  setRef(ids, ref) {
+    this.snap();
+    for (const id of ids) {
+      const obj = this.objs.get(id); if (!obj) continue;
+      const keep = isDining(ref) && isDining(obj.d.ref) ? Object.fromEntries(Object.entries(obj.d.o).filter(([k]) => k in DINING_DEFAULTS || k === 'seats')) : {};
+      obj.d.ref = ref; obj.d.o = keep;
+      if (isDining(ref) && obj.d.n == null) obj.d.n = this.nextTableNumber();
+      this.realize(obj);
+    }
+    this.updateOutlines(); this.emit('change', {}); this.emit('select');
+  }
+  rotate(ids, delta) {
+    this.snap();
+    for (const id of ids) { const o = this.objs.get(id); if (!o) continue; o.d.r = ((o.d.r || 0) + delta) % (Math.PI * 2); this.place(o); }
+    if (ids.length > 1) { // rotate the group around its centre
+      const c = this.centerOf(ids), q = new THREE.Vector3();
+      for (const id of ids) { const o = this.objs.get(id); q.set(o.d.x - c.x, 0, o.d.z - c.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), delta); o.d.x = c.x + q.x; o.d.z = c.z + q.z; this.place(o); }
+    }
+    this.updateOutlines(); this.emit('change', {}); this.emit('select');
+  }
+  centerOf(ids) { const c = new THREE.Vector3(); let n = 0; for (const id of ids) { const o = this.objs.get(id); if (o) { c.x += o.d.x; c.z += o.d.z; n++; } } return c.multiplyScalar(1 / Math.max(1, n)); }
+  moveBy(ids, dx, dz, record = true) {
+    if (record) this.snap();
+    for (const id of ids) { const o = this.objs.get(id); if (!o) continue; o.d.x += dx; o.d.z += dz; this.clamp(o.d); }
+    this.settle(ids);
+    this.emit('change', { move: true });
+  }
+  settle(ids) {
+    const plats = ids.some((id) => PLATFORM.has(this.objs.get(id)?.o.model));
+    for (const id of ids) { const o = this.objs.get(id); if (!o) continue; o.d.y = this.floorAt(o.d.x, o.d.z, o.d); this.place(o); }
+    if (plats) for (const o of this.objs.values()) if (!PLATFORM.has(o.o.model)) { const y = this.floorAt(o.d.x, o.d.z, o.d); if (y !== (o.d.y || 0)) { o.d.y = y; this.place(o); } }
+    this.updateOutlines();
+  }
+  clamp(d) {
+    const b = this.v.room.bounds;
+    d.x = Math.max(b.x0 + 0.2, Math.min(b.x1 - 0.2, d.x));
+    d.z = Math.max(Z0 + 0.2, Math.min(-Z0 - 0.2, d.z));
+  }
+  // Height of the surface under (x, z): a stage or dance floor if one is there.
+  floorAt(x, z, self) {
+    let y = 0;
+    for (const o of this.objs.values()) {
+      if (!PLATFORM.has(o.o?.model) || (self && o.d.id === self.id) || (self && PLATFORM.has(effective(self).model))) continue;
+      const lx = x - o.d.x, lz = z - o.d.z, a = -(o.d.r || 0);
+      const px = lx * Math.cos(a) + lz * Math.sin(a), pz = -lx * Math.sin(a) + lz * Math.cos(a);
+      const w = o.o.w || 1, dd = o.o.d || 1;
+      if (Math.abs(px) <= w / 2 && Math.abs(pz) <= dd / 2) y = Math.max(y, (o.d.y || 0) + (o.top || 0));
+    }
+    // the hotel's own stage
+    if (this.v.room.cfg.stage && x > STAGE.x0 && x < STAGE.x1 && z > -Z0 - STAGE.out) y = Math.max(y, STAGE.h);
+    return y;
+  }
+
+  // ---------------- selection
+  select(ids, add = false) {
+    if (!add) this.sel.clear();
+    for (const id of ids || []) { if (add && this.sel.has(id)) this.sel.delete(id); else this.sel.add(id); }
+    this.updateOutlines();
+    this.emit('select');
+  }
+  updateOutlines() {
+    const ov = this.v.overlay; ov.clear();
+    const res = new THREE.Vector2(this.v.el.clientWidth, this.v.el.clientHeight);
+    this.lineMat.resolution.copy(res); this.lineMatSoft.resolution.copy(res);
+    for (const id of this.sel) {
+      const o = this.objs.get(id); if (!o || !o.foot) continue;
+      const f = o.foot, pts = [], n = f.shape === 'round' ? 64 : 4;
+      const cz = f.cz || 0;
+      const P = (x, z) => { const a = o.d.r || 0, c = Math.cos(a), s = Math.sin(a); return [o.d.x + x * c + z * s, (o.d.y || 0) + 0.03, o.d.z - x * s + z * c]; };
+      let ring;
+      if (f.shape === 'round') ring = Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2; return P(Math.sin(t) * f.w / 2, Math.cos(t) * f.d / 2 + cz); });
+      else ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => P(sx * f.w / 2, sz * f.d / 2 + cz));
+      for (let i = 0; i < ring.length; i++) pts.push(...ring[i], ...ring[(i + 1) % ring.length]);
+      // facing tick
+      pts.push(...P(0, f.d / 2 + cz), ...P(0, f.d / 2 + cz + 0.35));
+      const g = new LineSegmentsGeometry().setPositions(pts);
+      const l = new LineSegments2(g, this.lineMat); l.renderOrder = 10; ov.add(l);
+    }
+    this.v.invalidate();
+  }
+  selected() { return [...this.sel].map((id) => this.objs.get(id)).filter(Boolean); }
+  refreshLabels() { for (const o of this.objs.values()) { this.buildExtras(o); this.place(o); } }
+
+  // ---------------- numbers
+  stats() {
+    let tables = 0, seats = 0, chairs = 0, assigned = 0;
+    for (const o of this.objs.values()) {
+      if (o.o.dining) { tables++; const n = o.o.seats ?? defaultSeats(o.o); seats += n; assigned += (o.d.g || []).length; }
+      if (o.o.model === 'chair') chairs++;
+      if (o.o.model === 'sofa') seats += 0;
+    }
+    return { tables, seats: seats + chairs, items: this.objs.size, assigned };
+  }
+  // Bill of quantities: every catalog line with its count, including chairs/plates/glasses inside table sets.
+  quantities() {
+    const q = new Map();
+    const bump = (ref, n = 1, note) => { if (!ref || !n) return; const e = q.get(ref) || { ref, n: 0 }; e.n += n; q.set(ref, e); };
+    for (const o of this.objs.values()) {
+      bump(o.d.ref);
+      if (o.o.dining) {
+        const seats = o.o.seats ?? defaultSeats(o.o);
+        bump(o.o.chair, seats);
+        if ((o.o.h || 0.76) < 0.9) { if (o.o.charger !== 'none') bump(o.o.charger, seats); if (o.o.glass !== 'none') bump(o.o.glass, seats * 2); }
+      }
+      if (o.o.model === 'kosha') bump(o.o.sofa || 'p56-01');
+      if (o.o.model === 'sweetheart') bump(o.o.chair || 'p35-03', 2);
+    }
+    return [...q.values()].map((e) => ({ ...e, item: byId[e.ref] })).filter((e) => e.item).sort((a, b) => (a.item.page || 999) - (b.item.page || 999));
+  }
+  extrasList() {
+    const lines = { cloths: new Map(), runners: new Map(), centerpieces: new Map() };
+    for (const o of this.objs.values()) if (o.o.dining) {
+      if (o.o.cloth && o.o.cloth !== 'none') { const k = `${o.o.cloth === 'floor' ? 'Floor-length' : 'Short'} ${o.o.shape} cloth, ${o.o.clothColor}`; lines.cloths.set(k, (lines.cloths.get(k) || 0) + 1); }
+      if (o.o.runner && o.o.runner !== 'none') { const k = `Runner, ${o.o.runnerColor}`; lines.runners.set(k, (lines.runners.get(k) || 0) + 1); }
+      if (o.o.centerpiece && o.o.centerpiece !== 'none') { const [w] = tableSize(o.o); const k = `${{ low: 'Low flower', high: 'Tall flower stand', candles: 'Candles & flowers', candelabra: 'Candelabra' }[o.o.centerpiece]} centerpiece, ${o.o.flower} flowers`; const n = o.o.shape === 'round' && w < 2.6 || o.o.shape === 'square' ? 1 : Math.max(1, Math.round(w / 1.3)); lines.centerpieces.set(k, (lines.centerpieces.get(k) || 0) + n); }
+    }
+    return lines;
+  }
+
+  // ---------------- automatic layout
+  // Fills the chosen section: kosha on the stage wall, dance floor in front of it, a zaffeh runway from
+  // the foyer doors, and dining tables around the dance floor until every guest has a seat.
+  autoLayout(p) {
+    const b = SECTIONS[p.section] || SECTIONS.all;
+    const items = [];
+    const cx = (b.x0 + b.x1) / 2, span = b.x1 - b.x0;
+    const stageOk = p.section === 'all' || p.section === 'jasmine' || (STAGE.x0 > b.x0 && STAGE.x1 < b.x1);
+    const useHotelStage = p.kosha === 'stage' && stageOk;
+    const kw = Math.min(9, span * 0.6), kd = 4;
+    let kz = -Z0 - kd / 2 - (useHotelStage ? 0 : 0.6);
+    const koshaX = useHotelStage ? (STAGE.x0 + STAGE.x1) / 2 : cx;
+    const push = (ref, x, z, r = 0, o = {}, extra = {}) => { const d = this.newItem(ref, x, z, extra); d.r = r; d.o = o; items.push(d); return d; };
+    let frontZ = -Z0;
+    if (p.kosha !== 'none') {
+      // the kosha faces the guests (north), its backdrop against the south wall
+      if (useHotelStage) { const kd2 = STAGE.recess + STAGE.out - 0.75; push('d-kosha', koshaX, -Z0 + STAGE.recess - 0.05 - kd2 / 2, Math.PI, { w: STAGE.x1 - STAGE.x0 - 0.4, d: kd2, h: 0.1, flower: p.flower, sofa: p.sofa, backdrop: 'flowers' }); frontZ = -Z0 - STAGE.out - 0.6; }
+      else { push('d-kosha', koshaX, kz, Math.PI, { w: kw, d: kd, flower: p.flower, sofa: p.sofa }); frontZ = kz - kd / 2 - 0.9; }
+    }
+    // dance floor
+    let df = null;
+    if (p.dance > 0) {
+      const s = p.dance;
+      df = { x: koshaX, z: frontZ - s / 2 - 0.4, w: s, d: s };
+      push('d-dance', df.x, df.z, 0, { w: s, d: s, style: p.floor || 'whitegloss' });
+    }
+    // runway from the north doors to the dance floor
+    let rw = null;
+    if (p.runway) {
+      const z0 = Z0 + 1.0, z1 = (df ? df.z - df.d / 2 : frontZ) - 0.2, len = Math.max(3, z1 - z0);
+      rw = { x: koshaX, x0: koshaX - 1.2 - 0.9, x1: koshaX + 1.2 + 0.9, z0, z1 };
+      push('d-runway', koshaX, z0 + len / 2, 0, { w: 2.4, d: len, h: 0.3, style: 'mirror' });
+    }
+    // dining tables
+    const ref = p.table || 'p03-01';
+    const base = byId[ref].opts;
+    const o = { ...(p.seats ? { seats: p.seats } : {}), chair: p.chair, cloth: p.cloth, clothColor: p.clothColor, charger: p.charger, glass: p.glass, centerpiece: p.centerpiece, flower: p.flower, runner: p.runner || 'none' };
+    const [tw, td] = tableSize({ ...base, ...(p.size ? { w: p.size, d: base.shape === 'round' ? p.size : undefined } : {}) });
+    if (p.size && base.shape === 'round') { o.w = p.size; o.d = p.size; }
+    const seats = p.seats || defaultSeats({ ...base, ...o });
+    const need = Math.ceil(p.guests / Math.max(1, seats));
+    const reachX = tw / 2 + 0.62, reachZ = td / 2 + 0.62; // table + chairs
+    const aisle = p.aisle ?? 0.7;
+    const pitchX = 2 * reachX + aisle, pitchZ = 2 * reachZ + aisle;
+    const margin = 1.0;
+    const cand = [];
+    const blocked = (x, z) => {
+      const pad = 0.35;
+      if (df && Math.abs(x - df.x) < df.w / 2 + reachX + pad && Math.abs(z - df.z) < df.d / 2 + reachZ + pad) return true;
+      if (rw && x > rw.x0 - reachX && x < rw.x1 + reachX && z > rw.z0 - 0.5 && z < rw.z1 + 0.5) return true;
+      if (p.kosha !== 'none' && Math.abs(x - koshaX) < kw / 2 + reachX + 0.6 && z > frontZ - reachZ - 0.2) return true;
+      if (p.buffet && z < Z0 + 0.9 + 1.2 + reachZ && Math.abs(x - (b.x0 + 4)) < 3.5 + reachX) return true;
+      return false;
+    };
+    const stagger = base.shape === 'round';
+    for (let row = 0; ; row++) {
+      const z = Z0 + margin + reachZ + row * pitchZ * (stagger ? 0.87 : 1);
+      if (z > -Z0 - margin - reachZ) break;
+      const off = stagger && row % 2 ? pitchX / 2 : 0;
+      for (let x = b.x0 + margin + reachX + off; x <= b.x1 - margin - reachX + 1e-6; x += pitchX) if (!blocked(x, z)) cand.push([x, z]);
+    }
+    // closest to the dance floor first
+    const fx = df ? df.x : koshaX, fz = df ? df.z : frontZ;
+    cand.sort((a, c) => Math.hypot(a[0] - fx, (a[1] - fz) * 1.2) - Math.hypot(c[0] - fx, (c[1] - fz) * 1.2));
+    const chosen = cand.slice(0, need);
+    // number from the front (kosha) backwards, left to right
+    chosen.sort((a, c) => (c[1] - a[1]) || (a[0] - c[0]));
+    let n = 1;
+    for (const [x, z] of chosen) { const d = push(ref, x, z, 0, { ...o }); d.n = n++; }
+    if (p.buffet) push('d-buffet', b.x0 + 4, Z0 + 0.9 + 0.45, 0, { w: 6 });
+    if (p.cake && df) push('d-cake', df.x + df.w / 2 + 1.4, df.z - df.d / 2 + 0.6, Math.PI);
+    if (p.dj && df) push('d-dj', Math.min(b.x1 - 1.6, koshaX + (p.kosha !== 'none' ? kw / 2 + 2.2 : 6)), frontZ + 0.2, Math.PI);
+    if (p.uplights) {
+      const step = 3.3;
+      for (let x = b.x0 + 1.6; x < b.x1 - 1; x += step) { push('d-uplight', x, Z0 + 0.4, 0, { color: p.uplightColor }); }
+      for (let z = Z0 + 3; z < -Z0 - 3; z += step) { if (b.x0 <= X0 + 0.1) push('d-uplight', b.x0 + 0.4, z, 0, { color: p.uplightColor }); if (b.x1 >= -X0 - 0.1) push('d-uplight', b.x1 - 0.4, z, 0, { color: p.uplightColor }); }
+    }
+    if (p.columns && rw) for (let z = rw.z0 + 1.5; z < rw.z1 - 0.5; z += 3) for (const s of [-1, 1]) push('d-column', koshaX + s * 1.75, z, 0, { flower: p.flower, h: 1.1 });
+    if (p.easel) push('d-easel', b.x0 + 2.2, Z0 + 1.6, Math.PI - 0.5);
+    return { items, tables: chosen.length, need, seats };
+  }
+  applyLayout(p) {
+    const res = this.autoLayout(p);
+    this.snap();
+    this.design.items = res.items;
+    this.load(this.design);
+    for (const o of this.objs.values()) o.d.y = this.floorAt(o.d.x, o.d.z, o.d), this.place(o);
+    this.emit('change', {});
+    return res;
+  }
+}
+export { ITEMS };

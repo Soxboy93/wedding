@@ -206,6 +206,7 @@ const NAV = {
   guests: ['Guests', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.6a3.5 3.5 0 010 6.8M18 14.5a6 6 0 013.5 5.5"/></svg>'],
   invitation: ['Card', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>'],
 };
+const BALLROOM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>';
 function countdown() {
   if (!S.settings.date) return '';
   const d = Math.ceil((new Date(S.settings.date + 'T00:00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
@@ -219,8 +220,8 @@ function render() {
   $app.innerHTML = `<header class="top"><div class="top-in">
     <div class="brand"><h1>Yazan <i>&amp;</i> Jude</h1><span class="cd">${esc(countdown())}</span><span class="saved"></span>
       <button class="userchip" data-act="account" aria-label="Account"><span class="avatar">${esc(me.name[0])}</span>${esc(me.name)}</button></div>
-    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}</nav>
-  </div></header><nav class="bnav" aria-label="Sections">${TABS.map(([k]) => `<button data-tab="${k}" aria-current="${tab === k}">${NAV[k][1]}<span>${NAV[k][0]}</span></button>`).join('')}</nav><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
+    <nav class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${l}</button>`).join('')}<a class="tab-link" href="ballroom/">Ballroom 3D</a></nav>
+  </div></header><nav class="bnav" aria-label="Sections">${TABS.map(([k]) => `<button data-tab="${k}" aria-current="${tab === k}">${NAV[k][1]}<span>${NAV[k][0]}</span></button>`).join('')}<a href="ballroom/">${BALLROOM_ICON}<span>3D</span></a></nav><main>${({ overview: vOverview, expenses: vExpenses, hotels: vHotels, study: vStudy, guests: vGuests, invitation: vInvitation }[tab] || vOverview)()}</main>`;
   updateSums();
   window.scrollTo(0, y);
 }

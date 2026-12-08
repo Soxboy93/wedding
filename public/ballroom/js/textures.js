@@ -1,0 +1,268 @@
+// Textures drawn in code, so the app needs no image downloads: carpet, wood, marble,
+// fabric weave, velvet, flowers, light glows.
+import * as THREE from 'three';
+
+const cache = new Map();
+function canvas(w, h = w) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return [c, c.getContext('2d')];
+}
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+function tex(c, { repeat = 1, srgb = true, aniso = 8 } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = aniso;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return t;
+}
+function once(key, fn) {
+  if (!cache.has(key)) cache.set(key, fn());
+  return cache.get(key);
+}
+
+// Height field (grey canvas) -> tangent-space normal map.
+function normalFromHeight(src, strength = 2) {
+  const w = src.width, h = src.height;
+  const d = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const [c, x] = canvas(w, h);
+  const out = x.createImageData(w, h);
+  const H = (i, j) => d[(((j + h) % h) * w + ((i + w) % w)) * 4] / 255;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const dx = (H(i - 1, j) - H(i + 1, j)) * strength, dy = (H(i, j - 1) - H(i, j + 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), k = (j * w + i) * 4;
+    out.data[k] = (dx / l * 0.5 + 0.5) * 255; out.data[k + 1] = (dy / l * 0.5 + 0.5) * 255; out.data[k + 2] = (1 / l * 0.5 + 0.5) * 255; out.data[k + 3] = 255;
+  }
+  x.putImageData(out, 0, 0);
+  return c;
+}
+function noiseCanvas(size, seed, scale = 1, alpha = 1) {
+  const [c, x] = canvas(size);
+  const img = x.createImageData(size, size), r = rng(seed);
+  for (let i = 0; i < size * size; i++) { const v = 128 + (r() - 0.5) * 255 * scale; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255 * alpha; }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
+// ---------- Carpet ----------
+// Hotel ballroom carpets are dense patterned wool: a field colour, a damask/medallion repeat and fine fibre noise.
+export const CARPETS = {
+  royal: { name: 'Royal blue damask', field: '#1d2a4a', a: '#2f4170', b: '#b8975a', c: '#14203a' },
+  burgundy: { name: 'Burgundy & gold', field: '#4a1620', a: '#6a2330', b: '#c8a15c', c: '#35101a' },
+  taupe: { name: 'Taupe & champagne', field: '#7d6d5d', a: '#8f7f6d', b: '#d6c2a0', c: '#685a4c' },
+  charcoal: { name: 'Charcoal & silver', field: '#2b2b2e', a: '#3b3b40', b: '#a6a6ab', c: '#1e1e21' },
+  emerald: { name: 'Emerald & gold', field: '#10382e', a: '#1a4c3f', b: '#c2a160', c: '#0b2a22' },
+  ivory: { name: 'Ivory (event carpet)', field: '#d8cfc0', a: '#cfc4b2', b: '#b9a888', c: '#e3dbcd' },
+};
+export function carpetTextures(key) {
+  return once('carpet:' + key, () => {
+    const P = CARPETS[key] || CARPETS.royal;
+    const S = 1024, [c, x] = canvas(S);
+    x.fillStyle = P.field; x.fillRect(0, 0, S, S);
+    // diagonal trellis
+    x.strokeStyle = P.a; x.lineWidth = 10;
+    for (let i = -S; i <= 2 * S; i += S / 4) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke();
+      x.beginPath(); x.moveTo(i, S); x.lineTo(i + S, 0); x.stroke();
+    }
+    // medallions at trellis crossings
+    const medal = (cx, cy, r) => {
+      x.save(); x.translate(cx, cy);
+      x.fillStyle = P.c; x.beginPath(); x.arc(0, 0, r * 1.05, 0, Math.PI * 2); x.fill();
+      for (let k = 0; k < 8; k++) {
+        x.rotate(Math.PI / 4);
+        x.fillStyle = P.b; x.beginPath(); x.ellipse(0, -r * 0.55, r * 0.17, r * 0.42, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = P.a; x.beginPath(); x.ellipse(0, -r * 0.55, r * 0.08, r * 0.25, 0, 0, Math.PI * 2); x.fill();
+      }
+      x.strokeStyle = P.b; x.lineWidth = r * 0.06; x.beginPath(); x.arc(0, 0, r * 0.98, 0, Math.PI * 2); x.stroke();
+      x.fillStyle = P.b; x.beginPath(); x.arc(0, 0, r * 0.16, 0, Math.PI * 2); x.fill();
+      x.restore();
+    };
+    const q = S / 4;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+      medal(i * q, j * q, q * 0.3);
+      if (i < 4 && j < 4) {
+        // small fleur in each diamond
+        x.save(); x.translate(i * q + q / 2, j * q + q / 2); x.fillStyle = P.b; x.globalAlpha = 0.75;
+        for (let k = 0; k < 4; k++) { x.rotate(Math.PI / 2); x.beginPath(); x.ellipse(0, -q * 0.09, q * 0.035, q * 0.08, 0, 0, Math.PI * 2); x.fill(); }
+        x.restore();
+      }
+    }
+    // fibre speckle
+    const r = rng(7), img = x.getImageData(0, 0, S, S);
+    for (let i = 0; i < img.data.length; i += 4) { const n = (r() - 0.5) * 26; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
+    x.putImageData(img, 0, 0);
+    const map = tex(c);
+    const nrm = tex(normalFromHeight(noiseCanvas(256, 3, 0.9), 1.4), { srgb: false });
+    return { map, normalMap: nrm, tile: 2.4 };
+  });
+}
+
+// ---------- Wood ----------
+export function woodTexture(tone = '#6b4a32', seed = 1) {
+  return once('wood:' + tone + seed, () => {
+    const W = 512, [c, x] = canvas(W);
+    const base = new THREE.Color(tone), r = rng(seed);
+    x.fillStyle = tone; x.fillRect(0, 0, W, W);
+    for (let i = 0; i < 160; i++) {
+      const y = r() * W, amp = 3 + r() * 10, col = base.clone().offsetHSL(0, 0, (r() - 0.5) * 0.12);
+      x.strokeStyle = '#' + col.getHexString(); x.globalAlpha = 0.35 + r() * 0.4; x.lineWidth = 0.6 + r() * 2.4;
+      x.beginPath();
+      for (let X = 0; X <= W; X += 8) x.lineTo(X, y + Math.sin(X / (40 + r() * 6) + i) * amp * 0.3);
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    return tex(c);
+  });
+}
+
+// ---------- Marble ----------
+export function marbleTexture(tone = '#f1eee8', vein = '#9a948c') {
+  return once('marble:' + tone + vein, () => {
+    const W = 512, [c, x] = canvas(W), r = rng(11);
+    x.fillStyle = tone; x.fillRect(0, 0, W, W);
+    for (let i = 0; i < 18; i++) {
+      x.strokeStyle = vein; x.globalAlpha = 0.08 + r() * 0.35; x.lineWidth = 0.5 + r() * 2.5;
+      let px = r() * W, py = r() * W; x.beginPath(); x.moveTo(px, py);
+      for (let k = 0; k < 40; k++) { px += (r() - 0.3) * 30; py += (r() - 0.5) * 30; x.lineTo(px, py); }
+      x.stroke();
+    }
+    x.globalAlpha = 1;
+    return tex(c);
+  });
+}
+
+// ---------- Fabric ----------
+export function weaveNormal() {
+  return once('weave', () => {
+    const W = 128, [c, x] = canvas(W);
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const v = 128 + 60 * Math.sin(i * Math.PI / 2) * Math.sin(j * Math.PI / 2);
+      x.fillStyle = `rgb(${v},${v},${v})`; x.fillRect(i, j, 1, 1);
+    }
+    const t = tex(normalFromHeight(c, 0.6), { srgb: false, repeat: 1 });
+    return t;
+  });
+}
+export function velvetNormal() {
+  return once('velvet', () => tex(normalFromHeight(noiseCanvas(256, 5, 0.5), 0.8), { srgb: false }));
+}
+export function stripeTexture() {
+  return once('stripe', () => {
+    const [c, x] = canvas(128);
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f1ede6' : '#141414'; x.fillRect(i * 16, 0, 16, 128); }
+    return tex(c);
+  });
+}
+// Silk wall panels with a faint vertical stripe.
+export function wallFabric(tone = '#d9ccb6') {
+  return once('wall:' + tone, () => {
+    const W = 256, [c, x] = canvas(W), base = new THREE.Color(tone), r = rng(21);
+    x.fillStyle = tone; x.fillRect(0, 0, W, W);
+    for (let i = 0; i < W; i += 2) { const col = base.clone().offsetHSL(0, 0, (r() - 0.5) * 0.035); x.fillStyle = '#' + col.getHexString(); x.fillRect(i, 0, 2, W); }
+    return tex(c);
+  });
+}
+
+// ---------- Flowers ----------
+export const FLOWER_SETS = {
+  white: ['#f7f4ee', '#efe9df', '#e8e2d6', '#f2efe9', '#dfe6d8'],
+  blush: ['#f2d3cf', '#e8b9b6', '#f7e6e2', '#f6f1ec', '#e3c3bd'],
+  pink: ['#e7a1b0', '#d97d93', '#f3c4cf', '#f6e2e6', '#c95f7b'],
+  red: ['#9e1b2f', '#b8283b', '#7c1424', '#d84a5a', '#f3ece6'],
+  peach: ['#f2b99a', '#eaa07f', '#f7d6c3', '#f6eee6', '#e8c29a'],
+  lilac: ['#c8b3da', '#a98cc3', '#e3d7ee', '#f3eef6', '#8e6fae'],
+  gold: ['#f3e3b5', '#e7c97c', '#f6efd9', '#fbf7ec', '#d9b46a'],
+  blue: ['#9fb7dd', '#6f8fc9', '#dbe5f3', '#f4f6fa', '#3e5f9c'],
+  green: ['#c9d8b3', '#9db37d', '#eef3e5', '#f7f6ef', '#7e9a63'],
+};
+export function flowerWallTexture(set = 'white') {
+  return once('fwall:' + set, () => {
+    const S = 512, cols = FLOWER_SETS[set] || FLOWER_SETS.white, r = rng(31);
+    const [c, x] = canvas(S), [hc, hx] = canvas(S);
+    x.fillStyle = '#4a5a3c'; x.fillRect(0, 0, S, S);
+    hx.fillStyle = '#000'; hx.fillRect(0, 0, S, S);
+    // leaves
+    for (let i = 0; i < 260; i++) {
+      const px = r() * S, py = r() * S, a = r() * Math.PI;
+      x.fillStyle = ['#56693f', '#6d8150', '#3f5130'][i % 3];
+      x.save(); x.translate(px, py); x.rotate(a); x.beginPath(); x.ellipse(0, 0, 7, 16, 0, 0, Math.PI * 2); x.fill(); x.restore();
+    }
+    // roses / peonies, drawn so the pattern wraps
+    for (let i = 0; i < 150; i++) {
+      const px = r() * S, py = r() * S, rad = 16 + r() * 22, col = new THREE.Color(cols[Math.floor(r() * cols.length)]);
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        const cx = px + ox, cy = py + oy;
+        if (cx < -rad || cx > S + rad || cy < -rad || cy > S + rad) continue;
+        const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, '#' + col.clone().offsetHSL(0, 0, -0.12).getHexString());
+        g.addColorStop(0.7, '#' + col.getHexString());
+        g.addColorStop(1, '#' + col.clone().offsetHSL(0, 0, -0.18).getHexString());
+        x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = '#' + col.clone().offsetHSL(0, 0, -0.22).getHexString(); x.lineWidth = 1.4; x.globalAlpha = 0.55;
+        for (let k = 1; k < 5; k++) { x.beginPath(); x.arc(cx + (r() - 0.5) * 3, cy + (r() - 0.5) * 3, rad * k / 5, r() * 6, r() * 6 + 4); x.stroke(); }
+        x.globalAlpha = 1;
+        const hg = hx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        hg.addColorStop(0, '#999'); hg.addColorStop(0.6, '#fff'); hg.addColorStop(1, '#222');
+        hx.fillStyle = hg; hx.beginPath(); hx.arc(cx, cy, rad, 0, Math.PI * 2); hx.fill();
+      }
+    }
+    return { map: tex(c), normalMap: tex(normalFromHeight(hc, 3), { srgb: false }) };
+  });
+}
+
+// ---------- Light ----------
+export function glowTexture(inner = 1, soft = 0.0) {
+  return once('glow' + inner + soft, () => {
+    const S = 256, [c, x] = canvas(S);
+    const g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    g.addColorStop(0, `rgba(255,255,255,${inner})`); g.addColorStop(0.25 + soft, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, S, S);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+}
+// Wall wash from an uplight: bright at the floor, fading upwards.
+export function washTexture() {
+  return once('wash', () => {
+    const W = 128, H = 256, [c, x] = canvas(W, H);
+    const img = x.createImageData(W, H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const u = (i / (W - 1)) * 2 - 1, v = 1 - j / (H - 1); // v=0 floor, 1 top
+      const spread = 0.25 + v * 0.75, a = Math.max(0, 1 - (u / spread) ** 2) * Math.pow(1 - v, 0.9) * (v > 0.02 ? 1 : v / 0.02);
+      const k = (j * W + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = Math.min(255, a * 255);
+    }
+    x.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+}
+// Mirror-ish dance floor tiles, LED panels, checkerboard.
+export function floorTiles(style) {
+  return once('tiles:' + style, () => {
+    const S = 512, [c, x] = canvas(S);
+    if (style === 'checker') {
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#f4f1ea'; x.fillRect(i * 128, j * 128, 128, 128); }
+    } else if (style === 'led') {
+      x.fillStyle = '#0b0b10'; x.fillRect(0, 0, S, S);
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const g = x.createRadialGradient(i * 32 + 16, j * 32 + 16, 0, i * 32 + 16, j * 32 + 16, 14); g.addColorStop(0, '#fff6dd'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(i * 32, j * 32, 32, 32); }
+    } else if (style === 'wood') {
+      return woodTexture('#9a6e46', 4);
+    } else {
+      const base = style === 'blackgloss' ? '#0d0d0f' : '#f6f4ef';
+      x.fillStyle = base; x.fillRect(0, 0, S, S);
+      x.strokeStyle = style === 'blackgloss' ? '#2b2b2e' : '#d9d4ca'; x.lineWidth = 3;
+      for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 128, 0); x.lineTo(i * 128, S); x.stroke(); x.beginPath(); x.moveTo(0, i * 128); x.lineTo(S, i * 128); x.stroke(); }
+    }
+    return tex(c);
+  });
+}
+export function textTexture(text, { w = 512, h = 128, color = '#2a2a2a', bg = null, font = '600 64px "Cormorant Garamond", Georgia, serif' } = {}) {
+  const [c, x] = canvas(w, h);
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); }
+  x.fillStyle = color; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, w / 2, h / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}

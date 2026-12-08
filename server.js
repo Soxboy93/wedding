@@ -285,7 +285,7 @@ function friendlyError(e) {
 }
 
 // ---------- routes ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -414,6 +414,25 @@ async function handle(req, res) {
       });
       return res.end(buf);
     }
+    // 3D ballroom designs: one JSON document per design, shared by everyone signed in.
+    if (p === '/api/ballroom' && req.method === 'GET') return send(res, 200, { designs: readJSON('ballroom.json', {}) });
+    if (p.startsWith('/api/ballroom/')) {
+      const did = decodeURIComponent(p.slice('/api/ballroom/'.length));
+      if (!/^[\w-]{1,40}$/.test(did)) return send(res, 400, { error: 'bad id' });
+      const all = readJSON('ballroom.json', {});
+      if (req.method === 'PUT') {
+        const buf = await readBody(req, 4 * 1024 * 1024);
+        let d;
+        try { d = JSON.parse(buf.toString('utf8')); } catch { return send(res, 400, { error: 'bad json' }); }
+        if (!d || typeof d !== 'object' || !Array.isArray(d.items)) return send(res, 400, { error: 'not a design' });
+        d.id = did; d.updatedBy = user;
+        all[did] = d;
+        writeJSON('ballroom.json', all);
+        return send(res, 200, { ok: true, updatedAt: d.updatedAt });
+      }
+      if (req.method === 'DELETE') { delete all[did]; writeJSON('ballroom.json', all); return send(res, 200, { ok: true }); }
+      return send(res, 405, { error: 'method not allowed' });
+    }
     if (p === '/api/aikey' && req.method === 'POST') {
       const key = String((await readJSONBody(req)).key || '').trim();
       if (key.length < 20 || key.length > 300 || /\s/.test(key)) return send(res, 400, { error: 'That does not look like an API key.' });
@@ -438,7 +457,9 @@ async function handle(req, res) {
 
   // static
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
-  const rel = p === '/' ? 'index.html' : /^\/rsvp\/[\w-]+$/.test(p) ? 'rsvp.html' : p.replace(/^\/+/, '');
+  if (p === '/ballroom') return send(res, 302, '', { Location: (onPublic ? '' : BASE) + '/ballroom/' });
+  let rel = p === '/' ? 'index.html' : /^\/rsvp\/[\w-]+$/.test(p) ? 'rsvp.html' : p.replace(/^\/+/, '');
+  if (rel.endsWith('/')) rel += 'index.html';
   const full = path.normalize(path.join(PUBLIC, rel));
   if (!full.startsWith(PUBLIC + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return send(res, 404, 'Not found');
   let buf = fs.readFileSync(full);

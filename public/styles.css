@@ -50,6 +50,9 @@ p { margin: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { background: none; border: 0; color: #c5d0cb; padding: 10px 14px 12px; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 500; }
 .tabs button[aria-selected=true] { color: #fff; border-color: #d9b77c; }
+.tabs .tab-link { color: #e9cf9c; padding: 10px 14px 12px; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 500; text-decoration: none; margin-left: auto; }
+.tabs .tab-link::after { content: ' ↗'; font-size: .85em; }
+.tabs .tab-link:hover { color: #fff; }
 main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 90px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 20px; }
 .grid { display: grid; gap: 16px; }
@@ -337,7 +340,9 @@ details.full[open] > summary { display: none; }
   .brand h1 { font-size: 23px; } .brand .cd { display: none; }
   .saved { font-size: 11px; }
   main { padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); }
-  .bnav { display: grid; grid-template-columns: repeat(6, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,253,249,.97); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px rgba(31,58,52,.08); }
+  .bnav { display: grid; grid-template-columns: repeat(7, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,253,249,.97); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 20px rgba(31,58,52,.08); }
+  .bnav a { color: var(--muted); display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 11px; font-weight: 500; border-radius: 12px; min-height: 52px; text-decoration: none; }
+  .bnav a svg { width: 23px; height: 23px; }
   .bnav button { border: 0; background: none; color: var(--muted); display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 11px; font-weight: 500; border-radius: 12px; min-height: 52px; }
   .bnav svg { width: 23px; height: 23px; }
   .bnav button[aria-current=true] { color: var(--green); background: var(--gold-soft); font-weight: 600; }
