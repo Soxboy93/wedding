@@ -179,7 +179,7 @@ export const DECOR = [
   { id: 'd-photobooth', name: 'Photo-booth backdrop', opts: { model: 'flowerwall', w: 3, h: 2.6, flower: 'pink' } },
   { id: 'd-gift', name: 'Gift / guest-book table', opts: { model: 'table', shape: 'rect', base: 'block', finish: 'white', top: 'white', w: 1.8, d: 0.6, cloth: 'floor', clothColor: 'ivory' } },
 ];
-for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: null });
+for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: `piece-${d.id.slice(2)}.jpg` }); // rendered from the 3D models
 
 export const byId = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
 export const CHAIRS = ITEMS.filter((x) => x.cat === 'chairs');

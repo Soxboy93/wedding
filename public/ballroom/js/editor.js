@@ -130,7 +130,7 @@ export class Editor {
     if ((o.model === 'easel' || o.model === 'ledscreen') && (o.text ?? (o.model === 'easel' ? 'Yazan & Jude' : 'Yazan & Jude'))) {
       const text = o.text ?? 'Yazan & Jude';
       const scr = o.model === 'ledscreen';
-      const t = textTexture(text, { w: 1024, h: scr ? 576 : 1365, color: scr ? '#f5e6c8' : '#4a3a24', bg: scr ? '#1b1410' : '#fbf8f1', font: scr ? 'italic 600 120px "Cormorant Garamond", Georgia, serif' : 'italic 600 110px "Cormorant Garamond", Georgia, serif' });
+      const t = textTexture(text, { w: 1024, h: scr ? 576 : 1365, color: scr ? '#f5e6c8' : '#2f2415', bg: scr ? '#1b1410' : '#bdb5a6', font: scr ? 'italic 600 120px "Cormorant Garamond", Georgia, serif' : 'italic 600 110px "Cormorant Garamond", Georgia, serif' });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(scr ? o.w || 5 : 0.56, scr ? o.h || 3 : 0.8), new THREE.MeshBasicMaterial({ map: t, toneMapped: !scr }));
       m.userData.ownMap = true;
       if (scr) m.position.set(0, 0.65 + (o.h || 3) / 2, 0.075);

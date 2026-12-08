@@ -1196,6 +1196,7 @@ function openGallery(tab) {
   if (isMobile()) setSheet(null);
   if (!modal.hidden) closeModal();
   const was = gallery.isOpen();
+  $('#toast').classList.remove('on'); // a tip about the 3D view must not sit on top of the gallery
   gallery.open(tab);
   try { if (!was && !(history.state && history.state.gallery)) history.pushState({ gallery: 1 }, ''); } catch { /* sandboxed frame */ }
 }
