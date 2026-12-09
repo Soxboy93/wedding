@@ -911,7 +911,7 @@ function layoutForm(p) {
     <label><span>Centerpiece</span>${sel('centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra']], p.centerpiece)}</label>
     <label><span>Flowers</span>${sel('flower', Object.keys(FLOWER_SETS).map((c) => [c, nice(c)]), p.flower)}</label>
     <label><span>Runner</span>${sel('runner', [['none', 'None'], ['satin', 'Satin runner']], p.runner)}</label>
-    <label><span>Space between tables</span>${sel('aisle', [[0.5, 'Tight (0.5 m)'], [0.7, 'Standard (0.7 m)'], [1.0, 'Roomy (1.0 m)'], [1.4, 'Generous (1.4 m)']], p.aisle)}</label>
+    <label><span>Space between tables</span>${sel('aisle', [[0.5, 'Tight (1.0 m)'], [0.7, 'Standard (1.2 m)'], [1.0, 'Roomy (1.5 m)'], [1.4, 'Generous (1.9 m)']], p.aisle)}</label>
     <h3 class="full" style="margin:6px 0 0">Friends' area · high tables with stools</h3>
     <label><span>Guests on stools</span><input class="in" type="number" name="friends" min="0" max="1500" step="2" value="${p.friends || 0}"></label>
     <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>

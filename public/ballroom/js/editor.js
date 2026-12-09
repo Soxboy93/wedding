@@ -7,7 +7,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { byId, ITEMS } from './catalog.js';
 import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize } from './models.js';
 import { textTexture, washTexture, glowTexture } from './textures.js';
-import { X0, Z0, W, D, STAGE, SECTIONS } from './room.js';
+import { X0, Z0, W, D, STAGE, SECTIONS, DOORS } from './room.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const PLATFORM = new Set(['kosha', 'riser', 'runway', 'dancefloor']);
@@ -380,19 +380,29 @@ export class Editor {
     if (cakeAt) solo.push([...cakeAt, 0.8]);
     if (djAt && !bareStage) solo.push([...djAt, 1.2]);
     const margin = 1.0;
-    let friendSpots = [], frx = 0, frz = 0;
+    // the walk from the foyer doors to the dance floor (or the stage): the runway, or a 3 m aisle
+    const walk = rw ? { x0: rw.x0, x1: rw.x1, z1: rw.z1 + 0.5 } : { x0: koshaX - 1.5, x1: koshaX + 1.5, z1: df ? df.z - df.d / 2 : frontZ - 2 };
+    let friendSpots = [], frx = 0, frz = 0, loose = 0.5; // loose: extra elbow room, given up step by step if the tables would not fit
     // (x, z) is the middle of a table that reaches rx / rz from it, chairs included
     const blocked = (x, z, rx, rz) => {
-      const pad = 0.35;
+      const pad = 0.4 + loose * 0.8, strip = 1.5 + loose;
+      // nothing in front of a door, and a clear walk from the foyer doors to the dance floor
+      for (const d of DOORS) {
+        const along = d.nx ? Math.abs(z - d.z) : Math.abs(x - d.x), into = d.nx ? (x - d.x) * d.nx : (z - d.z) * d.nz;
+        if (along < d.w / 2 + 0.4 + (d.nx ? rz : rx) && into < (d.nz > 0 ? strip : margin) + (d.nx ? rx : rz) - 1e-6) return true; // the foyer doors get the deepest clear strip
+      }
+      if (walk && x > walk.x0 - rx && x < walk.x1 + rx && z < walk.z1 + rz) return true;
       if (df && Math.abs(x - df.x) < df.w / 2 + rx + pad && Math.abs(z - df.z) < df.d / 2 + rz + pad) return true;
       if (rw && x > rw.x0 - rx && x < rw.x1 + rx && z > rw.z0 - 0.5 && z < rw.z1 + 0.5) return true;
       if (p.kosha !== 'none' && Math.abs(x - koshaX) < (useHotelStage ? stageW : kw) / 2 + rx + 0.6 && z > frontZ - rz - 0.2) return true;
       if (bareStage && Math.abs(x - stageCx) < stageW / 2 + rx + 0.5 && z > -Z0 - STAGE.out - rz - 0.5) return true;
       if (p.buffet && z < Z0 + 0.9 + 1.2 + rz && Math.abs(x - (b.x0 + 4)) < 3.5 + rx) return true;
       for (const [sx, sz, sr] of solo) if (Math.abs(x - sx) < sr + rx && Math.abs(z - sz) < sr + rz) return true;
-      for (const [fx, fz] of friendSpots) if (Math.abs(x - fx) < rx + frx + 0.45 && Math.abs(z - fz) < rz + frz + 0.45) return true;
+      for (const [fx, fz] of friendSpots) if (Math.abs(x - fx) < rx + frx + 0.5 + loose && Math.abs(z - fz) < rz + frz + 0.5 + loose) return true;
       return false;
     };
+    const attempt = () => {
+    friendSpots = []; frx = frz = 0;
     // friends' area: high tables with bar stools, by the dance floor or at one end of the room
     const friends = Math.max(0, Math.min(Math.round(p.friends || 0), p.guests));
     const fref = byId[p.friendsTable] && byId[p.friendsTable].opts.model === 'table' ? p.friendsTable : 'p27-05';
@@ -401,7 +411,7 @@ export class Editor {
     if (needF) {
       const [fw, fd] = tableSize(byId[fref].opts);
       const rx = fw / 2 + 0.58, rz = fd / 2 + 0.58; // table + stools
-      const px = 2 * rx + 0.55, pz = 2 * rz + 0.55;
+      const px = 2 * rx + 0.7 + loose * 1.2, pz = 2 * rz + 0.7 + loose * 1.2; // room to walk between the stools of two tables
       const xa = b.x0 + margin + rx, xb = b.x1 - margin - rx, za = Z0 + margin + rz, zb = -Z0 - margin - rz;
       const cand = [];
       if (p.friendsAt === 'west' || p.friendsAt === 'east') {
@@ -417,7 +427,7 @@ export class Editor {
         const ax = df ? df.x : koshaX, half = df ? df.w / 2 : 0;
         const deep = df ? df.z - df.d / 2 - 0.5 : zb - 2.2 * pz;
         for (const side of [-1, 1]) for (let c = 0; ; c++) {
-          const x = ax + side * (half + 0.5 + rx + c * px);
+          const x = ax + side * (half + 0.6 + loose * 0.8 + rx + c * px);
           if (x < xa - 1e-6 || x > xb + 1e-6) break;
           for (let j = 0; ; j++) { const z = zb - j * pz; if (z < za - 1e-6) break; if (!blocked(x, z, rx, rz)) cand.push([x, z, (z < deep ? 10000 + j * 1000 : 0) + c * 100 + j + (side > 0 ? 0.5 : 0)]); }
         }
@@ -445,7 +455,7 @@ export class Editor {
     const need = Math.ceil((p.guests - friendSeats) / Math.max(1, seats));
     const reachX = tw / 2 + 0.62, reachZ = td / 2 + 0.62; // table + chairs
     const aisle = p.aisle ?? 0.7;
-    const pitchX = 2 * reachX + aisle, pitchZ = 2 * reachZ + aisle;
+    const pitchX = 2 * reachX + aisle + loose, pitchZ = 2 * reachZ + aisle + loose; // aisle = clear walkway once guests are seated
     const cand = [];
     const stagger = base.shape === 'round';
     // a friends' area at one end of the room: the dining rows start right beside its last full column
@@ -456,16 +466,28 @@ export class Editor {
       if (p.friendsAt === 'west') gx0 = Math.max(gx0, Math.max(...full) + frx + 0.7 + reachX); else gx1 = Math.min(gx1, Math.min(...full) - frx - 0.7 - reachX);
       if (p.friendsAt === 'east') gx0 += (gx1 - gx0) % pitchX; // keep the rows tight against the friends' area
     }
-    for (let row = 0; ; row++) {
-      const z = Z0 + margin + reachZ + row * pitchZ * (stagger ? 0.87 : 1);
-      if (z > -Z0 - margin - reachZ) break;
-      const off = stagger && row % 2 ? pitchX / 2 : 0;
-      for (let x = gx0 + off; x <= gx1 + 1e-6; x += pitchX) if (!blocked(x, z, reachX, reachZ)) cand.push([x, z]);
+    // rows spread evenly between the foyer and stage walls, columns mirrored about the centre walk
+    const zFr = friendSpots.length && !(p.friendsAt === 'west' || p.friendsAt === 'east') ? Math.min(...friendSpots.map((f) => f[1])) - frz - reachZ - 0.5 - loose : Infinity;
+    const zA = Z0 + 1.5 + loose + reachZ, zB = Math.max(zA, Math.min(-Z0 - margin - reachZ, zFr)), stepZ = pitchZ * (stagger ? 0.87 : 1);
+    const nRows = Math.max(1, Math.floor((zB - zA) / stepZ) + 1), gapZ = nRows > 1 ? (zB - zA) / (nRows - 1) : 0;
+    const ends = friendSpots.length && (p.friendsAt === 'west' || p.friendsAt === 'east');
+    const half = Math.max(pitchX / 2, (walk.x1 - walk.x0) / 2 + reachX);
+    for (let row = 0; row < nRows; row++) {
+      const z = zA + row * gapZ, off = stagger && row % 2 ? pitchX / 2 : 0;
+      const xs = [];
+      if (ends) for (let x = gx0 + off; x <= gx1 + 1e-6; x += pitchX) xs.push(x);
+      else for (const side of [-1, 1]) for (let x = half + off; ; x += pitchX) { const X = koshaX + side * x; if (X < gx0 - 1e-6 || X > gx1 + 1e-6) break; xs.push(X); }
+      for (const x of xs) if (!blocked(x, z, reachX, reachZ)) cand.push([x, z]);
     }
     // closest to the dance floor first
     const fx = df ? df.x : koshaX, fz = df ? df.z : frontZ;
-    cand.sort((a, c) => Math.hypot(a[0] - fx, (a[1] - fz) * 1.2) - Math.hypot(c[0] - fx, (c[1] - fz) * 1.2));
+    cand.sort((a, c) => (ends ? Math.hypot(a[0] - fx, (a[1] - fz) * 1.2) - Math.hypot(c[0] - fx, (c[1] - fz) * 1.2) : 0) || (c[1] - a[1]) || (Math.abs(a[0] - fx) - Math.abs(c[0] - fx))); // whole rows, nearest the dance floor first
     const chosen = cand.slice(0, need);
+    return { friends, fref, per, needF, friendSeats, ref, o, seats, need, chosen };
+    };
+    let R;
+    for (loose of [0.5, 0.35, 0.2, 0.1, 0]) { R = attempt(); if (R.chosen.length >= R.need && friendSpots.length >= R.needF) break; }
+    const { friends, fref, per, needF, friendSeats, ref, o, seats, need, chosen } = R;
     // number from the front (stage wall) backwards, left to right
     chosen.sort((a, c) => (c[1] - a[1]) || (a[0] - c[0]));
     let n = 1;

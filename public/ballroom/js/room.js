@@ -30,6 +30,12 @@ const WEST_GLAZING = [[0.9, 4.2], [18.2, 21.5]];
 const EAST_DOORS = [11.2];
 const SOUTH_SINGLE = [12.0, 14.2, 27.3];
 const SOUTH_SERVICE = 32.1;
+// Every door as a spot on the floor plan: where it is, which way it opens into the room, how wide.
+export const DOORS = [
+  ...NORTH_DOORS.map((a) => ({ x: X0 + a, z: Z0, nx: 0, nz: 1, w: 1.8 })), ...NORTH_SINGLE.map((a) => ({ x: X0 + a, z: Z0, nx: 0, nz: 1, w: 0.95 })),
+  ...WEST_DOORS.map((a) => ({ x: X0, z: Z0 + a, nx: 1, nz: 0, w: 1.8 })), ...EAST_DOORS.map((a) => ({ x: -X0, z: Z0 + a, nx: -1, nz: 0, w: 1.8 })),
+  ...SOUTH_SINGLE.map((a) => ({ x: X0 + a, z: -Z0, nx: 0, nz: -1, w: 0.95 })), { x: X0 + SOUTH_SERVICE, z: -Z0, nx: 0, nz: -1, w: 2.4 },
+];
 export const STAGE = { x0: 14.8 + X0, x1: 25.2 + X0, out: 1.9, recess: 2.3, h: 0.6 };
 
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
