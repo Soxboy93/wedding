@@ -27,7 +27,7 @@ const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
 const MQ = matchMedia('(max-width: 900px), (max-height: 520px)');
 const isMobile = () => MQ.matches;
 const TOUCH = (navigator.maxTouchPoints || 0) > 0;
-const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
+const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', drape: '⫴', ceildrape: '⌒', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
 
 function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -516,6 +516,7 @@ const FINISHES = ['white', 'cream', 'black', 'gold', 'champagne', 'silver', 'pew
 const TOPS = ['glass', 'white', 'black', 'mirror', 'marble', 'stone', 'wood', 'gold'];
 const FRAMES = ['white', 'cream', 'black', 'gold', 'silver', 'clear', 'goldclear', 'smoke', 'walnut', 'oak', 'rattan'];
 const PALETTE = ['white', 'ivory', 'cream', 'beige', 'champagne', 'taupe', 'blush', 'pink', 'rose', 'lilac', 'purple', 'burgundy', 'red', 'sage', 'green', 'olive', 'emerald', 'teal', 'lightblue', 'blue', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver', 'brown'];
+const DRAPE_COLS = ['navy', 'blue', 'lightblue', 'teal', 'white', 'ivory', 'champagne', 'gold', 'blush', 'pink', 'lilac', 'purple', 'burgundy', 'red', 'emerald', 'sage', 'silver', 'black'];
 const LINENS = ['white', 'ivory', 'cream', 'champagne', 'blush', 'pink', 'rose', 'lilac', 'burgundy', 'sage', 'emerald', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver'];
 const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', led: 'LED starlit', wood: 'Parquet' };
 const nice = (v) => NICE[v] || String(v).charAt(0).toUpperCase() + String(v).slice(1);
@@ -538,6 +539,8 @@ const MODEL_FIELDS = {
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   arch: [F.num('w', 'Width', 1.8, 5, 0.1), F.num('h', 'Height', 2.2, 4.5, 0.1), F.flowers()],
   column: [F.num('h', 'Height', 0.6, 2.4, 0.1), F.flowers()],
+  drape: [F.sw('color', 'Colour', DRAPE_COLS), F.chips('fabric', 'Fabric', ['satin', 'velvet', 'chiffon']), F.chips('style', 'Style', [['straight', 'Straight'], ['swag', 'With swags'], ['tieback', 'Tied back']]), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]), F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 2, 6.5, 0.1)],
+  ceildrape: [F.sw('color', 'Colour', DRAPE_COLS), F.chips('style', 'Style', [['swags', 'Swags'], ['canopy', 'Canopy (tent)']]), F.chips('fabric', 'Fabric', [['chiffon', 'Chiffon (sheer)'], ['satin', 'Satin']]), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]), F.num('w', 'Width', 3, 38, 0.5), F.num('d', 'Depth', 3, 22, 0.5), F.num('h', 'Hang height', 3, 6.5, 0.1)],
   flowerwall: [F.num('w', 'Width', 1.2, 12, 0.2), F.num('h', 'Height', 1.6, 4.5, 0.1), F.flowers()],
   cake: [F.chips('tiers', 'Tiers', [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]), F.flowers(), F.sw('clothColor', 'Table cloth', LINENS)],
   sweetheart: [F.flowers(), F.pick('chair', 'Chairs', CHAIRS), F.sw('clothColor', 'Table cloth', LINENS)],
@@ -671,7 +674,7 @@ function renderOverview(el) {
     <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button><button class="b" data-act="gallery">Gallery</button></div>
     <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
-    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
+    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-drape', 'd-drapetie', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
     <h3>Ask the hotel</h3>
     <p style="font-size:12px">Room sizes are measured from the hotel's CAD plan. The ceiling height is a guess (${current.room.ceiling} m) — confirm it with Grand Hyatt and set it in ⚙ Settings.</p>
   </div>`;

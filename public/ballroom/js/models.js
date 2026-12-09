@@ -679,9 +679,91 @@ function centerpieceBuild(p, o) {
   }
 }
 
+
+// ---------------------------------------------------------------- draping
+const DRAPE_MAT = { satin: 'dsatin', velvet: 'dvelvet', chiffon: 'dchiffon' };
+// A pleated fabric panel hanging from y = h down to the floor; pinch(v) narrows it (0 = bottom, 1 = top) for tie-backs.
+function pleatPanel(w, h, folds, amp, anchor = 0, pinch = null) {
+  const nx = Math.max(16, Math.round(folds * 8)), g = new THREE.PlaneGeometry(w, h, nx, 24), a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i), y = a.getY(i), u = (x + w / 2) / w, v = (y + h / 2) / h;
+    let X = x, Z = amp * Math.sin(u * folds * PI * 2) * (0.55 + 0.45 * (1 - v));
+    if (pinch) { const k = pinch(v); X = anchor + (x - anchor) * k; Z *= 1 + (1 - k) * 1.6; }
+    if (v < 0.04) Z += (0.04 - v) * 3; // a little puddle on the floor
+    a.setXYZ(i, X, y + h / 2, Z);
+  }
+  g.computeVertexNormals(); return g;
+}
+// A hanging fabric band from (x0,z0) to (x1,z1) at height y, sagging in the middle, wide in the middle and gathered at the ends.
+function swagBand(x0, z0, x1, z1, y, sag, width, gather = 0.2, fan = false) {
+  const L = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(1, 1, 40, 6), a = g.attributes.position;
+  const dx = (x1 - x0) / L, dz = (z1 - z0) / L;
+  for (let i = 0; i < a.count; i++) {
+    const u = a.getX(i) + 0.5, t = a.getY(i), s = Math.sin(PI * u);
+    const wd = width * (fan ? gather + (1 - gather) * u : gather + (1 - gather) * s), off = t * wd;
+    const yy = y - sag * s - 0.12 * s * (1 - 4 * t * t) + 0.03 * Math.sin(u * 37 + t * 9) * s;
+    a.setXYZ(i, x0 + dx * L * u - dz * off, yy, z0 + dz * L * u + dx * off);
+  }
+  g.computeVertexNormals(); return g;
+}
+function fairyDots(p, pts) { for (const [x, y, z] of pts) p.add(T(sphere(0.018, 6, 4), x, y, z), 'cled'); }
+function drapeBuild(p, o) {
+  const w = o.w || 6, h = o.h || 5, col = COLORS[o.color] || o.color || COLORS.navy, M = DRAPE_MAT[o.fabric] || 'dsatin';
+  const folds = Math.max(4, Math.round(w / (o.fabric === 'velvet' ? 0.32 : 0.26)));
+  if (o.style === 'tieback') {
+    // a sheer layer behind and two heavy panels tied back to the sides
+    p.add(T(pleatPanel(w, h, folds * 1.4, 0.04), 0, 0, -0.08), ['dchiffon', o.sheer ? (COLORS[o.sheer] || o.sheer) : '#f4f1ea']);
+    for (const s of [-1, 1]) {
+      const pin = (v) => (v < 0.32 ? 0.42 + (0.32 - v) * 1.1 : 0.42 + (v - 0.32) / 0.68 * 0.58);
+      p.add(T(pleatPanel(w / 2, h, folds / 2, 0.05, s * w / 4, pin), s * w / 4, 0, 0.02), [M, col]);
+      p.add(T(torus(0.09, 0.025, 6, 16), s * (w / 2 - w * 0.21), h * 0.32, 0.12, 0, PI / 2, 0, 1.6, 1, 1), finish('gold'));
+    }
+  } else p.add(pleatPanel(w, h, folds, o.fabric === 'chiffon' ? 0.04 : 0.05), [M, col]);
+  if (o.style === 'swag' || o.style === 'tieback') {
+    const n = Math.max(2, Math.round(w / 2));
+    for (let i = 0; i < n; i++) { const x0 = -w / 2 + i * w / n; p.add(swagBand(x0, 0.14, x0 + w / n, 0.14, h - 0.02, 0.45, 0.42, 0.35), [M, col]); }
+  }
+  p.add(block(w + 0.1, 0.06, 0.06, 0, h - 0.03, 0), finish(o.rod || 'gold'));
+  if (o.lights) {
+    const pts = [];
+    for (let x = -w / 2 + 0.2; x < w / 2; x += 0.35) for (let y = h - 0.3; y > 0.4; y -= 0.38) pts.push([x + Math.sin(y * 5) * 0.03, y, 0.16]);
+    fairyDots(p, pts);
+  }
+}
+function ceilDrapeBuild(p, o) {
+  const w = o.w || 12, d = o.d || 8, h = o.h || 5.4, col = COLORS[o.color] || o.color || COLORS.blue;
+  const M = 'cdrape:' + (o.fabric === 'satin' ? 'satin' : 'chiffon') + ':' + col, dots = [];
+  if (o.style === 'canopy') {
+    // panels from a centre ring out to the edges, like a tent
+    const n = 16, per = 2 * (w + d), ring = 0.6;
+    for (let i = 0; i < n; i++) {
+      let s = (i + 0.5) / n * per, x, z;
+      if (s < w) { x = -w / 2 + s; z = -d / 2; } else if ((s -= w) < d) { x = w / 2; z = -d / 2 + s; } else if ((s -= d) < w) { x = w / 2 - s; z = d / 2; } else { s -= w; x = -w / 2; z = d / 2 - s; }
+      const L = Math.hypot(x, z), cx = x / L * ring, cz = z / L * ring;
+      p.add(swagBand(cx, cz, x, z, h, Math.min(1.2, L * 0.18), per / n * 1.02, 0.05, true), M);
+      if (o.lights) for (let k = 1; k < 10; k++) { const u = k / 10; dots.push([cx + (x - cx) * u, h - Math.min(1.2, L * 0.18) * Math.sin(PI * u) - 0.1, cz + (z - cz) * u]); }
+    }
+    p.add(T(torus(ring, 0.05, 8, 40), 0, h, 0, PI / 2), finish('gold'));
+    for (let k = 0; k < 24; k++) { const a = k / 24 * PI * 2; p.add(post(0.006, 0.5 + (k % 3) * 0.2, Math.cos(a) * ring * 0.8, h - 0.5 - (k % 3) * 0.2, Math.sin(a) * ring * 0.8, 6), 'crystal'); }
+  } else {
+    // parallel swags across the width of the room
+    const n = Math.max(2, Math.round(d / 1.5));
+    for (let i = 0; i < n; i++) {
+      const z = -d / 2 + (i + 0.5) * d / n, sag = Math.min(1.4, w * 0.1);
+      p.add(swagBand(-w / 2, z, w / 2, z, h, sag, d / n * 0.8, 0.25), M);
+      if (o.lights) for (let k = 1; k < 24; k++) { const u = k / 24; dots.push([-w / 2 + w * u, h - sag * Math.sin(PI * u) - 0.1, z]); }
+    }
+  }
+  if (dots.length) fairyDots(p, dots);
+  // outline on the floor, shown only in the plan and when looking down through the ceiling
+  p.add(T(new THREE.PlaneGeometry(w, d), 0, 0.015, 0, -PI / 2), ['planfill', '#f6e7c8']);
+  for (const [bw, bd, x, z] of [[w, 0.08, 0, -d / 2], [w, 0.08, 0, d / 2], [0.08, d, -w / 2, 0], [0.08, d, w / 2, 0]]) p.add(T(new THREE.PlaneGeometry(bw, bd), x, 0.02, z, -PI / 2), ['planmark', '#f6e7c8']);
+}
 // ---------------------------------------------------------------- decor & extras
 function decorBuild(p, o) {
   switch (o.model) {
+    case 'drape': drapeBuild(p, o); break;
+    case 'ceildrape': ceilDrapeBuild(p, o); break;
     case 'riser': case 'runway': case 'kosha': {
       const { w, d, h } = o;
       const top = o.style === 'mirror' ? finish('mirror') : o.style === 'white' ? finish('white') : o.style === 'gloss' ? finish('black') : ['velvet', o.carpet || '#e9e1d2'];
@@ -938,6 +1020,8 @@ export function compose(o) {
     case 'arch': add('decor', { model: 'arch', w: o.w, h: o.h, flower: o.flower, frame: o.frame }); foot = { shape: 'rect', w: o.w + 0.5, d: 0.6 }; break;
     case 'column': add('decor', { model: 'column', h: o.h, flower: o.flower, finish: o.finish }); foot = { shape: 'round', w: 0.6, d: 0.6 }; break;
     case 'flowerwall': add('decor', { model: 'flowerwall', w: o.w, h: o.h, flower: o.flower }); foot = { shape: 'rect', w: o.w, d: 0.5 }; break;
+    case 'drape': add('decor', { model: 'drape', w: o.w, h: o.h, color: o.color, fabric: o.fabric, style: o.style, lights: o.lights === true || o.lights === 'on' }); foot = { shape: 'rect', w: o.w, d: 0.4 }; break;
+    case 'ceildrape': add('decor', { model: 'ceildrape', w: o.w, d: o.d, h: o.h, color: o.color, fabric: o.fabric, style: o.style, lights: o.lights === true || o.lights === 'on' }); foot = { shape: 'rect', w: o.w, d: o.d }; break;
     case 'cake': add('decor', { model: 'cake', tiers: o.tiers, flower: o.flower, cloth: o.clothColor }); foot = { shape: 'round', w: 1.1, d: 1.1 }; break;
     case 'sweetheart': {
       add('decor', { model: 'sweetheart', flower: o.flower, cloth: o.clothColor });

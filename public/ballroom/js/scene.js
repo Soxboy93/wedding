@@ -11,7 +11,7 @@ import { proto } from './models.js';
 import { mat } from './materials.js';
 import { Ballroom, W, D, X0, Z0 } from './room.js';
 
-const NO_SHADOW = new Set(['glass', 'tintglass', 'acrylic', 'crystal', 'flame', 'led', 'flower', 'leaf', 'screen', 'ceramic', 'pearl']);
+const NO_SHADOW = new Set(['dchiffon', 'cchiffon', 'csatin', 'cled', 'planmark', 'planfill', 'glass', 'tintglass', 'acrylic', 'crystal', 'flame', 'led', 'flower', 'leaf', 'screen', 'ceramic', 'pearl']);
 
 // ---------------------------------------------------------------- instancing
 class Instancer {
@@ -21,7 +21,7 @@ class Instancer {
     let p = this.pools.get(k);
     if (!p) {
       const m = mat(part.mat);
-      p = { key: k, cap: 0, count: 0, owners: [], color: new THREE.Color(part.color || '#ffffff'), geom: part.geom, material: m, mesh: null, cast: !NO_SHADOW.has(part.mat) && !m.transparent && part.geom.boundingSphere.radius > 0.05 };
+      p = { key: k, over: key.includes('"model":"ceildrape"') ? (part.mat.startsWith('plan') ? 'mark' : 'over') : null, cap: 0, count: 0, owners: [], color: new THREE.Color(part.color || '#ffffff'), geom: part.geom, material: m, mesh: null, cast: !NO_SHADOW.has(part.mat) && !part.mat.startsWith('cdrape') && !m.transparent && part.geom.boundingSphere.radius > 0.05 };
       this.grow(p, 8);
       this.pools.set(k, p);
     }
@@ -36,7 +36,7 @@ class Instancer {
       this.root.remove(p.mesh); p.mesh.dispose();
     }
     mesh.count = p.count; mesh.frustumCulled = false; mesh.castShadow = p.cast; mesh.receiveShadow = true;
-    mesh.userData.pool = p;
+    mesh.userData.pool = p; if (p.over) mesh.visible = p.over === 'over';
     p.mesh = mesh; p.cap = cap;
     this.root.add(mesh);
   }
@@ -69,7 +69,9 @@ class Instancer {
     for (const p of this.dirty) { p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true; p.mesh.boundingSphere = null; }
     this.dirty.clear();
   }
-  meshes() { return [...this.pools.values()].map((p) => p.mesh).filter((m) => m.count > 0); }
+  meshes() { return [...this.pools.values()].map((p) => p.mesh).filter((m) => m.count > 0 && m.visible); }
+  // Ceiling draping would hide the room from above: swap it for its floor outline in the plan and the dollhouse view.
+  overhead(above) { for (const p of this.pools.values()) if (p.over) p.mesh.visible = (p.over === 'mark') === above; }
   stats() { let n = 0, draws = 0; for (const p of this.pools.values()) if (p.count) { n += p.count; draws++; } return { instances: n, draws }; }
 }
 
@@ -324,6 +326,7 @@ export class Viewer {
     if (this.needs <= 0) return;
     this.needs--;
     this.room.updateCutaway(this.activeCamera.position, this.walk.on, this.view === 'top');
+    this.inst.overhead(this.view === 'top' || (!this.walk.on && this.activeCamera.position.y > (this.room.H || 6) + 0.3));
     this.inst.flush();
     this.composer.render();
   }

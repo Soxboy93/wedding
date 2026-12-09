@@ -13,6 +13,10 @@ function make(key) {
     const st = key.slice(6), t = floorTiles(st).clone(); t.repeat.set(2, 2); t.needsUpdate = true;
     return phys({ color: '#fff', map: t, roughness: st === 'wood' ? 0.4 : st === 'led' ? 0.3 : 0.08, clearcoat: st === 'wood' ? 0.3 : 1, emissive: st === 'led' ? '#fff' : '#000', emissiveMap: st === 'led' ? t : null, emissiveIntensity: st === 'led' ? 1.2 : 0 });
   }
+  if (key.startsWith('cdrape:')) { // ceiling fabric in one colour, slightly self-lit so its underside still reads as that colour
+    const [, kind, hex] = key.split(':'), c = new THREE.Color(hex), sheer = kind === 'chiffon';
+    return phys({ color: c, roughness: sheer ? 0.55 : 0.34, sheen: 0.3, sheenRoughness: 0.5, sheenColor: c.clone().lerp(new THREE.Color('#fff'), 0.4), emissive: c, emissiveIntensity: 0.35, transparent: sheer, opacity: sheer ? 0.86 : 1, depthWrite: !sheer, side: THREE.DoubleSide });
+  }
   if (key.startsWith('fwall:')) { const f = flowerWallTexture(key.slice(6)); const m = f.map.clone(), n = f.normalMap.clone(); m.repeat.set(2, 1.5); n.repeat.set(2, 1.5); m.needsUpdate = n.needsUpdate = true; return phys({ color: '#fff', map: m, normalMap: n, roughness: 0.7, sheen: 0.5 }); }
   switch (key) {
     case 'gold': return phys({ color: '#d6b26e', metalness: 1, roughness: 0.26, envMapIntensity: 1.2 });
@@ -31,6 +35,14 @@ function make(key) {
       return phys({ color: '#fff', roughness: 0.92, sheen: 0.4, sheenRoughness: 0.8, sheenColor: '#ffffff', normalMap: n, normalScale: new THREE.Vector2(0.35, 0.35), side: THREE.DoubleSide });
     }
     case 'satin': return phys({ color: '#fff', roughness: 0.38, sheen: 0.8, sheenRoughness: 0.3, sheenColor: '#ffffff', side: THREE.DoubleSide });
+    // draping: c* are the ceiling versions, hidden when the camera looks down through the ceiling
+    case 'dsatin': case 'csatin': return phys({ color: '#fff', roughness: 0.34, sheen: 0.9, sheenRoughness: 0.28, sheenColor: '#ffffff', side: THREE.DoubleSide });
+    case 'dvelvet': return phys({ color: '#fff', roughness: 0.85, sheen: 1, sheenRoughness: 0.4, sheenColor: '#ffffff', side: THREE.DoubleSide });
+    case 'dchiffon': return phys({ color: '#fff', roughness: 0.6, sheen: 0.7, sheenRoughness: 0.5, sheenColor: '#ffffff', transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
+    case 'cchiffon': return phys({ color: '#fff', roughness: 0.55, sheen: 0.8, sheenRoughness: 0.45, sheenColor: '#ffffff', transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide });
+    case 'cled': return std({ color: '#000', emissive: '#ffe2b0', emissiveIntensity: 3 });
+    case 'planfill': return new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
+    case 'planmark': return new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide });
     case 'stripe': return phys({ color: '#fff', map: stripeTexture(), roughness: 0.8, sheen: 0.6 });
     case 'glass': return phys({ color: '#f4fbff', metalness: 0, roughness: 0.04, transparent: true, opacity: 0.22, envMapIntensity: 1.6, depthWrite: false, specularIntensity: 1, clearcoat: 1 });
     case 'tintglass': return phys({ color: '#fff', metalness: 0, roughness: 0.06, transparent: true, opacity: 0.62, envMapIntensity: 1.5, clearcoat: 1 });
