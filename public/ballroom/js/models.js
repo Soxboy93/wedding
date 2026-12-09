@@ -810,6 +810,7 @@ function decorBuild(p, o) {
 // An item placed in the hall -> list of prototype placements in the item's local space.
 const M4 = (x = 0, y = 0, z = 0, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
 
+export const STOOL_DEFAULT = 'p44-02'; // the bar stool a high table gets until another one is picked
 export const DINING_DEFAULTS = { chair: 'p34-04', cloth: 'none', clothColor: 'ivory', runner: 'none', runnerColor: 'champagne', charger: 'p62-01', glass: 'p66-01', centerpiece: 'low', flower: 'white', napkin: 'ivory', cutlery: 'gold' };
 export function defaultSeats(o) {
   const [w, d] = tableSize(o);
@@ -883,7 +884,7 @@ export function compose(o) {
         const cOpts = ch ? { ...ch.opts } : { style: 'louis', frame: 'gold', seat: 'white' };
         const yTop = h + (o.cloth && o.cloth !== 'none' ? 0.008 : 0);
         for (const [x, z, a] of spots) {
-          add('chair', { style: cOpts.style, frame: cOpts.frame, seat: cOpts.seat, back: cOpts.back }, M4(x, 0, z, a));
+          add('chair', { style: cOpts.style, frame: cOpts.frame, seat: cOpts.seat, back: cOpts.back, ...(cOpts.model === 'stool' ? { stool: 1 } : {}) }, M4(x, 0, z, a));
           if (h < 0.9 && o.charger !== 'none') {
             const inward = 0.3 + 0.2; // from chair spot to place setting
             const px = x + Math.sin(a) * inward, pz = z + Math.cos(a) * inward;
@@ -896,6 +897,11 @@ export function compose(o) {
           if (isRound(o.shape) && w < 2.6 || o.shape === 'square') add('centerpiece', cp, M4(0, yTop, 0));
           else { const k = Math.max(1, Math.round(w / 1.3)); for (let i = 0; i < k; i++) add('centerpiece', cp, M4(-w / 2 + w * (i + 0.5) / k, yTop, o.shape === 'half' ? d * 0.25 : 0)); }
         }
+        foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
+      } else if (o.stools > 0) {
+        // a high table that carries its own bar stools (a friends' area, a bar corner)
+        const st = (byId[o.stool] && byId[o.stool].opts.model === 'stool' ? byId[o.stool] : byId[STOOL_DEFAULT]).opts;
+        for (const [x, z, a] of seatSpots(o, Math.min(12, Math.round(o.stools)))) add('chair', { style: st.style, frame: st.frame, seat: st.seat, stool: 1 }, M4(x, 0, z, a));
         foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
       }
       break;

@@ -7,7 +7,7 @@ import { Editor, effective, isDining } from './editor.js';
 import { ITEMS, CATEGORIES, byId, CHAIRS, CHARGERS, GLASSES, KOSHA_SOFAS, COLORS } from './catalog.js';
 import { SECTIONS, X0, Z0 } from './room.js';
 import { CARPETS, FLOWER_SETS } from './textures.js';
-import { defaultSeats, tableSize } from './models.js';
+import { defaultSeats, tableSize, STOOL_DEFAULT } from './models.js';
 import { store, FRAMED } from './store.js';
 import { createGallery } from './gallery.js';
 
@@ -19,6 +19,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const r2 = (v) => Math.round(v * 100) / 100;
 const deg = (r) => Math.round((((r || 0) * 180) / Math.PI % 360 + 360) % 360);
 const STOOLS = ITEMS.filter((x) => x.cat === 'stools');
+const COCKTAILS = ITEMS.filter((x) => x.cat === 'cocktail');
 const photoUrl = (it) => (it && it.photo ? (window.BALLROOM_PHOTOS && window.BALLROOM_PHOTOS[it.photo]) || `photos/${it.photo}` : null);
 const catOf = (it) => CATEGORIES.find((c) => c.id === it.cat);
 const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
@@ -137,7 +138,8 @@ function guestTotal() {
 // ---------------------------------------------------------------- designs
 const DEFAULT_LAYOUT = {
   section: 'all', guests: 350, table: 'p05-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
-  charger: 'p62-01', glass: 'p66-01', centerpiece: 'high', flower: 'white', kosha: 'stage', sofa: 'p56-01', dance: 8, floor: 'whitegloss',
+  charger: 'p62-01', glass: 'p66-01', centerpiece: 'high', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 8, floor: 'whitegloss',
+  friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
   runway: true, columns: true, buffet: false, cake: true, dj: true, uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7,
 };
 function blankDesign(name) {
@@ -258,6 +260,12 @@ function useCatalogItem(ref, at = null, place = false) {
     if (!targets.length) return void toast('Add some dining tables first.');
     editor.update(targets.map((o) => o.d.id), { [c.dressing]: ref });
     return void toast(`${c.dressing === 'charger' ? 'Show plate' : 'Glasses'} set on ${all ? 'all ' : ''}${targets.length} table${targets.length > 1 ? 's' : ''}`);
+  }
+  if (!at && !place && it.cat === 'stools' && editor.selected().length && editor.selected().every(isHighTable)) {
+    const t = editor.selected();
+    editor.update(t.map((o) => o.d.id), { stool: ref }); // tables without stools get four
+    const bare = t.filter((o) => !(o.o.stools > 0)); if (bare.length) editor.update(bare.map((o) => o.d.id), { stools: 4 });
+    return void toast(`Stools set on ${t.length} high table${t.length > 1 ? 's' : ''}`);
   }
   if (!at && !place && (it.cat === 'chairs' || it.cat === 'stools') && diningSel().length) {
     const t = diningSel();
@@ -543,6 +551,9 @@ function fieldHtml(f, o) {
   return '';
 }
 const PICK_LISTS = {};
+// a cocktail-height table (not a dining set): it can carry its own bar stools
+const isHighTable = (x) => x.o.model === 'table' && !x.o.dining && (x.o.h || 0.76) > 0.9;
+const STOOL_FIELD = F.pick('stool', 'Stool style', STOOLS);
 function renderProps() {
   const el = $('#propsBody');
   const sel = editor.selected();
@@ -582,6 +593,11 @@ function renderProps() {
       fields = [F.chips('finish', 'Base', FINISHES), F.chips('top', 'Top', TOPS)];
     } else fields = MODEL_FIELDS[o.model] || [];
     if (fields.length) { if (o.model !== 'table') h += `<h3>Options</h3>`; h += fields.map((f) => fieldHtml(f, o)).join(''); }
+    if (sel.every(isHighTable)) {
+      h += `<h3>Bar stools</h3>`;
+      h += `<div class="row"><label>Stools</label><div class="grow"><span class="stepper"><button data-stools="-1">−</button><input type="number" min="0" max="12" data-k="stools" data-num value="${o.stools || 0}"><button data-stools="1">+</button></span> <span class="muted">around this table</span></div></div>`;
+      if (o.stools > 0) h += fieldHtml(STOOL_FIELD, { ...o, stool: byId[o.stool] ? o.stool : STOOL_DEFAULT });
+    }
   }
   if (allTables) {
     const seats = o.seats ?? defaultSeats(o);
@@ -610,7 +626,7 @@ function renderOverview(el) {
   el.innerHTML = `<div class="empty">
     <h2>${esc(current.name)}</h2>
     <p class="sub">${esc(sec.name)} · ${editor.objs.size} pieces placed</p>
-    <div class="note" style="font-size:13px"><b>${s.tables}</b> tables · <b>${s.seats}</b> seats${guests ? ` · <b>${guests}</b> guests${s.seats < guests ? ` — <span style="color:#a33a2b">${guests - s.seats} seats short</span>` : ''}` : ''}${s.assigned ? ` · ${s.assigned} parties seated` : ''}</div>
+    <div class="note" style="font-size:13px"><b>${s.tables}</b> tables${s.high ? ` · <b>${s.high}</b> high tables with <b>${s.stools}</b> stools` : ''} · <b>${s.seats}</b> seats${guests ? ` · <b>${guests}</b> guests${s.seats < guests ? ` — <span style="color:#a33a2b">${guests - s.seats} seats short</span>` : ''}` : ''}${s.assigned ? ` · ${s.assigned} parties seated` : ''}</div>
     <h3>Start here</h3>
     <ul>
       ${TOUCH ? `<li><b>Tap anything</b> in the room, then <b>Edit</b>, to change it — chairs, cloths, plates, flowers, size.</li>
@@ -637,6 +653,7 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.zoom) return openModal(`<img class="zoom" src="${t.dataset.zoom}" alt="">`);
   if (t.dataset.k && t.dataset.v != null) { const v = 'num' in t.dataset ? Number(t.dataset.v) : t.dataset.v; return setOpt(t.dataset.k, v); }
   if (t.dataset.seats) { const o = editor.selected()[0].o; const n = Math.max(0, Math.min(24, (o.seats ?? defaultSeats(o)) + Number(t.dataset.seats))); return setOpt('seats', n); }
+  if (t.dataset.stools) { const o = editor.selected()[0].o; return setOpt('stools', Math.max(0, Math.min(12, (o.stools || 0) + Number(t.dataset.stools)))); }
   if (t.dataset.pick) return openPicker(t.dataset.pick);
   if (t.dataset.add) { if (useCatalogItem(t.dataset.add) === 'added' && isMobile()) { setSheet(null); toast('Added — drag it into place', 2200); } return; }
   const a = t.dataset.act2; if (!a) return;
@@ -714,7 +731,7 @@ function openPicker(key) {
   let list, title, cur, none = false;
   if (key === '__ref') { const it = byId[first.d.ref]; list = ITEMS.filter((x) => x.cat === it.cat); title = `Swap for another ${catOf(it).name.toLowerCase().replace(/s$/, '')}`; cur = first.d.ref; }
   else {
-    const f = [...(MODEL_FIELDS[first.o.model] || []), ...(first.o.dining ? DRESSING(first.o) : [])].find((x) => x.k === key);
+    const f = [...(MODEL_FIELDS[first.o.model] || []), ...(first.o.dining ? DRESSING(first.o) : []), ...(isHighTable(first) ? [STOOL_FIELD] : [])].find((x) => x.k === key);
     if (!f) return;
     list = f.list; title = f.label; cur = first.o[key]; none = f.none;
   }
@@ -730,7 +747,7 @@ function openPicker(key) {
 function renderStatus() {
   if (!current) return;
   const s = editor.stats(), g = guestTotal();
-  const pills = [`<span class="pill"><b>${s.tables}</b> tables</span>`, `<span class="pill ${g && s.seats < g ? 'warn' : ''}"><b>${s.seats}</b> seats${g ? ` for <b>${g}</b> guests` : ''}</span>`];
+  const pills = [`<span class="pill"><b>${s.tables}</b> tables${s.high ? ` + <b>${s.high}</b> high` : ''}</span>`, `<span class="pill ${g && s.seats < g ? 'warn' : ''}"><b>${s.seats}</b> seats${g ? ` for <b>${g}</b> guests` : ''}</span>`];
   if (editor.sel.size === 1) pills.push(`<span class="pill sel">${esc((byId[editor.selected()[0].d.ref] || { name: 'Item' }).name)}</span>`);
   else if (editor.sel.size) pills.push(`<span class="pill sel"><b>${editor.sel.size}</b> selected</span>`);
   pills.push(`<span class="pill">${esc((SECTIONS[current.room.section] || SECTIONS.all).name)}</span>`);
@@ -879,7 +896,7 @@ function layoutForm(p) {
   const sel = (name, pairs, cur) => `<select class="in" name="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const pic = (name, list, cur, none) => `<div style="display:flex;gap:8px;align-items:center"><img data-prev="${name}" src="${photoUrl(byId[cur]) || ''}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:#eee5d7;flex:none" alt=""><select class="in" name="${name}">${opt(list, cur, none)}</select></div>`;
   const chk = (name, label) => `<label class="check"><input type="checkbox" name="${name}" ${p[name] ? 'checked' : ''}> ${esc(label)}</label>`;
-  return `<h2>Auto layout</h2><p class="muted">Fills the room for your guest count: the kosha, the dance floor, the zaffeh runway and enough dining tables, all dressed the same way. You can move and change anything afterwards. It replaces what is in the room now (Undo brings it back).</p>
+  return `<h2>Auto layout</h2><p class="muted">Fills the room for your guest count: the dance floor, the zaffeh runway, a friends' area of high tables with stools, and enough dining tables for everyone else, all dressed the same way. You can move and change anything afterwards. It replaces what is in the room now (Undo brings it back).</p>
   <form class="form" id="lf">
     <label><span>Guests</span><input class="in" type="number" name="guests" min="10" max="1500" value="${p.guests}"></label>
     <label><span>Room</span>${sel('section', Object.entries(SECTIONS).map(([k, s]) => [k, s.name]), p.section)}</label>
@@ -895,7 +912,14 @@ function layoutForm(p) {
     <label><span>Flowers</span>${sel('flower', Object.keys(FLOWER_SETS).map((c) => [c, nice(c)]), p.flower)}</label>
     <label><span>Runner</span>${sel('runner', [['none', 'None'], ['satin', 'Satin runner']], p.runner)}</label>
     <label><span>Space between tables</span>${sel('aisle', [[0.5, 'Tight (0.5 m)'], [0.7, 'Standard (0.7 m)'], [1.0, 'Roomy (1.0 m)'], [1.4, 'Generous (1.4 m)']], p.aisle)}</label>
-    <label><span>Kosha</span>${sel('kosha', [['stage', "On the hotel's stage"], ['wall', 'Against the south wall'], ['none', 'No kosha']], p.kosha)}</label>
+    <h3 class="full" style="margin:6px 0 0">Friends' area · high tables with stools</h3>
+    <label><span>Guests on stools</span><input class="in" type="number" name="friends" min="0" max="1500" step="2" value="${p.friends || 0}"></label>
+    <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>
+    <label><span>High table</span>${pic('friendsTable', COCKTAILS, p.friendsTable)}</label>
+    <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
+    <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Both sides of the dance floor, by the stage'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>
+    <h3 class="full" style="margin:6px 0 0">Stage &amp; dance floor</h3>
+    <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', "On the hotel's stage"], ['wall', 'Against the south wall']], p.kosha)}</label>
     <label><span>Kosha sofa</span>${pic('sofa', KOSHA_SOFAS, p.sofa)}</label>
     <label><span>Dance floor</span>${sel('dance', [[0, 'None'], [6, '6 × 6 m'], [8, '8 × 8 m'], [10, '10 × 10 m'], [12, '12 × 12 m']], p.dance)}</label>
     <label><span>Dance floor finish</span>${sel('floor', ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
@@ -911,6 +935,7 @@ function readLayout(f) {
     guests: Math.max(10, n('guests') || 100), section: v('section'), table: v('table'), size: n('size'), seats: n('seats'), chair: v('chair'), charger: v('charger'), glass: v('glass'),
     cloth: v('cloth'), clothColor: v('clothColor'), centerpiece: v('centerpiece'), flower: v('flower'), runner: v('runner'), aisle: n('aisle'), kosha: v('kosha'), sofa: v('sofa'),
     dance: n('dance'), floor: v('floor'), uplightColor: '#ffb36b',
+    friends: Math.max(0, Math.round(n('friends')) || 0), friendsPer: n('friendsPer') || 4, friendsTable: v('friendsTable'), friendsStool: v('friendsStool'), friendsAt: v('friendsAt'),
     ...Object.fromEntries(['runway', 'columns', 'cake', 'dj', 'buffet', 'uplights', 'easel'].map((k) => [k, f.elements[k].checked])),
   };
 }
@@ -922,9 +947,10 @@ function openLayout() {
   const est = () => {
     const q = readLayout(f);
     const r = editor.autoLayout(q);
+    const fr = r.friendTables ? `<b>${r.friendTables}</b> high tables with <b>${r.friendSeats}</b> stools for the friends' area${r.friendSeats < r.friends ? ` <span style="color:#a33a2b">(${r.friends - r.friendSeats} more stools would not fit there)</span>` : ''} + ` : '';
     $('#lfEst', s).innerHTML = r.tables >= r.need
-      ? `<b>${r.tables}</b> tables of ${r.seats} → <b>${r.tables * r.seats}</b> seats for ${q.guests} guests.`
-      : `<span style="color:#a33a2b">Only <b>${r.tables}</b> of the ${r.need} tables needed fit (${r.tables * r.seats} seats for ${q.guests} guests).</span> Try a bigger room, more seats per table, less space between tables or a smaller dance floor.`;
+      ? `${fr}<b>${r.tables}</b> dining tables of ${r.seats} → <b>${r.tables * r.seats + r.friendSeats}</b> seats for ${q.guests} guests.`
+      : `${fr}<span style="color:#a33a2b">only <b>${r.tables}</b> of the ${r.need} dining tables needed fit (${r.tables * r.seats + r.friendSeats} seats for ${q.guests} guests).</span> Try more seats per table, less space between tables or a smaller dance floor.`;
     for (const img of $$('img[data-prev]', s)) img.src = photoUrl(byId[f.elements[img.dataset.prev].value]) || '';
   };
   f.addEventListener('input', est); f.addEventListener('change', est); est();
@@ -938,7 +964,7 @@ function openLayout() {
     setMood(current.mood || 'reception', false);
     renderProps();
     viewer.frame('overview');
-    toast(`${r.tables} tables placed${r.tables < r.need ? ` — ${r.need - r.tables} more would not fit` : ''}`, 4000);
+    toast(`${r.tables} tables${r.friendTables ? ` and ${r.friendTables} high tables with stools` : ''} placed${r.tables < r.need ? ` — ${r.need - r.tables} more would not fit` : ''}`, 4000);
   });
 }
 

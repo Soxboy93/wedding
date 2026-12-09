@@ -5,7 +5,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { byId, ITEMS } from './catalog.js';
-import { compose, DINING_DEFAULTS, defaultSeats, tableSize } from './models.js';
+import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize } from './models.js';
 import { textTexture, washTexture, glowTexture } from './textures.js';
 import { X0, Z0, W, D, STAGE, SECTIONS } from './room.js';
 
@@ -299,13 +299,15 @@ export class Editor {
 
   // ---------------- numbers
   stats() {
-    let tables = 0, seats = 0, chairs = 0, assigned = 0;
+    let tables = 0, seats = 0, chairs = 0, assigned = 0, high = 0, stools = 0;
     for (const o of this.objs.values()) {
       if (o.o.dining) { tables++; const n = o.o.seats ?? defaultSeats(o.o); seats += n; assigned += (o.d.g || []).length; }
+      else if (o.o.model === 'table' && o.o.stools > 0) { high++; stools += o.o.stools; }
       if (o.o.model === 'chair') chairs++;
-      if (o.o.model === 'sofa') seats += 0;
+      if (o.o.model === 'stool') stools++;
     }
-    return { tables, seats: seats + chairs, items: this.objs.size, assigned };
+    // high: cocktail tables that carry stools; stools: every bar stool, at a high table or on its own
+    return { tables, high, stools, seats: seats + chairs + stools, items: this.objs.size, assigned };
   }
   // Bill of quantities: every catalog line with its count, including chairs/plates/glasses inside table sets.
   quantities() {
@@ -318,6 +320,7 @@ export class Editor {
         bump(o.o.chair, seats);
         if ((o.o.h || 0.76) < 0.9) { if (o.o.charger !== 'none') bump(o.o.charger, seats); if (o.o.glass !== 'none') bump(o.o.glass, seats * 2); }
       }
+      else if (o.o.model === 'table' && o.o.stools > 0) bump(byId[o.o.stool] ? o.o.stool : STOOL_DEFAULT, o.o.stools);
       if (o.o.model === 'kosha') bump(o.o.sofa || 'p56-01');
       if (o.o.model === 'sweetheart') bump(o.o.chair || 'p35-03', 2);
     }
@@ -334,24 +337,28 @@ export class Editor {
   }
 
   // ---------------- automatic layout
-  // Fills the chosen section: kosha on the stage wall, dance floor in front of it, a zaffeh runway from
-  // the foyer doors, and dining tables around the dance floor until every guest has a seat.
+  // Fills the chosen section: a kosha if wanted, the dance floor in front of the stage wall, a zaffeh runway
+  // from the foyer doors, a friends' area of high tables with stools, and dining tables around the dance
+  // floor until every other guest has a seat.
   autoLayout(p) {
     const b = SECTIONS[p.section] || SECTIONS.all;
     const items = [];
     const cx = (b.x0 + b.x1) / 2, span = b.x1 - b.x0;
     const stageOk = p.section === 'all' || p.section === 'jasmine' || (STAGE.x0 > b.x0 && STAGE.x1 < b.x1);
+    const stageOn = stageOk && this.v.room.cfg.stage !== false;
+    const stageW = STAGE.x1 - STAGE.x0, stageCx = (STAGE.x0 + STAGE.x1) / 2;
     const useHotelStage = p.kosha === 'stage' && stageOk;
+    const bareStage = p.kosha === 'none' && stageOn; // no kosha: the hotel's stage stays free (the DJ goes on it)
     const kw = Math.min(9, span * 0.6), kd = 4;
     let kz = -Z0 - kd / 2 - (useHotelStage ? 0 : 0.6);
-    const koshaX = useHotelStage ? (STAGE.x0 + STAGE.x1) / 2 : cx;
+    const koshaX = useHotelStage || bareStage ? stageCx : cx;
     const push = (ref, x, z, r = 0, o = {}, extra = {}) => { const d = this.newItem(ref, x, z, extra); d.r = r; d.o = o; items.push(d); return d; };
     let frontZ = -Z0;
     if (p.kosha !== 'none') {
       // the kosha faces the guests (north), its backdrop against the south wall
-      if (useHotelStage) { const kd2 = STAGE.recess + STAGE.out - 0.75; push('d-kosha', koshaX, -Z0 + STAGE.recess - 0.05 - kd2 / 2, Math.PI, { w: STAGE.x1 - STAGE.x0 - 0.4, d: kd2, h: 0.1, flower: p.flower, sofa: p.sofa, backdrop: 'flowers' }); frontZ = -Z0 - STAGE.out - 0.6; }
+      if (useHotelStage) { const kd2 = STAGE.recess + STAGE.out - 0.75; push('d-kosha', koshaX, -Z0 + STAGE.recess - 0.05 - kd2 / 2, Math.PI, { w: stageW - 0.4, d: kd2, h: 0.1, flower: p.flower, sofa: p.sofa, backdrop: 'flowers' }); frontZ = -Z0 - STAGE.out - 0.6; }
       else { push('d-kosha', koshaX, kz, Math.PI, { w: kw, d: kd, flower: p.flower, sofa: p.sofa }); frontZ = kz - kd / 2 - 0.9; }
-    }
+    } else if (bareStage) frontZ = -Z0 - STAGE.out - 0.6;
     // dance floor
     let df = null;
     if (p.dance > 0) {
@@ -366,6 +373,68 @@ export class Editor {
       rw = { x: koshaX, x0: koshaX - 1.2 - 0.9, x1: koshaX + 1.2 + 0.9, z0, z1 };
       push('d-runway', koshaX, z0 + len / 2, 0, { w: 2.4, d: len, h: 0.3, style: 'mirror' });
     }
+    // single pieces that tables have to keep clear of: [x, z, radius]
+    const solo = [];
+    const cakeAt = p.cake && df ? [df.x + df.w / 2 + 1.4, df.z - df.d / 2 + 0.6] : null;
+    const djAt = p.dj && df ? (bareStage ? [koshaX, -Z0 - 0.9] : [Math.min(b.x1 - 1.6, koshaX + (p.kosha !== 'none' ? kw / 2 + 2.2 : 6)), frontZ + 0.2]) : null;
+    if (cakeAt) solo.push([...cakeAt, 0.8]);
+    if (djAt && !bareStage) solo.push([...djAt, 1.2]);
+    const margin = 1.0;
+    let friendSpots = [], frx = 0, frz = 0;
+    // (x, z) is the middle of a table that reaches rx / rz from it, chairs included
+    const blocked = (x, z, rx, rz) => {
+      const pad = 0.35;
+      if (df && Math.abs(x - df.x) < df.w / 2 + rx + pad && Math.abs(z - df.z) < df.d / 2 + rz + pad) return true;
+      if (rw && x > rw.x0 - rx && x < rw.x1 + rx && z > rw.z0 - 0.5 && z < rw.z1 + 0.5) return true;
+      if (p.kosha !== 'none' && Math.abs(x - koshaX) < (useHotelStage ? stageW : kw) / 2 + rx + 0.6 && z > frontZ - rz - 0.2) return true;
+      if (bareStage && Math.abs(x - stageCx) < stageW / 2 + rx + 0.5 && z > -Z0 - STAGE.out - rz - 0.5) return true;
+      if (p.buffet && z < Z0 + 0.9 + 1.2 + rz && Math.abs(x - (b.x0 + 4)) < 3.5 + rx) return true;
+      for (const [sx, sz, sr] of solo) if (Math.abs(x - sx) < sr + rx && Math.abs(z - sz) < sr + rz) return true;
+      for (const [fx, fz] of friendSpots) if (Math.abs(x - fx) < rx + frx + 0.45 && Math.abs(z - fz) < rz + frz + 0.45) return true;
+      return false;
+    };
+    // friends' area: high tables with bar stools, by the dance floor or at one end of the room
+    const friends = Math.max(0, Math.min(Math.round(p.friends || 0), p.guests));
+    const fref = byId[p.friendsTable] && byId[p.friendsTable].opts.model === 'table' ? p.friendsTable : 'p27-05';
+    const per = Math.max(1, Math.min(8, Math.round(p.friendsPer || 4)));
+    const needF = Math.ceil(friends / per);
+    if (needF) {
+      const [fw, fd] = tableSize(byId[fref].opts);
+      const rx = fw / 2 + 0.58, rz = fd / 2 + 0.58; // table + stools
+      const px = 2 * rx + 0.55, pz = 2 * rz + 0.55;
+      const xa = b.x0 + margin + rx, xb = b.x1 - margin - rx, za = Z0 + margin + rz, zb = -Z0 - margin - rz;
+      const cand = [];
+      if (p.friendsAt === 'west' || p.friendsAt === 'east') {
+        const dir = p.friendsAt === 'west' ? 1 : -1, rows = Math.max(1, Math.floor((zb - za) / pz) + 1), zs = -((rows - 1) * pz) / 2;
+        for (let c = 0; ; c++) {
+          const x = (dir > 0 ? xa : xb) + dir * c * px;
+          if (x < xa - 1e-6 || x > xb + 1e-6) break;
+          for (let j = 0; j < rows; j++) { const z = zs + j * pz; if (!blocked(x, z, rx, rz)) cand.push([x, z, c * 100 + Math.abs(z)]); }
+        }
+      } else {
+        // a block on each side of the dance floor, filled outwards from it; rows further from the stage
+        // than the dance floor itself are only used when the blocks would not fit otherwise
+        const ax = df ? df.x : koshaX, half = df ? df.w / 2 : 0;
+        const deep = df ? df.z - df.d / 2 - 0.5 : zb - 2.2 * pz;
+        for (const side of [-1, 1]) for (let c = 0; ; c++) {
+          const x = ax + side * (half + 0.5 + rx + c * px);
+          if (x < xa - 1e-6 || x > xb + 1e-6) break;
+          for (let j = 0; ; j++) { const z = zb - j * pz; if (z < za - 1e-6) break; if (!blocked(x, z, rx, rz)) cand.push([x, z, (z < deep ? 10000 + j * 1000 : 0) + c * 100 + j + (side > 0 ? 0.5 : 0)]); }
+        }
+      }
+      // not enough room there (a narrow section, a big dance floor): use the free floor nearest to it
+      if (cand.length < needF) {
+        const tx = df ? df.x : koshaX, tz = df ? df.z : frontZ;
+        for (let x = xa; x <= xb + 1e-6; x += px) for (let z = zb; z >= za - 1e-6; z -= pz) {
+          if (blocked(x, z, rx, rz) || cand.some((c) => Math.abs(c[0] - x) < px - 0.05 && Math.abs(c[1] - z) < pz - 0.05)) continue;
+          cand.push([x, z, 1e6 + Math.hypot(x - tx, z - tz)]);
+        }
+      }
+      cand.sort((a, c) => a[2] - c[2]);
+      friendSpots = cand.slice(0, needF).map(([x, z]) => [x, z]);
+      frx = rx; frz = rz;
+    }
+    const friendSeats = Math.min(friends, friendSpots.length * per);
     // dining tables
     const ref = p.table || 'p03-01';
     const base = byId[ref].opts;
@@ -373,38 +442,38 @@ export class Editor {
     const [tw, td] = tableSize({ ...base, ...(p.size ? { w: p.size, d: base.shape === 'round' ? p.size : undefined } : {}) });
     if (p.size && base.shape === 'round') { o.w = p.size; o.d = p.size; }
     const seats = p.seats || defaultSeats({ ...base, ...o });
-    const need = Math.ceil(p.guests / Math.max(1, seats));
+    const need = Math.ceil((p.guests - friendSeats) / Math.max(1, seats));
     const reachX = tw / 2 + 0.62, reachZ = td / 2 + 0.62; // table + chairs
     const aisle = p.aisle ?? 0.7;
     const pitchX = 2 * reachX + aisle, pitchZ = 2 * reachZ + aisle;
-    const margin = 1.0;
     const cand = [];
-    const blocked = (x, z) => {
-      const pad = 0.35;
-      if (df && Math.abs(x - df.x) < df.w / 2 + reachX + pad && Math.abs(z - df.z) < df.d / 2 + reachZ + pad) return true;
-      if (rw && x > rw.x0 - reachX && x < rw.x1 + reachX && z > rw.z0 - 0.5 && z < rw.z1 + 0.5) return true;
-      if (p.kosha !== 'none' && Math.abs(x - koshaX) < kw / 2 + reachX + 0.6 && z > frontZ - reachZ - 0.2) return true;
-      if (p.buffet && z < Z0 + 0.9 + 1.2 + reachZ && Math.abs(x - (b.x0 + 4)) < 3.5 + reachX) return true;
-      return false;
-    };
     const stagger = base.shape === 'round';
+    // a friends' area at one end of the room: the dining rows start right beside its last full column
+    let gx0 = b.x0 + margin + reachX, gx1 = b.x1 - margin - reachX;
+    if (friendSpots.length && (p.friendsAt === 'west' || p.friendsAt === 'east')) {
+      const cols = new Map(); for (const [x] of friendSpots) cols.set(x.toFixed(3), (cols.get(x.toFixed(3)) || 0) + 1);
+      const most = Math.max(...cols.values()), full = [...cols].filter(([, k]) => k >= most / 2).map(([x]) => Number(x));
+      if (p.friendsAt === 'west') gx0 = Math.max(gx0, Math.max(...full) + frx + 0.7 + reachX); else gx1 = Math.min(gx1, Math.min(...full) - frx - 0.7 - reachX);
+      if (p.friendsAt === 'east') gx0 += (gx1 - gx0) % pitchX; // keep the rows tight against the friends' area
+    }
     for (let row = 0; ; row++) {
       const z = Z0 + margin + reachZ + row * pitchZ * (stagger ? 0.87 : 1);
       if (z > -Z0 - margin - reachZ) break;
       const off = stagger && row % 2 ? pitchX / 2 : 0;
-      for (let x = b.x0 + margin + reachX + off; x <= b.x1 - margin - reachX + 1e-6; x += pitchX) if (!blocked(x, z)) cand.push([x, z]);
+      for (let x = gx0 + off; x <= gx1 + 1e-6; x += pitchX) if (!blocked(x, z, reachX, reachZ)) cand.push([x, z]);
     }
     // closest to the dance floor first
     const fx = df ? df.x : koshaX, fz = df ? df.z : frontZ;
     cand.sort((a, c) => Math.hypot(a[0] - fx, (a[1] - fz) * 1.2) - Math.hypot(c[0] - fx, (c[1] - fz) * 1.2));
     const chosen = cand.slice(0, need);
-    // number from the front (kosha) backwards, left to right
+    // number from the front (stage wall) backwards, left to right
     chosen.sort((a, c) => (c[1] - a[1]) || (a[0] - c[0]));
     let n = 1;
     for (const [x, z] of chosen) { const d = push(ref, x, z, 0, { ...o }); d.n = n++; }
+    friendSpots.forEach(([x, z], i) => push(fref, x, z, 0, { stools: i === friendSpots.length - 1 ? friendSeats - per * i : per, stool: byId[p.friendsStool] ? p.friendsStool : STOOL_DEFAULT }));
     if (p.buffet) push('d-buffet', b.x0 + 4, Z0 + 0.9 + 0.45, 0, { w: 6 });
-    if (p.cake && df) push('d-cake', df.x + df.w / 2 + 1.4, df.z - df.d / 2 + 0.6, Math.PI);
-    if (p.dj && df) push('d-dj', Math.min(b.x1 - 1.6, koshaX + (p.kosha !== 'none' ? kw / 2 + 2.2 : 6)), frontZ + 0.2, Math.PI);
+    if (cakeAt) push('d-cake', cakeAt[0], cakeAt[1], Math.PI);
+    if (djAt) push('d-dj', djAt[0], djAt[1], Math.PI);
     if (p.uplights) {
       const step = 3.3;
       for (let x = b.x0 + 1.6; x < b.x1 - 1; x += step) { push('d-uplight', x, Z0 + 0.4, 0, { color: p.uplightColor }); }
@@ -412,7 +481,7 @@ export class Editor {
     }
     if (p.columns && rw) for (let z = rw.z0 + 1.5; z < rw.z1 - 0.5; z += 3) for (const s of [-1, 1]) push('d-column', koshaX + s * 1.75, z, 0, { flower: p.flower, h: 1.1 });
     if (p.easel) push('d-easel', b.x0 + 2.2, Z0 + 1.6, Math.PI - 0.5);
-    return { items, tables: chosen.length, need, seats };
+    return { items, tables: chosen.length, need, seats, friends, friendSeats, friendTables: friendSpots.length, friendNeed: needF, per };
   }
   applyLayout(p) {
     const res = this.autoLayout(p);

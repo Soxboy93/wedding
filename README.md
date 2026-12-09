@@ -20,6 +20,9 @@ the Grand Ballroom (Iris, Jasmine and Orchid, 39.8 × 22.4 m, measured from the 
 - Drag catalog photos onto the floor; click a piece to move, rotate, resize, recolour or swap it.
 - Dining tables carry a full setting: seats, chairs, cloth, runner, show plate, glasses, centerpiece,
   flowers, napkins and cutlery — one table or all tables at once.
+- Friends' area: high cocktail tables carry their own bar stools (Edit → Bar stools), and Auto layout can
+  seat part of the guests on stools by the dance floor or at one end of the room. No kosha by default; the
+  DJ then goes on the hotel's stage.
 - Auto layout for a guest count, seating plan from the planner's guest list, order list with catalog
   pages (CSV / print), high-resolution photos, several saved designs (shared through the server when signed in).
 - The ceiling height is not on the plans: it defaults to 6 m and can be changed in ⚙ Settings.
