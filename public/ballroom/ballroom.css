@@ -353,3 +353,13 @@ table.q td.n { font-weight: 600; text-align: right; font-variant-numeric: tabula
 @media print { #gallery { display: none !important; } }
 /* a long press on a control must not start a text selection or the iOS callout */
 #mnav, #selbar, .sheet-bar, .chips, .seg, #cats, .card, .g-tile, .g-tabs, .g-filters, .g-pal, .g-nav, .g-heart, #walkpad { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* select several: mode button, phone chip, drag box */
+.btn.on { background: var(--gold-2); color: var(--dark); border-color: transparent; }
+#marquee { position: absolute; border: 1.5px dashed var(--gold-2); background: rgba(214, 178, 110, .16); border-radius: 4px; pointer-events: none; z-index: 5; }
+#selChip { display: none; }
+@media (max-width: 900px), (max-height: 520px) {
+  #selChip { display: flex; align-items: center; gap: 6px; position: absolute; right: calc(8px + var(--inset-r, 0px)); top: 44px; z-index: 6; height: 38px; padding: 0 12px 0 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .13); background: rgba(27, 24, 21, .9); color: #f3ece0; font-size: 13px; font-weight: 500; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  #selChip svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #selChip.on { background: var(--gold-2); color: var(--dark); border-color: transparent; }
+}

@@ -406,7 +406,7 @@ export class Editor {
     // dance floor, the friends' high tables hugging the two sides of the dance floor, and the dining tables
     // fanned around them, nearest places first, so no table is left on its own.
     const ax = koshaX, fz0 = df ? df.z : frontZ - 3;
-    const ends = p.friendsAt === 'west' || p.friendsAt === 'east';
+    const ends = p.friendsAt === 'west' || p.friendsAt === 'east', bothEnds = p.friendsAt === 'both';
     const attempt = (turned, stagger, free) => {
       friendSpots = []; frx = frz = 0;
       const friends = Math.max(0, Math.min(Math.round(p.friends || 0), p.guests));
@@ -419,17 +419,22 @@ export class Editor {
         const px = 2 * rx + 0.7 + loose * 0.9, pz = 2 * rz + 0.7 + loose * 0.9; // room to walk between the stools of two tables
         const xa = b.x0 + margin + rx, xb = b.x1 - margin - rx, za = Z0 + margin + rz, zb = -Z0 - margin - rz;
         frx = rx; frz = rz;
-        const cand = [];
-        if (ends) {
-          // a block at one end wall, rows staggered like a honeycomb
-          const dir = p.friendsAt === 'west' ? 1 : -1, rows = Math.max(1, Math.floor((zb - za) / pz) + 1), zs = -((rows - 1) * pz) / 2;
-          for (let c = 0; ; c++) {
-            const x = (dir > 0 ? xa : xb) + dir * c * px * 0.9;
-            if (x < xa - 1e-6 || x > xb + 1e-6) break;
-            for (let j = 0; j < rows - (c & 1); j++) { const z = zs + j * pz + (c & 1 ? pz / 2 : 0); if (!blocked(x, z, rx, rz)) cand.push([x, z, c * 100 + Math.abs(z)]); }
+        let cand = [];
+        if (ends || bothEnds) {
+          // a block at an end wall (or half at each end), rows staggered like a honeycomb
+          // as many rows as make a tidy block: full columns, centred on the wall
+          const maxRows = Math.max(1, Math.floor((zb - za) / pz) + 1), quota = bothEnds ? Math.ceil(needF / 2) : needF, nCols = Math.ceil(quota / maxRows);
+          const rows = Math.min(maxRows, Math.ceil((quota + Math.floor(nCols / 2)) / nCols)), zs = -((rows - 1) * pz) / 2;
+          for (const dir of bothEnds ? [1, -1] : [p.friendsAt === 'west' ? 1 : -1]) {
+            cand = [];
+            for (let c = 0; ; c++) {
+              const x = (dir > 0 ? xa : xb) + dir * c * px * 0.9;
+              if (x < xa - 1e-6 || x > xb + 1e-6) break;
+              for (let j = 0; j < rows - (c & 1); j++) { const z = zs + j * pz + (c & 1 ? pz / 2 : 0); if (!blocked(x, z, rx, rz)) cand.push([x, z, c * 100 + Math.abs(z)]); }
+            }
+            cand.sort((a, c) => a[2] - c[2]);
+            friendSpots.push(...cand.slice(0, bothEnds ? Math.ceil(needF / 2) : needF).map(([x, z]) => [x, z]));
           }
-          cand.sort((a, c) => a[2] - c[2]);
-          friendSpots = cand.slice(0, needF).map(([x, z]) => [x, z]);
         } else {
           // two mirrored clusters beside the dance floor, staggered rows, filled outwards from the floor
           const first = (df ? df.w / 2 : 1.5) + 0.7 + loose * 0.6 + rx, lim = Math.max(ax - xa, xb - ax);
@@ -466,7 +471,7 @@ export class Editor {
       const half = Math.max(pitchX / 2, (walk.x1 - walk.x0) / 2 + reachX + 0.05);
       // rows are measured from the row that sits just behind the dance floor
       let zN = df ? df.z - df.d / 2 - (0.4 + loose * 0.8) - reachZ - 0.05 : frontZ - 2 - reachZ;
-      if (friendSpots.length && !ends) zN = Math.min(zN, Math.min(...friendSpots.map((f) => f[1])) - frz - reachZ - 0.55 - loose * 0.6); // ... and just behind the friends' tables
+      if (friendSpots.length && !ends && !bothEnds) zN = Math.min(zN, Math.min(...friendSpots.map((f) => f[1])) - frz - reachZ - 0.55 - loose * 0.6); // ... and just behind the friends' tables
       const cand = [];
       const score = (x, z) => Math.hypot(Math.abs(x - ax) * 0.7, z - fz0);
       for (let j = -12; j <= 12; j++) {

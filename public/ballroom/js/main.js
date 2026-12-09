@@ -314,6 +314,35 @@ function restoreControls() { viewer.controls.enabled = viewer.view === 'orbit' &
 // selected moves it, anywhere else it turns the camera; holding a finger still on a piece picks it up.
 const fingers = new Set();
 let multiPick = false, holdT = 0;
+// "Select several": every tap adds or removes a piece, dragging on the empty floor draws a box around pieces
+function setMulti(on, quiet) {
+  multiPick = on;
+  for (const b of $$('[data-act="selmode"]')) b.classList.toggle('on', on);
+  const chip = $('#selChip span'); if (chip) chip.textContent = on ? 'Done' : 'Select';
+  if (!on) hideMarquee();
+  if (on && isMobile()) setSheet(null);
+  renderSelbar();
+  if (!quiet) toast(on ? (TOUCH ? 'Tap pieces to select them, or drag a box around them. Then drag one to move them all.' : 'Click pieces to select them, or drag a box around them. Then drag one to move them all.') : 'Selecting one piece at a time', 3200);
+}
+function hideMarquee() { $('#marquee').hidden = true; }
+function drawMarquee(p, e) {
+  const r = $('#stage').getBoundingClientRect(), m = $('#marquee');
+  m.hidden = false;
+  m.style.left = Math.min(p.x, e.clientX) - r.left + 'px'; m.style.top = Math.min(p.y, e.clientY) - r.top + 'px';
+  m.style.width = Math.abs(e.clientX - p.x) + 'px'; m.style.height = Math.abs(e.clientY - p.y) + 'px';
+}
+// every piece whose middle is inside the box drawn from the press point to the pointer
+function boxSelect(p, e) {
+  const a = ndcOf({ clientX: Math.min(p.x, e.clientX), clientY: Math.max(p.y, e.clientY) }), c = ndcOf({ clientX: Math.max(p.x, e.clientX), clientY: Math.min(p.y, e.clientY) });
+  const cam = viewer.activeCamera, ids = [];
+  for (const [id, o] of editor.objs) {
+    if (editor.sel.has(id)) continue;
+    const v = editor.centerOf([id]); v.y = (o.d.y || 0) + 0.4; v.project(cam);
+    if (v.z < 1 && v.x >= a.x && v.x <= c.x && v.y >= a.y && v.y <= c.y) ids.push(id);
+  }
+  if (ids.length) editor.select(ids, true);
+  return ids.length;
+}
 // a held finger must not open the browser's long-press menu: that would cancel the touch mid-drag
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function beginDrag(ndc, obj, hit) {
@@ -343,9 +372,9 @@ $('#view').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   const ndc = ndcOf(e), hit = viewer.pick(ndc);
   press = { id: e.pointerId, x: e.clientX, y: e.clientY, hit, moved: false, touch, add: e.shiftKey || e.ctrlKey || e.metaKey || (touch && multiPick) };
-  if (!hit) return;
+  if (!hit) { if (press.add && (multiPick || !touch)) { press.box = true; viewer.controls.enabled = false; viewer.topControls.enabled = false; } return; }
   const obj = editor.objs.get(hit.owner); if (!obj) { press.hit = null; return; }
-  if (press.add) return;
+  if (press.add) { if (editor.sel.has(hit.owner)) beginDrag(ndc, obj, hit); return; } // a selected piece drags the whole selection
   if (touch && !editor.sel.has(hit.owner)) {
     const mine = press;
     holdT = setTimeout(() => {
@@ -363,7 +392,8 @@ window.addEventListener('pointermove', (e) => {
   if (e.pointerId !== press.id) return;
   if (press.walk) { viewer.walkLook(e.clientX - press.x, e.clientY - press.y); press.x = e.clientX; press.y = e.clientY; return; }
   if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < (press.touch ? 9 : 5)) return;
-  if (!press.hit || press.add || !press.start) { press.moved = true; clearTimeout(holdT); return; }
+  if (press.box) { press.moved = true; drawMarquee(press, e); return; }
+  if (!press.hit || !press.start) { press.moved = true; clearTimeout(holdT); return; }
   if (!press.moved) { press.moved = true; editor.snap(); canvas.style.cursor = 'grabbing'; }
   const p = viewer.floorPoint(ndcOf(e), press.plane); if (!p) return;
   const o0 = press.orig.get(press.primary);
@@ -381,6 +411,7 @@ window.addEventListener('pointerup', (e) => {
   if (!press || e.pointerId !== press.id) { if (!press && !fingers.size) restoreControls(); return; }
   const p = endPress();
   if (p.walk) return;
+  if (p.box) { hideMarquee(); if (p.moved) { const n = boxSelect(p, e); if (n) toast(`${editor.sel.size} pieces selected`, 1600); } return; }
   if (p.hit && p.add && !p.moved) editor.select([p.hit.owner], true);
   else if (p.hit && !p.moved && !p.start) editor.select([p.hit.owner]);
   else if (!p.hit && !p.moved && !p.add && e.target === canvas) editor.select([]);
@@ -615,7 +646,7 @@ function renderProps() {
     h += `<div class="btns"><button class="b gold" data-act2="dress-all">Use this setting on all ${allDining().length} tables</button></div>`;
   }
   if (phone) h += pos;
-  h += `<h3>${multi ? 'Selection' : 'Item'}</h3><div class="btns"><button class="b" data-act2="focus">Look at it</button>${multi ? '' : '<button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button>'}<button class="b" data-act2="dup">Duplicate</button><button class="b danger" data-act2="del">Delete</button></div>`;
+  h += `<h3>${multi ? 'Selection' : 'Item'}</h3><div class="btns"><button class="b" data-act2="focus">Look at it</button>${multi ? '' : '<button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button><button class="b" data-act2="same">Select all like this</button>'}<button class="b" data-act2="dup">Duplicate</button><button class="b danger" data-act2="del">Delete</button></div>`;
   h += TOUCH ? `<p class="muted" style="font-size:12px;margin-top:14px">Drag the selected piece to move it. Hold a finger on any piece to pick it up straight away.</p>`
     : `<p class="muted" style="font-size:12px;margin-top:14px">Drag to move · <span class="kbd">Q</span>/<span class="kbd">E</span> rotate · arrows nudge · <span class="kbd">Del</span> remove · Shift-click to select more</p>`;
   el.innerHTML = h;
@@ -638,6 +669,7 @@ function renderOverview(el) {
       <li><b>Walk</b> lets you see the room the way your guests will.</li>
     </ul>
     <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button><button class="b" data-act="gallery">Gallery</button></div>
+    <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
     <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
     <h3>Ask the hotel</h3>
@@ -658,6 +690,11 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.add) { if (useCatalogItem(t.dataset.add) === 'added' && isMobile()) { setSheet(null); toast('Added — drag it into place', 2200); } return; }
   const a = t.dataset.act2; if (!a) return;
   if (a === 'del') editor.remove(ids);
+  else if (a === 'same' || a === 'sel-dining' || a === 'sel-high') {
+    const first = editor.selected()[0];
+    const pick = [...editor.objs].filter(([, o]) => a === 'sel-dining' ? o.o.dining : a === 'sel-high' ? isHighTable(o) : first && o.d.ref === first.d.ref).map(([id]) => id);
+    if (pick.length) { editor.select(pick); toast(`${pick.length} pieces selected — drag one to move them all`, 2600); if (isMobile()) setSheet(null); }
+  }
   else if (a === 'dup') editor.duplicate(ids);
   else if (a === 'rot-') editor.rotate(ids, Math.PI / 12);
   else if (a === 'rot+') editor.rotate(ids, -Math.PI / 12);
@@ -784,8 +821,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a !== 'undo' && a !== 'redo' && !modal.hidden && !b.closest('.sheet')) return;
-  if (a !== 'undo' && a !== 'redo' && isMobile()) setSheet(null);
-  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), layout: openLayout, seating: openSeating, quantities: openQuantities, photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
+  if (a !== 'undo' && a !== 'redo' && a !== 'selmode' && isMobile()) setSheet(null);
+  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), selmode: () => setMulti(!multiPick), layout: openLayout, seating: openSeating, quantities: openQuantities, photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
 });
 $('#shot').addEventListener('change', (e) => { if (e.target.value) viewer.frame(e.target.value); setView('orbit'); e.target.value = ''; });
 $('#designName').addEventListener('change', (e) => { current.name = e.target.value.trim() || 'Untitled design'; scheduleSave(); renderProps(); });
@@ -833,7 +870,6 @@ window.addEventListener('resize', () => { if (sheetOpen) applyInset(); });
 
 function renderSelbar() {
   const sel = editor.selected(), bar = $('#selbar');
-  if (!sel.length) multiPick = false;
   bar.hidden = !sel.length || viewer.walk.on;
   if (bar.hidden) return;
   $('#selName').textContent = sel.length > 1 ? `${sel.length} pieces` : (byId[sel[0].d.ref] || { name: 'Item' }).name;
@@ -847,7 +883,7 @@ $('#selbar').addEventListener('click', (e) => {
   else if (a === 'dup') { editor.duplicate(ids); toast('Copied — drag the copy into place', 2200); }
   else if (a === 'del') editor.remove(ids);
   else if (a === 'edit') { if (sheetOpen !== 'props') setSheet('props'); }
-  else if (a === 'multi') { multiPick = !multiPick; renderSelbar(); toast(multiPick ? 'Tap more pieces to add them to the selection' : 'Selecting one piece at a time', 2200); }
+  else if (a === 'multi') setMulti(!multiPick);
 });
 
 // View & lighting panel (phone): what the top bar holds on a laptop.
@@ -917,7 +953,7 @@ function layoutForm(p) {
     <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>
     <label><span>High table</span>${pic('friendsTable', COCKTAILS, p.friendsTable)}</label>
     <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
-    <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Both sides of the dance floor, by the stage'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>
+    <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Both sides of the dance floor, by the stage'], ['both', 'Both ends of the room, half at each end'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>
     <h3 class="full" style="margin:6px 0 0">Stage &amp; dance floor</h3>
     <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', "On the hotel's stage"], ['wall', 'Against the south wall']], p.kosha)}</label>
     <label><span>Kosha sofa</span>${pic('sofa', KOSHA_SOFAS, p.sofa)}</label>

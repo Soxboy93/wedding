@@ -39,6 +39,7 @@
       <div class="seg" role="group" aria-label="Lighting">
         <button data-mood="bright" title="House lights">Bright</button><button data-mood="reception" class="on" title="Evening reception">Evening</button><button data-mood="dance" title="First dance">Dance</button>
       </div>
+      <button class="btn" data-act="selmode" title="Select several pieces: click them, or drag a box around them (Shift+click also works)">Select several</button>
       <button class="btn" data-act="gallery">Gallery</button>
       <button class="btn" data-act="layout">✦ Auto layout</button>
       <button class="btn" data-act="seating">Seating</button>
@@ -66,6 +67,8 @@
       <button data-pad="pad-f">▲</button><div><button data-pad="pad-l">◀</button><button data-pad="pad-b">▼</button><button data-pad="pad-r">▶</button></div>
       <small class="kb">Drag to look · W A S D to walk · Shift to hurry</small><small class="tc">Drag to look · hold an arrow to walk</small>
     </div>
+    <button id="selChip" data-act="selmode" aria-label="Select several pieces"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg><span>Select</span></button>
+    <div id="marquee" hidden></div>
     <div id="status"></div>
     <div id="selbar" hidden>
       <span class="nm" id="selName"></span>
