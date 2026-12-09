@@ -137,8 +137,8 @@ function guestTotal() {
 
 // ---------------------------------------------------------------- designs
 const DEFAULT_LAYOUT = {
-  section: 'all', guests: 350, table: 'p05-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
-  charger: 'p62-01', glass: 'p66-01', centerpiece: 'high', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 8, floor: 'whitegloss',
+  section: 'all', guests: 300, table: 'p05-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
+  charger: 'p62-01', glass: 'p66-01', centerpiece: 'high', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 7, floor: 'whitegloss',
   friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
   runway: true, columns: true, buffet: false, cake: true, dj: true, uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7,
 };
@@ -169,7 +169,7 @@ function makeDefault() {
   current = d;
   viewer.buildRoom({ ...d.room });
   editor.load(d);
-  const guests = guestTotal() || 350;
+  const guests = guestTotal() || 300;
   d.layout = { ...DEFAULT_LAYOUT, guests };
   editor.applyLayout(d.layout);
   editor.undoStack = [];
@@ -951,6 +951,7 @@ function openLayout() {
     $('#lfEst', s).innerHTML = r.tables >= r.need
       ? `${fr}<b>${r.tables}</b> dining tables of ${r.seats} → <b>${r.tables * r.seats + r.friendSeats}</b> seats for ${q.guests} guests.`
       : `${fr}<span style="color:#a33a2b">only <b>${r.tables}</b> of the ${r.need} dining tables needed fit (${r.tables * r.seats + r.friendSeats} seats for ${q.guests} guests).</span> Try more seats per table, less space between tables or a smaller dance floor.`;
+    if (r.notes && r.notes.length) $('#lfEst', s).innerHTML += `<div class="muted" style="font-size:12.5px;margin-top:6px">${r.notes.map((t) => '• ' + esc(t)).join('<br>')}</div>`;
     for (const img of $$('img[data-prev]', s)) img.src = photoUrl(byId[f.elements[img.dataset.prev].value]) || '';
   };
   f.addEventListener('input', est); f.addEventListener('change', est); est();
