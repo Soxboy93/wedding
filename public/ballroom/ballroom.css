@@ -363,3 +363,11 @@ table.q td.n { font-weight: 600; text-align: right; font-variant-numeric: tabula
   #selChip svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   #selChip.on { background: var(--gold-2); color: var(--dark); border-color: transparent; }
 }
+
+/* gallery: notes on setups seen in the ballroom */
+.g-seen { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.g-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; display: flex; flex-direction: column; gap: 5px; }
+.g-card small { color: var(--muted); font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; }
+.g-card b { font-size: 15px; }
+.g-card p { margin: 0; font-size: 13px; line-height: 1.45; color: #4a4036; }
+.g-card a { color: var(--gold); font-size: 13px; text-decoration: none; margin-top: auto; }

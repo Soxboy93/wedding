@@ -14,10 +14,29 @@ const TABS = [
   { id: 'glasses', name: 'Glasses', cats: ['glass'], ideas: 'glasses' },
   { id: 'lounge', name: 'Sofas & lounge', cats: ['lounge', 'pouf', 'bar', 'extras'] },
   { id: 'stage', name: 'Stage & kosha', cats: ['decor'], ideas: 'stage' },
+  { id: 'draping', name: 'Draping', ideas: 'draping', byColor: true },
+  { id: 'hyatt', name: 'Seen at the Hyatt', notes: true },
   { id: 'saved', name: '♥ Saved' },
 ];
+// Setups seen at real weddings and showcases in this ballroom (from the couple's own Instagram research, Dec 2026).
+// [when, who to credit (Instagram handle or ''), what it was, the style in a few words, tags]
+const HYATT_SEEN = [
+  ['Dec 2026', 'dantella_flowers', 'The ballroom as it looks now', 'Pink floral-relief backdrop and LED screen behind a raised stage, white serpentine and round mirror-top tables, white sculpted chairs, potted baby\u2019s breath, white roses and green anthurium, truss lighting.', 'stage tables flowers'],
+  ['Apr 2026', 'ataevents', 'Navy velvet drapes and a white lit arch', 'Grand stage with an illuminated white arch and crystal chandelier, navy velvet drapes, long tables, navy + lavender + blush flowers, candles, white chairs. The hotel\u2019s summer showcase.', 'draping blue stage tables'],
+  ['May 2026', 'levents_management', 'Blue sky stage', 'Cloud-and-columns stage with a white staircase, blue hydrangea and white rose runners. One clip of it is marked \u201cAI content\u201d by Instagram, so ask for real photos.', 'blue stage flowers'],
+  ['May 2026', 'memoriesjoevents', 'All white', 'Arched backdrop, walls of white blooms, long white tables. Minimal and romantic.', 'white stage tables'],
+  ['May 2026', '', 'Burgundy velvet curtains', 'Burgundy velvet curtains, black chairs, pink and purple flowers, candles. A moody evening look.', 'draping red'],
+  ['Apr 2026', '', 'Real wedding, first dance', 'Purple uplighting, white chairs with heart-shaped backs, orange, red and pink flowers. Shows the room lit at night with a full crowd.', 'lighting chairs'],
+  ['Jun 2026', '', 'Enchanted garden', 'Indoor tree centerpieces, clusters of tall glass candle cylinders, greenery.', 'centerpieces'],
+  ['Jul 2026', 'sensationevents', 'Neon arch and a live band', 'Green neon arch stage, moving-head lights on the ceiling truss, olive velvet chairs, dark tables. A modern party style.', 'stage lighting chairs'],
+  ['Jul 2026', '', 'Gold and cream', 'Gold show plates, white and cream flowers, hanging greenery, warm candlelight.', 'plates flowers'],
+  ['Aug 2026', '', 'Long tables and lit panels', 'Long tables, olive chairs, illuminated side panels along the walls.', 'tables lighting'],
+  ['Aug 2025', 'theeventfactory.jo', 'Outdoor summer wedding', 'White long tables around a dance floor on the terrace, palm trees, a flower-lined pergola walk.', 'tables terrace'],
+  ['Aug 2025', 'ameen_hamdan', 'Fairy-light curtain', 'A curtain of fairy lights as the backdrop at a real summer wedding.', 'draping lighting'],
+];
 const LICENSES = { by: 'CC BY', 'by-sa': 'CC BY-SA', 'by-nc': 'CC BY-NC', 'by-nc-sa': 'CC BY-NC-SA', cc0: 'CC0', pdm: 'Public domain' };
-const IDEA_NAMES = { tables: 'Table idea', chairs: 'Chair idea', plates: 'Show plate idea', glasses: 'Glassware idea', centerpieces: 'Centerpiece idea', flowers: 'Flower idea', stage: 'Stage & kosha idea' };
+const IDEA_NAMES = { tables: 'Table idea', chairs: 'Chair idea', plates: 'Show plate idea', glasses: 'Glassware idea', centerpieces: 'Centerpiece idea', flowers: 'Flower idea', stage: 'Stage & kosha idea', draping: 'Draping idea' };
+const DRAPE_COLORS = [['blue', 'Blue'], ['white', 'White & ivory'], ['gold', 'Gold & warm'], ['pink', 'Pink & blush'], ['purple', 'Purple'], ['red', 'Red'], ['green', 'Green'], ['mixed', 'Other colours']];
 const SOURCES = { wordpress: 'WordPress Photos', museumsvictoria: 'Museums Victoria', rawpixel: 'rawpixel' };
 const licName = (d) => `${LICENSES[d.lic] || d.lic || ''}${d.lv && d.lic !== 'cc0' && d.lic !== 'pdm' ? ' ' + d.lv : ''}`;
 const LS_FAVS = 'ballroom:favs', LS_TAB = 'ballroom:gallery-tab';
@@ -38,7 +57,7 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     const url = photoUrl({ photo: `look-${style}-${flower}.jpg` });
     LOOKS.push({ key: `l:${style}-${flower}`, kind: 'look', style, flower, group: 'looks', title: `${label} · ${flower}`, sub: 'Made in the 3D designer', thumb: url, full: url, hay: `${label} ${flower} centerpiece flowers`.toLowerCase() });
   }
-  const ideaEntry = (d) => ({ key: 'i:' + d.id, kind: 'idea', idea: d, group: 'ideas', cat: d.cat, title: IDEA_NAMES[d.cat] || 'Idea', sub: d.by ? `Photo: ${d.by}` : 'From the web', thumb: `gallery/ideas/t/${d.id}.jpg`, full: `gallery/ideas/${d.id}.jpg`, hay: `${d.title || ''} ${d.cat} ${IDEA_NAMES[d.cat] || ''} idea ${d.by || ''}`.toLowerCase() });
+  const ideaEntry = (d) => ({ key: 'i:' + d.id, kind: 'idea', idea: d, group: 'ideas', cat: d.cat, title: IDEA_NAMES[d.cat] || 'Idea', sub: d.by ? `Photo: ${d.by}` : 'From the web', thumb: `gallery/ideas/t/${d.id}.jpg`, full: `gallery/ideas/${d.id}.jpg`, hay: `${d.title || ''} ${d.cat} ${d.color || ''} ${IDEA_NAMES[d.cat] || ''} idea ${d.by || ''}`.toLowerCase() });
   const ITEM_ENTRIES = new Map(ITEMS.map((it) => [it.id, itemEntry(it)]));
   const byKey = (k) => ITEM_ENTRIES.get(k) || LOOKS.find((l) => l.key === k) || (ideas || []).map(ideaEntry).find((e) => e.key === k);
 
@@ -62,7 +81,10 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     }
     for (const c of t.cats || []) out.push({ id: c, name: catName(c), list: ITEMS.filter((it) => it.cat === c).map((it) => ITEM_ENTRIES.get(it.id)) });
     if (t.looks) for (const [style, label] of LOOK_STYLES) out.push({ id: 'look-' + style, name: `${label} — try it in 3D`, chip: label, list: LOOKS.filter((l) => l.style === style) });
-    if (t.ideas) out.push({ id: 'ideas', name: 'Ideas from the web', list: (ideas || []).filter((d) => d.cat === t.ideas).map(ideaEntry), ideas: true });
+    if (t.ideas && t.byColor) { // one section per colour, blue first
+      const all = (ideas || []).filter((d) => d.cat === t.ideas);
+      for (const [c, label] of DRAPE_COLORS) out.push({ id: 'c-' + c, name: `${label} draping`, chip: label, list: all.filter((d) => (d.color || 'mixed') === c).map(ideaEntry), ideas: c === 'blue' });
+    } else if (t.ideas) out.push({ id: 'ideas', name: 'Ideas from the web', list: (ideas || []).filter((d) => d.cat === t.ideas).map(ideaEntry), ideas: true });
     return out;
   }
 
@@ -98,6 +120,13 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     if (t.palettes && !words.length && filter === 'all') {
       h += `<h3>Flower colours in the designer</h3><p class="g-note">${ctx.tables ? `Tap a colour to use it on ${ctx.selected ? `the ${ctx.selected} selected table${ctx.selected > 1 ? 's' : ''}` : 'every table and flower piece'}.` : 'Add tables first, then tap a colour to use it everywhere.'}</p><div class="g-pal">${Object.entries(FLOWER_SETS).map(([k, c]) => `<button data-flower="${k}"><i style="background:linear-gradient(135deg, ${c[0]} 0 40%, ${c[1]} 40% 62%, ${c[2]} 62% 80%, #6f8a55 80%)"></i>${cap(k)}</button>`).join('')}</div>`;
     }
+    if (t.notes && !words.length) {
+      h += `<h3>Setups seen in this ballroom</h3><p class="g-note">From your own study of the hotel\u2019s Instagram and its decorators (December 2026). No photos are copied here; open the decorator\u2019s page to see them. The room has a blue carpet with a white wave pattern, so blue in the palette works with it.</p><div class="g-seen">${HYATT_SEEN.map(([when, who, title, text]) => `<div class="g-card"><small>${esc(when)}</small><b>${esc(title)}</b><p>${esc(text)}</p>${who ? `<a href="https://www.instagram.com/${esc(who)}/" target="_blank" rel="noopener">@${esc(who)}</a>` : '<span class="muted">Hotel showcase</span>'}</div>`).join('')}</div>`;
+    }
+    if (t.byColor && !words.length && filter === 'all') {
+      const d = HYATT_SEEN.filter((x) => x[4].includes('draping'));
+      h += `<p class="g-note"><b>Seen at Grand Hyatt Amman:</b> ${d.map(([when, who, title]) => `${esc(title.toLowerCase())}${who ? ` (@${esc(who)}, ${esc(when)})` : ` (${esc(when)})`}`).join(' \u00b7 ')}.</p>`;
+    }
     for (const s of shown) {
       if (!s.list.length && !s.ideas) continue;
       h += `<h3>${esc(s.name)}${s.id === 'found' ? '' : ` <small>${s.list.length || ''}</small>`}</h3>`;
@@ -105,11 +134,11 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
       else if (s.ideas) h += `<p class="g-note">Real weddings and table settings shared by their photographers under Creative Commons licences — tap a photo for its credit. Save the ones you like to show your decorator.</p>`;
       h += `<div class="g-grid">${s.list.map(tile).join('')}</div>`;
     }
-    if (!list.length && !(t.palettes && !words.length)) h += `<p class="g-empty">${t.id === 'saved' && !words.length ? 'Nothing saved yet. Tap the ♥ on any photo to keep it here — your shortlist to show the hotel, your decorator and each other.' : 'Nothing matches — try another word.'}</p>`;
+    if (!list.length && !((t.palettes || t.notes) && !words.length)) h += `<p class="g-empty">${t.id === 'saved' && !words.length ? 'Nothing saved yet. Tap the ♥ on any photo to keep it here — your shortlist to show the hotel, your decorator and each other.' : 'Nothing matches — try another word.'}</p>`;
     const body = el.querySelector('#gBody'), top = body.scrollTop;
     body.innerHTML = h;
     body.scrollTop = keepScroll ? top : 0;
-    el.querySelector('#gSub').textContent = words.length ? '' : t.id === 'saved' ? `${favs.size} saved` : `${list.length} photos`;
+    el.querySelector('#gSub').textContent = words.length ? '' : t.id === 'saved' ? `${favs.size} saved` : t.notes ? `${HYATT_SEEN.length} setups` : `${list.length} photos`;
   }
 
   // ---- one photo, large
