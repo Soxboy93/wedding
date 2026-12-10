@@ -46,6 +46,7 @@ export class Editor {
     this.lineMat = new LineMaterial({ color: 0xe8b84f, linewidth: 2.5, worldUnits: false, depthTest: false, transparent: true });
     this.lineMatSoft = new LineMaterial({ color: 0xffffff, linewidth: 1.2, worldUnits: false, depthTest: false, transparent: true, opacity: 0.5 });
     viewer.floorAt = (x, z) => this.floorAt(x, z);
+    viewer.afterCutaway = () => this.cutaway();
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, a) { for (const f of this.listeners[ev] || []) f(a); }
@@ -102,8 +103,21 @@ export class Editor {
   matrixOf(d) {
     return new THREE.Matrix4().compose(new THREE.Vector3(d.x, d.y || 0, d.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), d.r || 0), new THREE.Vector3(1, 1, 1));
   }
+  // A drape hangs on a wall: when the dollhouse view cuts that wall away, the drape goes with it.
+  wallHidden(d) {
+    const walls = this.v.room.walls || [];
+    return walls.some((w) => { if (w.visible) return false; const k = (d.x - w.userData.mid.x) * w.userData.inward.x + (d.z - w.userData.mid.z) * w.userData.inward.z; return k < 1 && k > -3; });
+  }
+  cutaway() {
+    const key = (this.v.room.walls || []).map((w) => (w.visible ? 1 : 0)).join('');
+    if (key === this._cutKey) return;
+    this._cutKey = key;
+    for (const obj of this.objs.values()) if (obj.o?.model === 'drape' || obj.cut) this.place(obj);
+  }
   place(obj) {
-    const M = this.matrixOf(obj.d), t = new THREE.Matrix4();
+    obj.cut = obj.o?.model === 'drape' && this.wallHidden(obj.d);
+    const M = obj.cut ? new THREE.Matrix4().makeScale(0, 0, 0) : this.matrixOf(obj.d), t = new THREE.Matrix4();
+    obj.extra.visible = !obj.cut;
     for (const s of obj.slots) this.v.inst.set(s, t.multiplyMatrices(M, s.local));
     obj.extra.position.set(obj.d.x, obj.d.y || 0, obj.d.z); obj.extra.rotation.y = obj.d.r || 0;
     if (obj.label) obj.label.position.set(0, (obj.top || 0.8) + 1.1, 0);
@@ -152,7 +166,7 @@ export class Editor {
     if (dist < 2.5) {
       // place in world space, then convert into the object's local frame
       const p = new THREE.Vector3(d.x, 0, d.z), rot = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side];
-      if (side === 'n') p.z = Z0 + 0.16; if (side === 's') p.z = -Z0 - 0.16; if (side === 'w') p.x = X0 + 0.16; if (side === 'e') p.x = -X0 - 0.16;
+      if (side === 'n') p.z = Z0 + 0.34; if (side === 's') p.z = -Z0 - 0.34; if (side === 'w') p.x = X0 + 0.34; if (side === 'e') p.x = -X0 - 0.34; // in front of any drape
       g.position.set(p.x - d.x, 0, p.z - d.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(d.r || 0));
       g.rotation.y = rot - (d.r || 0);
       wash.scale.x = 0.8 + dist * 0.5;
@@ -534,6 +548,38 @@ export class Editor {
       const step = 3.3;
       for (let x = b.x0 + 1.6; x < b.x1 - 1; x += step) { push('d-uplight', x, Z0 + 0.4, 0, { color: p.uplightColor }); }
       for (let z = Z0 + 3; z < -Z0 - 3; z += step) { if (b.x0 <= X0 + 0.1) push('d-uplight', b.x0 + 0.4, z, 0, { color: p.uplightColor }); if (b.x1 >= -X0 - 0.1) push('d-uplight', b.x1 - 0.4, z, 0, { color: p.uplightColor }); }
+    }
+    // draping: a backdrop on the stage, the walls between the doors, the ceiling of each section
+    const drp = p.draping || 'none';
+    if (drp !== 'none') {
+      const H = this.v.room.H || 6, col = p.drapeColor || 'navy', col2 = p.drapeColor2 || 'white';
+      const wallStyle = p.drapeStyle && p.drapeStyle !== 'curved' ? p.drapeStyle : 'swag';
+      if (stageOn) push('d-drapetie', stageCx, -Z0 + STAGE.recess - 0.15, Math.PI, { model: 'drape', style: p.drapeStyle === 'curved' ? 'straight' : 'tieback', color: col, color2: col2, fabric: 'velvet', w: stageW - 0.3, h: H - STAGE.h - 0.25, lights: 'on' });
+      if (drp === 'walls' || drp === 'full') {
+        const hh = H - 0.3, o = { model: 'drape', style: wallStyle, color: col, color2: col2, fabric: p.drapeFabric || 'satin', h: hh, lights: p.drapeLights ? 'on' : 'off' };
+        // free stretches of a wall between a0 and a1, keeping 0.5 m clear of each opening
+        const runs = (a0, a1, holes) => {
+          let free = [[a0, a1]];
+          for (const [c, hw] of holes) free = free.flatMap(([x, y]) => [[x, Math.min(y, c - hw)], [Math.max(x, c + hw), y]]).filter(([x, y]) => y - x > 0.01);
+          return free.filter(([x, y]) => y - x >= 1.4);
+        };
+        const fill = (a0, a1, holes, at) => { for (const [x, y] of runs(a0, a1, holes)) { const n = Math.ceil((y - x) / 6.5), wd = (y - x) / n; for (let i = 0; i < n; i++) at(x + wd * (i + 0.5), wd - 0.04); } };
+        const doorsOn = (f) => DOORS.filter(f).map((d) => [d.nz ? d.x : d.z, d.w / 2 + 0.5]);
+        fill(b.x0 + 0.3, b.x1 - 0.3, doorsOn((d) => d.nz === 1), (a, wd) => push('d-drape', a, Z0 + 0.22, 0, { ...o, w: wd }));
+        const southHoles = doorsOn((d) => d.nz === -1); if (stageOk) southHoles.push([stageCx, stageW / 2 + 0.3]);
+        fill(b.x0 + 0.3, b.x1 - 0.3, southHoles, (a, wd) => push('d-drape', a, -Z0 - 0.22, Math.PI, { ...o, w: wd }));
+        const west = b.x0 <= X0 + 0.1, east = b.x1 >= -X0 - 0.1;
+        fill(Z0 + 0.3, -Z0 - 0.3, west ? doorsOn((d) => d.nx === 1) : [], (a, wd) => push('d-drape', b.x0 + 0.22, a, Math.PI / 2, { ...o, w: wd }));
+        fill(Z0 + 0.3, -Z0 - 0.3, east ? doorsOn((d) => d.nx === -1) : [], (a, wd) => push('d-drape', b.x1 - 0.22, a, -Math.PI / 2, { ...o, w: wd }));
+      }
+      if (drp === 'ceiling' || drp === 'full') {
+        const st = p.ceilStyle || 'swags';
+        for (const t of this.v.room.trays || []) {
+          if (t.cx < b.x0 || t.cx > b.x1) continue;
+          const big = st === 'border';
+          push('d-ceildrape', t.cx, 0, 0, { model: 'ceildrape', style: st, color: col, fabric: 'chiffon', w: big ? t.tw + 2.4 : t.tw - 0.4, d: big ? t.td + 2.4 : t.td - 0.4, h: H - 0.35, ring: st === 'canopy' ? 1.7 : undefined, lights: 'on' });
+        }
+      }
     }
     if (p.columns && rw) for (let z = rw.z0 + 1.5; z < rw.z1 - 0.5; z += 3) for (const s of [-1, 1]) push('d-column', koshaX + s * 1.75, z, 0, { flower: p.flower, h: 1.1 });
     if (p.easel) push('d-easel', b.x0 + 2.2, Z0 + 1.6, Math.PI - 0.5);

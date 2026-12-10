@@ -27,7 +27,7 @@ const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
 const MQ = matchMedia('(max-width: 900px), (max-height: 520px)');
 const isMobile = () => MQ.matches;
 const TOUCH = (navigator.maxTouchPoints || 0) > 0;
-const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', drape: '⫴', ceildrape: '⌒', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
+const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', drape: '⫴', drapecol: '❘', ceildrape: '⌒', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
 
 function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -517,6 +517,8 @@ const TOPS = ['glass', 'white', 'black', 'mirror', 'marble', 'stone', 'wood', 'g
 const FRAMES = ['white', 'cream', 'black', 'gold', 'silver', 'clear', 'goldclear', 'smoke', 'walnut', 'oak', 'rattan'];
 const PALETTE = ['white', 'ivory', 'cream', 'beige', 'champagne', 'taupe', 'blush', 'pink', 'rose', 'lilac', 'purple', 'burgundy', 'red', 'sage', 'green', 'olive', 'emerald', 'teal', 'lightblue', 'blue', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver', 'brown'];
 const DRAPE_COLS = ['navy', 'blue', 'lightblue', 'teal', 'white', 'ivory', 'champagne', 'gold', 'blush', 'pink', 'lilac', 'purple', 'burgundy', 'red', 'emerald', 'sage', 'silver', 'black'];
+const DRAPE_STYLES = [['straight', 'Straight'], ['swag', 'Swags on top'], ['tieback', 'Tied back'], ['austrian', 'Austrian festoon'], ['crisscross', 'Criss-cross'], ['layered', 'Layered sheer'], ['waterfall', 'Waterfall'], ['curved', 'Curved backdrop']];
+const modelFields = (o) => { const f = MODEL_FIELDS[o.model]; return typeof f === 'function' ? f(o) : f || []; };
 const LINENS = ['white', 'ivory', 'cream', 'champagne', 'blush', 'pink', 'rose', 'lilac', 'burgundy', 'sage', 'emerald', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver'];
 const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', led: 'LED starlit', wood: 'Parquet' };
 const nice = (v) => NICE[v] || String(v).charAt(0).toUpperCase() + String(v).slice(1);
@@ -539,8 +541,16 @@ const MODEL_FIELDS = {
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   arch: [F.num('w', 'Width', 1.8, 5, 0.1), F.num('h', 'Height', 2.2, 4.5, 0.1), F.flowers()],
   column: [F.num('h', 'Height', 0.6, 2.4, 0.1), F.flowers()],
-  drape: [F.sw('color', 'Colour', DRAPE_COLS), F.chips('fabric', 'Fabric', ['satin', 'velvet', 'chiffon']), F.chips('style', 'Style', [['straight', 'Straight'], ['swag', 'With swags'], ['tieback', 'Tied back']]), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]), F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 2, 6.5, 0.1)],
-  ceildrape: [F.sw('color', 'Colour', DRAPE_COLS), F.chips('style', 'Style', [['swags', 'Swags'], ['canopy', 'Canopy (tent)']]), F.chips('fabric', 'Fabric', [['chiffon', 'Chiffon (sheer)'], ['satin', 'Satin']]), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]), F.num('w', 'Width', 3, 38, 0.5), F.num('d', 'Depth', 3, 22, 0.5), F.num('h', 'Hang height', 3, 6.5, 0.1)],
+  drape: (o) => [
+    F.chips('style', 'Style', DRAPE_STYLES),
+    F.sw('color', 'Colour', DRAPE_COLS),
+    ...(['tieback', 'crisscross', 'layered', 'waterfall'].includes(o.style) ? [F.sw('color2', o.style === 'waterfall' ? 'Swags & tails' : 'Sheer layer', DRAPE_COLS)] : []),
+    F.chips('fabric', 'Fabric', ['satin', 'velvet', 'chiffon']), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]),
+    F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 2, 6.5, 0.1),
+    ...(o.style === 'curved' ? [F.chips('arc', 'Curve', [[90, 'Gentle'], [140, 'Deep'], [180, 'Half circle']])] : []),
+  ],
+  drapecol: [F.sw('color', 'Fabric', DRAPE_COLS), F.sw('color2', 'Sash', DRAPE_COLS), F.chips('sash', 'Sash', [['spiral', 'Spiral'], ['none', 'None']]), F.chips('fabric', 'Fabric', ['satin', 'velvet', 'chiffon']), F.num('h', 'Height', 1.5, 6, 0.1), { ...F.flowers(), list: ['none', ...Object.keys(FLOWER_SETS)] }],
+  ceildrape: [F.sw('color', 'Colour', DRAPE_COLS), F.chips('style', 'Style', [['swags', 'Swags'], ['canopy', 'Starburst (tent)'], ['billow', 'Clouds'], ['waves', 'Waves'], ['border', 'Border swags']]), F.chips('fabric', 'Fabric', [['chiffon', 'Chiffon (sheer)'], ['satin', 'Satin']]), F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]), F.num('w', 'Width', 3, 38, 0.5), F.num('d', 'Depth', 3, 22, 0.5), F.num('h', 'Hang height', 3, 6.5, 0.1)],
   flowerwall: [F.num('w', 'Width', 1.2, 12, 0.2), F.num('h', 'Height', 1.6, 4.5, 0.1), F.flowers()],
   cake: [F.chips('tiers', 'Tiers', [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]), F.flowers(), F.sw('clothColor', 'Table cloth', LINENS)],
   sweetheart: [F.flowers(), F.pick('chair', 'Chairs', CHAIRS), F.sw('clothColor', 'Table cloth', LINENS)],
@@ -574,7 +584,7 @@ function fieldHtml(f, o) {
   switch (f.t) {
     case 'num': return row(`<input class="in sm" type="number" data-k="${f.k}" data-num min="${f.min}" max="${f.max}" step="${f.step}" value="${v != null ? r2(v) : ''}"> <span class="muted">${f.unit}</span>`);
     case 'chips': return row(`<div class="chips">${f.opts.map(([val, lab]) => `<button class="chip ${String(v) === String(val) ? 'on' : ''}" data-k="${f.k}" data-v="${esc(val)}" ${typeof val === 'number' ? 'data-num' : ''}>${esc(lab)}</button>`).join('')}</div>`);
-    case 'sw': return row(`<div class="chips">${f.list.map((c) => `<button class="sw ${String(v) === String(c) ? 'on' : ''}" title="${esc(nice(c))}" data-k="${f.k}" data-v="${esc(c)}" style="background:${f.flowers ? `linear-gradient(135deg, ${FLOWER_SETS[c][0]} 0 45%, ${FLOWER_SETS[c][1]} 45% 70%, #6f8a55 70%)` : c === 'stripe' ? 'repeating-linear-gradient(90deg,#f3efe7 0 4px,#1b1a19 4px 8px)' : c === 'natural' ? '#c9a876' : c === 'clear' ? 'linear-gradient(135deg,#fff,#dfe7ec)' : esc(hexOf(c))}"></button>`).join('')}</div>`);
+    case 'sw': return row(`<div class="chips">${f.list.map((c) => `<button class="sw ${String(v) === String(c) ? 'on' : ''}" title="${esc(nice(c))}" data-k="${f.k}" data-v="${esc(c)}" style="background:${f.flowers ? (FLOWER_SETS[c] ? `linear-gradient(135deg, ${FLOWER_SETS[c][0]} 0 45%, ${FLOWER_SETS[c][1]} 45% 70%, #6f8a55 70%)` : 'repeating-linear-gradient(45deg,#fff 0 5px,#d9d2c4 5px 7px)') : c === 'stripe' ? 'repeating-linear-gradient(90deg,#f3efe7 0 4px,#1b1a19 4px 8px)' : c === 'natural' ? '#c9a876' : c === 'clear' ? 'linear-gradient(135deg,#fff,#dfe7ec)' : esc(hexOf(c))}"></button>`).join('')}</div>`);
     case 'color': return row(`<div class="chips">${['#ffb36b', '#ffd9a0', '#ffffff', '#f2a0c0', '#b48cff', '#6fa8ff', '#7fe0c8', '#ff5a5a'].map((c) => `<button class="sw ${v === c ? 'on' : ''}" data-k="${f.k}" data-v="${c}" style="background:${c}"></button>`).join('')}<input type="color" data-k="${f.k}" value="${esc(v || '#ffb36b')}" style="width:30px;height:26px;border:0;padding:0;background:none"></div>`);
     case 'text': return row(`<input class="in" data-k="${f.k}" value="${esc(v ?? '')}" maxlength="80">`);
     case 'pick': {
@@ -625,7 +635,7 @@ function renderProps() {
         ? `<div class="row"><label>${o.shape === 'round' ? 'Diameter' : 'Size'}</label><div class="grow"><input class="in sm" type="number" step="0.1" min="0.6" max="3.6" data-size="wd" value="${r2(w)}"> <span class="muted">m</span></div></div>`
         : `<div class="row"><label>Length × width</label><div class="grow"><input class="in sm" type="number" step="0.1" min="0.6" max="12" data-size="w" value="${r2(w)}"> × <input class="in sm" type="number" step="0.1" min="0.4" max="3" data-size="d" value="${r2(d)}"> <span class="muted">m</span></div></div>`;
       fields = [F.chips('finish', 'Base', FINISHES), F.chips('top', 'Top', TOPS)];
-    } else fields = MODEL_FIELDS[o.model] || [];
+    } else fields = modelFields(o);
     if (fields.length) { if (o.model !== 'table') h += `<h3>Options</h3>`; h += fields.map((f) => fieldHtml(f, o)).join(''); }
     if (sel.every(isHighTable)) {
       h += `<h3>Bar stools</h3>`;
@@ -674,7 +684,7 @@ function renderOverview(el) {
     <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button><button class="b" data-act="gallery">Gallery</button></div>
     <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
-    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-drape', 'd-drapetie', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
+    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-drape', 'd-drapetie', 'd-drapecurve', 'd-drapecol', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
     <h3>Ask the hotel</h3>
     <p style="font-size:12px">Room sizes are measured from the hotel's CAD plan. The ceiling height is a guess (${current.room.ceiling} m) — confirm it with Grand Hyatt and set it in ⚙ Settings.</p>
   </div>`;
@@ -771,7 +781,7 @@ function openPicker(key) {
   let list, title, cur, none = false;
   if (key === '__ref') { const it = byId[first.d.ref]; list = ITEMS.filter((x) => x.cat === it.cat); title = `Swap for another ${catOf(it).name.toLowerCase().replace(/s$/, '')}`; cur = first.d.ref; }
   else {
-    const f = [...(MODEL_FIELDS[first.o.model] || []), ...(first.o.dining ? DRESSING(first.o) : []), ...(isHighTable(first) ? [STOOL_FIELD] : [])].find((x) => x.k === key);
+    const f = [...modelFields(first.o), ...(first.o.dining ? DRESSING(first.o) : []), ...(isHighTable(first) ? [STOOL_FIELD] : [])].find((x) => x.k === key);
     if (!f) return;
     list = f.list; title = f.label; cur = first.o[key]; none = f.none;
   }
@@ -963,6 +973,14 @@ function layoutForm(p) {
     <label><span>Dance floor</span>${sel('dance', [[0, 'None'], [6, '6 × 6 m'], [8, '8 × 8 m'], [10, '10 × 10 m'], [12, '12 × 12 m']], p.dance)}</label>
     <label><span>Dance floor finish</span>${sel('floor', ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
     <div class="full" style="display:flex;flex-wrap:wrap;gap:10px 18px">${chk('runway', 'Zaffeh runway from the doors')}${chk('columns', 'Flower columns along the runway')}${chk('cake', 'Cake table')}${chk('dj', 'DJ booth')}${chk('buffet', 'Buffet')}${chk('uplights', 'Uplights on the walls')}${chk('easel', 'Welcome sign')}</div>
+    <h3 class="full" style="margin:6px 0 0">Draping</h3>
+    <label><span>Drapes</span>${sel('draping', [['none', 'No draping'], ['stage', 'Stage backdrop only'], ['walls', 'Stage + walls'], ['ceiling', 'Stage + ceiling'], ['full', 'Stage + walls + ceiling']], p.draping || 'none')}</label>
+    <label><span>Colour</span>${sel('drapeColor', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor || 'navy')}</label>
+    <label><span>Wall style</span>${sel('drapeStyle', DRAPE_STYLES.filter(([k]) => k !== 'curved'), p.drapeStyle || 'swag')}</label>
+    <label><span>Second colour (sheer, swags)</span>${sel('drapeColor2', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor2 || 'white')}</label>
+    <label><span>Fabric</span>${sel('drapeFabric', [['satin', 'Satin'], ['velvet', 'Velvet'], ['chiffon', 'Chiffon (sheer)']], p.drapeFabric || 'satin')}</label>
+    <label><span>Ceiling style</span>${sel('ceilStyle', [['swags', 'Swags'], ['canopy', 'Starburst around the chandeliers'], ['billow', 'Clouds'], ['waves', 'Waves'], ['border', 'Border swags']], p.ceilStyle || 'swags')}</label>
+    <div class="full" style="display:flex;flex-wrap:wrap;gap:10px 18px">${chk('drapeLights', 'Fairy lights in the wall drapes')}</div>
     <div class="full note" id="lfEst"></div>
     <div class="full btns"><button type="submit" class="b gold">✦ Build this layout</button><button type="button" class="b" data-close>Cancel</button></div>
   </form>`;
@@ -974,8 +992,9 @@ function readLayout(f) {
     guests: Math.max(10, n('guests') || 100), section: v('section'), table: v('table'), size: n('size'), seats: n('seats'), chair: v('chair'), charger: v('charger'), glass: v('glass'),
     cloth: v('cloth'), clothColor: v('clothColor'), centerpiece: v('centerpiece'), flower: v('flower'), runner: v('runner'), aisle: n('aisle'), kosha: v('kosha'), sofa: v('sofa'),
     dance: n('dance'), floor: v('floor'), uplightColor: '#ffb36b',
+    draping: v('draping'), drapeColor: v('drapeColor'), drapeColor2: v('drapeColor2'), drapeStyle: v('drapeStyle'), drapeFabric: v('drapeFabric'), ceilStyle: v('ceilStyle'),
     friends: Math.max(0, Math.round(n('friends')) || 0), friendsPer: n('friendsPer') || 4, friendsTable: v('friendsTable'), friendsStool: v('friendsStool'), friendsAt: v('friendsAt'),
-    ...Object.fromEntries(['runway', 'columns', 'cake', 'dj', 'buffet', 'uplights', 'easel'].map((k) => [k, f.elements[k].checked])),
+    ...Object.fromEntries(['runway', 'columns', 'cake', 'dj', 'buffet', 'uplights', 'easel', 'drapeLights'].map((k) => [k, f.elements[k].checked])),
   };
 }
 function openLayout() {

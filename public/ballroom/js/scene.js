@@ -326,6 +326,7 @@ export class Viewer {
     if (this.needs <= 0) return;
     this.needs--;
     this.room.updateCutaway(this.activeCamera.position, this.walk.on, this.view === 'top');
+    if (this.afterCutaway) this.afterCutaway();
     this.inst.overhead(this.view === 'top' || (!this.walk.on && this.activeCamera.position.y > (this.room.H || 6) + 0.3));
     this.inst.flush();
     this.composer.render();
