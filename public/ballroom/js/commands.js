@@ -1,0 +1,217 @@
+// The command box: plain-English instructions ("remove all tables", "apply full blue draping",
+// "add an 8 by 4 m screen behind the dance floor") turned into actions the designer carries out.
+// parse() is pure, so it runs the same in the browser, in the offline copy and in tests.
+// An action is { type, target, key, value, color, style, style2, place, width, height, number }; fields not used are null.
+
+export const COLOR_WORDS = [
+  ['light blue', 'lightblue'], ['sky blue', 'lightblue'], ['baby blue', 'lightblue'], ['powder blue', 'lightblue'], ['dark blue', 'navy'], ['royal blue', 'blue'], ['midnight blue', 'navy'],
+  ['off white', 'ivory'], ['off-white', 'ivory'], ['dusty pink', 'blush'], ['dusty rose', 'rose'], ['rose gold', 'champagne'], ['wine', 'burgundy'], ['maroon', 'burgundy'],
+  ['gray', 'grey'], ['lavender', 'lilac'], ['violet', 'purple'], ['mint', 'sage'], ['dark green', 'emerald'], ['turquoise', 'teal'], ['beige', 'beige'],
+  ...['navy', 'blue', 'lightblue', 'teal', 'white', 'ivory', 'cream', 'champagne', 'gold', 'blush', 'pink', 'rose', 'lilac', 'purple', 'burgundy', 'red', 'emerald', 'green', 'sage', 'olive', 'silver', 'grey', 'charcoal', 'black', 'taupe', 'brown', 'orange', 'yellow', 'peach'].map((c) => [c, c]),
+];
+// the colour named in a piece of text, or null
+export function colorIn(t) {
+  let best = null;
+  for (const [w, c] of COLOR_WORDS) { const i = t.search(new RegExp(`\\b${w}\\b`)); if (i >= 0 && (!best || i < best.i || (i === best.i && w.length > best.w))) best = { i, w: w.length, c }; }
+  return best && best.c;
+}
+
+// what a command is about: [target, pattern]; earlier entries win
+export const TARGETS = [
+  ['high', /\b(high|cocktail|bar|standing)\s*tables?\b/],
+  ['ceildrape', /\bceiling\s*(drap\w*|fabric|swags?|canopy)\b|\bdrap\w*\s+(on|from|across)\s+the\s+ceiling\b/],
+  ['walldrape', /\bwall\s*drap\w*\b|\bdrap\w*\s+(on|along)\s+the\s+walls?\b/],
+  ['drapes', /\b(drap\w*|curtains?)\b/],
+  ['screens', /\b(screens?|led\s*walls?|led)\b/],
+  ['dance', /\bdance\s*-?\s*floor\b/],
+  ['uplights', /\bup-?\s*lights?\b|\buplighting\b/],
+  ['centerpieces', /\bcent(er|re)\s*-?\s*pieces?\b/],
+  ['stools', /\bstools?\b/],
+  ['chairs', /\bchairs?\b/],
+  ['tables', /\b(dining\s*|round\s*|long\s*|guest\s*)?tables?\b/],
+  ['kosha', /\bkosha\b/],
+  ['runway', /\b(runway|zaffeh|catwalk)\b/],
+  ['columns', /\b(flower\s*)?columns?\b/],
+  ['cake', /\bcake\b/], ['dj', /\bdj\b/], ['buffet', /\bbuffet\b/], ['easel', /\b(easel|welcome\s*sign|sign)\b/],
+  ['arch', /\barch(es)?\b/], ['flowerwall', /\bflower\s*walls?\b/], ['trees', /\btrees?\b/], ['candles', /\bcandles?\b/],
+  ['speakers', /\bspeakers?\b/], ['sofas', /\b(sofas?|couch(es)?|lounge)\b/],
+  ['all', /\b(everything|every\s*thing|all\s*(the\s*)?(items|pieces|furniture|things)|the\s*whole\s*room)\b/],
+];
+export function targetIn(t) { for (const [k, re] of TARGETS) if (re.test(t)) return k; return null; }
+
+const A = (type, f = {}) => ({ type, target: null, key: null, value: null, color: null, style: null, style2: null, place: null, width: null, height: null, number: null, ...f });
+const NUM = '(\\d+(?:\\.\\d+)?)';
+const REMOVE = /^(remove|delete|clear|take\s+(out|away)|get\s+rid\s+of|hide|drop|lose|no\s+more|without)\b|^no\s+/;
+const ADDV = /\b(add|put|place|install|want|need|give|bring|include|set\s*up|create|i'?d\s+like)\b/;
+const CHANGEV = /\b(make|change|turn|recolou?r|colou?r|paint|switch|set|use|swap|replace)\b/;
+const WALL_STYLES = [['tieback', /\btie-?\s*backs?|tied(\s*back)?\b/], ['austrian', /\baustrian|festoon\b/], ['crisscross', /\bcriss-?\s*cross|crossed\b/], ['layered', /\blayer(ed)?|sheer\b/], ['waterfall', /\bwaterfall\b/], ['straight', /\bstraight|plain|simple\b/], ['swag', /\bswags?\b/]];
+const CEIL_STYLES = [['canopy', /\bcanopy|starburst|tent\b/], ['billow', /\bbillow|cloud/], ['waves', /\bwaves?|wavy\b/], ['border', /\bborder\b/]];
+const pick = (t, list) => { for (const [k, re] of list) if (re.test(t)) return k; return null; };
+
+// "8 by 4", "8x4 m", "8 m wide and 4 m high", "width 8 height 4"
+export function dimsIn(t) {
+  let m = new RegExp(`${NUM}\\s*m?\\s*(?:x|by|\\*)\\s*${NUM}`).exec(t);
+  if (m) return { width: +m[1], height: +m[2] };
+  const w = new RegExp(`${NUM}\\s*m?\\s*(?:wide|width|long|across)|width\\s*(?:of|to|=)?\\s*${NUM}`).exec(t);
+  const h = new RegExp(`${NUM}\\s*m?\\s*(?:high|tall|height)|height\\s*(?:of|to|=)?\\s*${NUM}`).exec(t);
+  return { width: w ? +(w[1] || w[2]) : null, height: h ? +(h[1] || h[2]) : null };
+}
+
+function normalize(text) {
+  return String(text).toLowerCase().replace(/[×✕]/g, 'x').replace(/(\d)\s*(?:meters?|metres?|mtrs?)\b/g, '$1 m').replace(/(\d)m\b/g, '$1 m')
+    .replace(/[“”"!?]+|\.(?!\d)/g, ' ').replace(/\b(please|pls|kindly|can you|could you|would you|i want you to|for me|now)\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// One instruction → a list of actions, or null when it is not understood.
+export function parseClause(raw) {
+  const t = normalize(raw);
+  if (!t) return null;
+  if (/^(undo|go back|revert|undo (that|it|the last( change)?))$/.test(t)) return [A('undo')];
+  if (/^redo( (that|it))?$/.test(t)) return [A('redo')];
+  if (/^(help|commands|what can (you|i) (do|say|type)|examples?)$/.test(t)) return [A('help')];
+  const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
+  const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
+  // questions
+  if (/^(how many|count|what is the number of|total)\b/.test(t)) return [A('count', { target: target || (/\bseats?\b/.test(t) ? 'seats' : /\bguests?\b/.test(t) ? 'guests' : 'all') })];
+  // panels and views
+  if (/\b(quantit|survey|order list|bill of|boq)/.test(t)) return [A('open', { value: /order list/.test(t) ? 'order' : 'quantities' })];
+  if (/^(open |show )?(the )?gallery\b/.test(t)) return [A('open', { value: 'gallery' })];
+  if (/^(open |show )?(the )?seating( plan)?$/.test(t)) return [A('open', { value: 'seating' })];
+  if (/\b(plan|top|floor ?plan|bird'?s? eye|from above) view\b|^(plan|top view|floor ?plan)$|\b(show|switch to|go to) (the )?(plan|floor ?plan|top)\b/.test(t)) return [A('view', { value: 'top' })];
+  if (/\b(3d|orbit) view\b|^3d$|\b(switch|go) (back )?to 3d\b/.test(t)) return [A('view', { value: 'orbit' })];
+  if (/^walk( ?through| mode)?$|\b(switch|go) to walk|\bwalk (me )?through\b/.test(t)) return [A('view', { value: 'walk' })];
+  if (/\b(look|view|camera|show)\b.*\b(overview|whole room)\b|^overview$/.test(t)) return [A('view', { value: 'overview' })];
+  if (/\b(look|view|camera)\b.*\b(entrance|doors?|foyer)\b/.test(t)) return [A('view', { value: 'entrance' })];
+  // lighting
+  if (/\b(lights?|lighting|mood)\b/.test(t) && !/\b(up-?\s*lights?|fairy|uplighting)\b/.test(t)) {
+    if (/\b(dance|party|disco)\b/.test(t)) return [A('mood', { value: 'dance' })];
+    if (/\b(bright|house|day|full|on)\b/.test(t)) return [A('mood', { value: 'bright' })];
+    if (/\b(evening|reception|dim|warm|soft|romantic)\b/.test(t)) return [A('mood', { value: 'reception' })];
+  }
+  // a fresh layout
+  if (/\b(auto ?-?layout|re-?layout|rebuild|redo the layout|re-?arrange|arrange the room|lay ?out the room)\b/.test(t)) {
+    const g = /(\d{2,4})\s*(guests|people|persons|pax)/.exec(t);
+    return [A('relayout', { number: g ? +g[1] : null })];
+  }
+  // seats per table
+  let m = /(\d{1,2})\s*(seats?|chairs?|people|guests|persons)\s*(per|at each|on each|a|each|at every|around each|around every)\s*table/.exec(t) || /(seats?|chairs?|people) (per|at each|a) table\D{0,10}(\d{1,2})/.exec(t);
+  if (m) return [A('seats', { number: +(m[1] && /^\d/.test(m[1]) ? m[1] : m[3]) })];
+  // guests
+  m = /(\d{2,4})\s*(guests|people|persons|pax|invitees|attendees)\b/.exec(t) || /\bguests?\b\D{0,14}(\d{2,4})\b/.exec(t);
+  if (m && !/\bper table\b/.test(t)) return [A('guests', { number: +m[1] })];
+  // kosha
+  if (target === 'kosha') {
+    if (rm) return [A('kosha', { value: 'none' })];
+    return [A('kosha', { value: /\bwall\b/.test(t) && !/\bstage\b/.test(t) ? 'wall' : 'stage' })];
+  }
+  // draping
+  if (target === 'drapes' || target === 'walldrape' || target === 'ceildrape' || /\bdrap/.test(t)) {
+    if (rm) return [A('remove', { target: target === 'drapes' || !target ? 'drapes' : target })];
+    const wall = pick(t, WALL_STYLES), ceil = pick(t, CEIL_STYLES);
+    const recolor = color && CHANGEV.test(t) && !/\b(apply|add|full|walls?|ceiling|stage|backdrop|everywhere|all over)\b/.test(t);
+    if (recolor) return [A('recolor', { target: target === 'drapes' ? 'drapes' : target, color })];
+    let level = 'full';
+    const w = /\bwalls?\b/.test(t), c = /\bceiling\b/.test(t), s = /\b(stage|backdrop|behind the kosha)\b/.test(t);
+    if (/\b(full|all|everywhere|whole|complete|entire)\b/.test(t)) level = 'full';
+    else if (w && c) level = 'full';
+    else if (w) level = 'walls';
+    else if (c) level = 'ceiling';
+    else if (s) level = 'stage';
+    return [A('draping', { value: level, color, style: wall, style2: ceil, key: /\bvelvet\b/.test(t) ? 'velvet' : /\bchiffon|sheer\b/.test(t) ? 'chiffon' : /\bsatin\b/.test(t) ? 'satin' : null, number: /\b(no|without) (fairy )?lights\b/.test(t) ? 0 : /\b(fairy )?lights\b/.test(t) ? 1 : null })];
+  }
+  // LED screens
+  if (target === 'screens') {
+    if (rm) return [A('remove', { target: 'screens' })];
+    const place = /\b(either side|both sides|sides|side|left and right|flank)/.test(t) ? (/\b(behind|dance|and one|plus)\b/.test(t) && /\bside/.test(t) && /\bbehind|dance\b/.test(t) ? 'both' : 'sides') : /\bstage|kosha\b/.test(t) && !/\bdance\b/.test(t) ? 'stage' : 'dance';
+    const mount = /\btruss|goal/.test(t) ? 'truss' : /\bhung|hang|hanging|flown|ceiling\b/.test(t) ? 'hang' : /\bon the wall|wall mounted|wall\b/.test(t) ? 'wall' : /\bstand|ground\b/.test(t) ? 'stand' : null;
+    const lift = /(\d+(?:\.\d+)?)\s*m?\s*(off|above|from) the (floor|ground)/.exec(t);
+    const resize = /\b(make|resize|change|set|bigger|smaller|wider|taller|enlarge|shrink)\b/.test(t) && !ADDV.test(t) && !/\b(another|new|second|more)\b/.test(t);
+    const moving = /\b(move|put|place|shift)\b/.test(t) && /\b(the|that|this|it)\s+screens?\b/.test(t) && !/\b(another|new|a)\s+screens?\b/.test(t);
+    if (resize || moving) return [A(moving ? 'screen_move' : 'screen_size', { width: dims.width, height: dims.height, number: lift ? +lift[1] : null, style: mount, place: moving ? place : null })];
+    return [A('screen_add', { place, width: dims.width, height: dims.height, style: mount, number: lift ? +lift[1] : null })];
+  }
+  // dance floor
+  if (target === 'dance') {
+    if (rm) return [A('remove', { target: 'dance' })];
+    const sq = /(\d{1,2}(?:\.\d+)?)\s*m?\b/.exec(t);
+    const style = /\bblack\b/.test(t) ? 'blackgloss' : /\bwhite\b/.test(t) ? 'whitegloss' : /\bcheck/.test(t) ? 'checker' : /\bled|light ?up|starlit|starry\b/.test(t) ? 'led' : /\bwood|parquet\b/.test(t) ? 'wood' : null;
+    return [A('dance', { width: dims.width || (sq ? +sq[1] : null), height: dims.height || dims.width || (sq ? +sq[1] : null), style })];
+  }
+  // uplights
+  if (target === 'uplights') {
+    if (rm) return [A('remove', { target: 'uplights' })];
+    const hex = /#[0-9a-f]{6}\b/.exec(t);
+    if (ADDV.test(t) && !color && !hex) return [A('add_part', { target: 'uplights' })];
+    return [A('recolor', { target: 'uplights', color: hex ? hex[0] : color })];
+  }
+  // the table setting
+  if (/\b(table ?cloths?|cloths?|linens?)\b/.test(t)) {
+    if (rm || /\b(no|without|bare)\b/.test(t)) return [A('tables_set', { key: 'cloth', value: 'none' })];
+    const out = [];
+    if (/\b(floor|long|full)( |-)?(length)?\b/.test(t)) out.push(A('tables_set', { key: 'cloth', value: 'floor' }));
+    else if (/\bshort\b/.test(t)) out.push(A('tables_set', { key: 'cloth', value: 'short' }));
+    if (color) out.push(A('tables_set', { key: 'clothColor', value: color }));
+    return out.length ? out : null;
+  }
+  if (/\brunners?\b/.test(t)) {
+    if (rm || /\b(no|without)\b/.test(t)) return [A('tables_set', { key: 'runner', value: 'none' })];
+    return [A('tables_set', { key: 'runner', value: 'satin' }), ...(color ? [A('tables_set', { key: 'runnerColor', value: color })] : [])];
+  }
+  if (/\bnapkins?\b/.test(t) && color) return [A('tables_set', { key: 'napkin', value: color })];
+  if (/\b(cutlery|silverware|flatware|forks|knives)\b/.test(t)) { const c = /\b(gold|silver|black|champagne|copper)\b/.exec(t); return c ? [A('tables_set', { key: 'cutlery', value: c[1] })] : null; }
+  if (target === 'centerpieces' || /\b(flowers?|florals?|bouquets?)\b/.test(t)) {
+    const out = [];
+    if (rm || /\b(no|without)\b/.test(t)) return [A('tables_set', { key: 'centerpiece', value: 'none' })];
+    const cp = /\bcandelabr/.test(t) ? 'candelabra' : /\bcandles?\b/.test(t) ? 'candles' : /\b(tall|high|stand)\b/.test(t) ? 'high' : /\b(low|short|small)\b/.test(t) ? 'low' : null;
+    if (cp) out.push(A('tables_set', { key: 'centerpiece', value: cp }));
+    if (color) out.push(A('tables_set', { key: 'flower', value: color }));
+    return out.length ? out : null;
+  }
+  // removing anything else
+  if (rm && target) return [A('remove', { target })];
+  if (rm && /\b(all|everything)\b/.test(t)) return [A('remove', { target: 'all' })];
+  // selecting
+  if (/^(select|pick|highlight)\b/.test(t) && target) return [A('select', { target })];
+  // chairs, stools and tables by name or colour
+  if ((target === 'chairs' || target === 'stools') && (CHANGEV.test(t) || color || /\b(chiavari|ghost|cross ?back|velvet|wooden|wood|acrylic|clear|rattan|metal)\b/.test(t))) {
+    return [A(target === 'stools' ? 'stools' : 'chairs', { value: t.replace(/\b(make|change|turn|use|swap|switch|replace|set|the|all|to|for|with|into|chairs?|stools?|instead)\b/g, ' ').replace(/\s+/g, ' ').trim(), color })];
+  }
+  if (target === 'tables' && (CHANGEV.test(t) || /\b(round|oval|long|square|rectangular|serpentine|mirror|glass|marble|wood)\b/.test(t)) && !ADDV.test(t)) {
+    return [A('tables', { value: t.replace(/\b(make|change|turn|use|swap|switch|replace|set|the|all|to|for|with|into|dining|tables?|instead)\b/g, ' ').replace(/\s+/g, ' ').trim() })];
+  }
+  // adding single things the auto layout knows how to place
+  if (target && ADDV.test(t) && ['cake', 'dj', 'buffet', 'easel', 'columns', 'runway'].includes(target)) return [A('add_part', { target })];
+  if (target && ADDV.test(t) && target === 'tables') {
+    const n = /(\d{1,3})\s*(more\s*)?tables?/.exec(t);
+    return [A('add_tables', { number: n ? +n[1] : 1 })];
+  }
+  return null;
+}
+
+const VERB = /^(please\s+)?(remove|delete|clear|take out|take away|get rid of|hide|add|put|place|install|make|change|turn|use|apply|set|show|select)\b/;
+// A whole message: split on "and", commas, "then"; a part with no verb borrows the one before ("remove tables and chairs").
+export function parse(text) {
+  const parts = String(text || '').split(/\s*(?:[,;\n]|\band then\b|\bthen\b|\balso\b)\s*|\s+and\s+(?=(?:please\s+)?(?:remove|delete|clear|take|get|hide|add|put|place|install|make|change|turn|use|apply|set|show|select|switch|give|no|undo|redo|open|draping|full|led|screen)\b)/i).filter((p) => p && p.trim());
+  const out = [], failed = [];
+  let lastVerb = '';
+  for (let part of parts) {
+    // "remove tables and chairs": split once more on plain "and" between targets
+    const sub = part.split(/\s+and\s+/i);
+    const pieces = sub.length > 1 && sub.every((x, i) => i === 0 || (targetIn(normalize(x)) && !VERB.test(normalize(x)) && !colorIn(normalize(x)))) ? sub : [part];
+    for (let p of pieces) {
+      const n = normalize(p), v = VERB.exec(n);
+      if (v) lastVerb = v[2];
+      let acts = parseClause(p);
+      if (!acts && !v && lastVerb) acts = parseClause(lastVerb + ' ' + p);
+      if (acts) out.push(...acts); else failed.push(p.trim());
+    }
+  }
+  return { actions: out, failed };
+}
+
+export const EXAMPLES = [
+  'remove all tables', 'remove the stools and high tables', 'apply full blue draping', 'drape the walls in white with tie-backs', 'ceiling drapes canopy in navy',
+  'make the drapes champagne', 'no draping', 'add an 8 by 4 m screen behind the dance floor', 'add screens on both sides 4 x 2.5', 'make the screen 10 by 5',
+  'remove screens', '350 guests', '10 seats per table', 'floor length white table cloths', 'blue flowers', 'tall centerpieces', 'gold chairs',
+  'black dance floor 10 m', 'uplights blue', 'dance lighting', 'plan view', 'how many chairs', 'open quantities', 'undo',
+];

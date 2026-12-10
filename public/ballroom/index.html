@@ -43,7 +43,7 @@
       <button class="btn" data-act="gallery">Gallery</button>
       <button class="btn" data-act="layout">✦ Auto layout</button>
       <button class="btn" data-act="seating">Seating</button>
-      <button class="btn" data-act="quantities">Order list</button>
+      <button class="btn" data-act="quantities">Quantities</button>
       <button class="btn" data-act="photo">Photo</button>
       <button class="btn" data-act="designs">Designs</button>
       <button class="btn icon" data-act="settings" title="Room & display settings">⚙</button>
@@ -68,6 +68,12 @@
       <small class="kb">Drag to look · W A S D to walk · Shift to hurry</small><small class="tc">Drag to look · hold an arrow to walk</small>
     </div>
     <button id="selChip" data-act="selmode" aria-label="Select several pieces"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></svg><span>Select</span></button>
+    <button id="cmdChip" aria-label="Type a command"><svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg><span>Commands</span></button>
+    <section id="cmd" hidden aria-label="Commands">
+      <div class="cmd-head"><b>Tell the designer</b><button class="sx" data-cmd-close aria-label="Close">×</button></div>
+      <div id="cmdLog" aria-live="polite"></div>
+      <form id="cmdForm"><input id="cmdIn" placeholder="e.g. remove all tables" autocomplete="off" enterkeyhint="send" maxlength="600" aria-label="Command"><button aria-label="Send">➤</button></form>
+    </section>
     <div id="marquee" hidden></div>
     <div id="status"></div>
     <div id="selbar" hidden>

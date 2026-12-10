@@ -325,3 +325,25 @@ export function textTexture(text, { w = 512, h = 128, color = '#2a2a2a', bg = nu
   x.fillText(text, w / 2, h / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+// What an LED wall of w × h metres shows: the couple's names on a deep warm glow, with the seams of its 0.5 m cabinets.
+export function screenTexture(text, w, h) {
+  const px = 1024, cw = px, ch = Math.max(128, Math.min(2048, Math.round(px * h / w)));
+  const [c, x] = canvas(cw, ch);
+  const g = x.createRadialGradient(cw / 2, ch / 2, 10, cw / 2, ch / 2, Math.max(cw, ch) * 0.7);
+  g.addColorStop(0, '#3a2a1c'); g.addColorStop(1, '#120d0a');
+  x.fillStyle = g; x.fillRect(0, 0, cw, ch);
+  if (text) {
+    const size = Math.min(ch * 0.32, cw * 1.6 / Math.max(6, text.length));
+    x.fillStyle = '#f5e6c8'; x.font = `italic 600 ${Math.round(size)}px "Cormorant Garamond", Georgia, serif`;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(255,210,150,0.6)'; x.shadowBlur = size * 0.25;
+    x.fillText(text, cw / 2, ch / 2);
+    x.shadowBlur = 0;
+  }
+  x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = Math.max(1, cw / 900);
+  const cols = Math.max(1, Math.round(w / 0.5)), rows = Math.max(1, Math.round(h / 0.5));
+  x.beginPath();
+  for (let i = 1; i < cols; i++) { const X = Math.round(cw * i / cols) + 0.5; x.moveTo(X, 0); x.lineTo(X, ch); }
+  for (let j = 1; j < rows; j++) { const Y = Math.round(ch * j / rows) + 0.5; x.moveTo(0, Y); x.lineTo(cw, Y); }
+  x.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}

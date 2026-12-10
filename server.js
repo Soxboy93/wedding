@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const seed = require('./seed');
-const { extractMenu, compareMenus, setKey, checkKey } = require('./analysis');
+const { extractMenu, compareMenus, designerCommand, setKey, checkKey } = require('./analysis');
 
 const PORT = Number(process.env.PORT || 8790);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -443,6 +443,14 @@ async function handle(req, res) {
       }
       if (req.method === 'DELETE') { delete all[did]; writeJSON('ballroom.json', all); return send(res, 200, { ok: true }); }
       return send(res, 405, { error: 'method not allowed' });
+    }
+    // The designer's command box: instructions it could not read itself go to Claude, which answers with actions.
+    if (p === '/api/ballroom-command' && req.method === 'POST') {
+      if (!aiKey) return send(res, 400, { error: 'No AI key is set up.' });
+      const b = await readJSONBody(req), text = String(b.text || '').trim();
+      if (!text || text.length > 1000) return send(res, 400, { error: 'Say what to change in a sentence or two.' });
+      try { return send(res, 200, await designerCommand({ text, room: String(b.room || '') })); }
+      catch (e) { console.error('designer command:', e && e.message); return send(res, 502, { error: 'The AI could not answer just now. Try simpler words, or try again.' }); }
     }
     if (p === '/api/aikey' && req.method === 'POST') {
       const key = String((await readJSONBody(req)).key || '').trim();

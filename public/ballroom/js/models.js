@@ -976,7 +976,44 @@ function decorBuild(p, o) {
       p.add(block(1.9, 0.02, 0.02, 0, 0.9, 0.36), 'led');
       break;
     }
-    case 'ledscreen': { const { w = 5, h = 3 } = o; p.add(block(w + 0.1, h + 0.1, 0.12, 0, 0.6, 0), finish('black')); p.add(T(new THREE.PlaneGeometry(w, h), 0, 0.65 + h / 2, 0.065), 'screen'); for (const s of [-1, 1]) p.add(post(0.04, 0.6, s * w * 0.35, 0, 0), finish('black')); break; }
+    case 'ledscreen': {
+      // An LED wall of 0.5 m cabinets: w × h metres, its bottom edge `lift` above the floor, on a floor stand,
+      // a truss goal-post, hung from the ceiling, or flat on a wall or stage.
+      const { w = 5, h = 3 } = o, lift = o.lift ?? 0.6, mount = o.mount || 'stand', top = lift + h;
+      const blk = finish('black'), al = finish('silver');
+      p.add(block(w + 0.06, h + 0.06, 0.1, 0, lift - 0.03, -0.02), blk);
+      p.add(T(new THREE.PlaneGeometry(w, h), 0, lift + h / 2, 0.035), 'screen');
+      const tower = (x, z, hh) => {
+        const s = 0.145;
+        for (const [a, b] of [[-s, -s], [s, -s], [s, s], [-s, s]]) p.add(post(0.022, hh, x + a, 0, z + b, 8), al);
+        for (let y = 0; y < hh - 0.25; y += 0.5) for (const [a0, b0, a1, b1] of [[-s, -s, s, -s], [s, -s, s, s], [s, s, -s, s], [-s, s, -s, -s]]) p.add(rod([x + a0, y, z + b0], [x + a1, y + 0.5, z + b1], 0.01, 6), al);
+        p.add(block(0.6, 0.02, 0.6, x, 0, z), blk);
+      };
+      const beam = (x0, x1, y, z) => {
+        const s = 0.145;
+        for (const [a, b] of [[-s, -s], [s, -s], [s, s], [-s, s]]) p.add(rod([x0, y + a, z + b], [x1, y + a, z + b], 0.022, 8), al);
+        for (let x = x0; x < x1 - 0.25; x += 0.5) for (const [a0, b0, a1, b1] of [[-s, -s, s, -s], [-s, s, s, s], [-s, -s, -s, s], [s, -s, s, s]]) p.add(rod([x, y + a0, z + b0], [x + 0.5, y + a1, z + b1], 0.01, 6), al);
+      };
+      if (mount === 'truss') {
+        const tx = w / 2 + 0.25, th = top + 0.45;
+        tower(-tx, -0.05, th); tower(tx, -0.05, th); beam(-tx - 0.15, tx + 0.15, th + 0.145, -0.05);
+        for (const s of [-1, 1]) p.add(rod([s * w * 0.3, top + 0.03, -0.05], [s * w * 0.3, th, -0.05], 0.008, 6), blk);
+      } else if (mount === 'hang') {
+        p.add(block(w + 0.2, 0.08, 0.1, 0, top + 0.03, -0.02), al);
+        const ceil = Math.max(top + 0.3, o.ceil || 6);
+        for (const x of [-w * 0.4, -w * 0.13, w * 0.13, w * 0.4]) p.add(rod([x, top + 0.1, -0.02], [x, ceil, -0.02], 0.006, 5), blk);
+      } else if (mount === 'stand') {
+        // a ground stack: black rear frame with feet
+        const legs = Math.max(2, Math.ceil(w / 2.5) + 1);
+        for (let i = 0; i < legs; i++) {
+          const x = -w / 2 + 0.25 + (w - 0.5) * i / (legs - 1);
+          p.add(block(0.08, top - 0.1, 0.08, x, 0, -0.15), blk);
+          p.add(rod([x, Math.min(top - 0.3, lift + h * 0.6), -0.15], [x, 0, -0.9], 0.025, 6), blk);
+          p.add(block(0.12, 0.04, 1.0, x, 0, -0.5), blk);
+        }
+      }
+      break;
+    }
     case 'speaker': for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3; p.add(rod([0, 1.2, 0], [Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4], 0.012), finish('black')); } p.add(post(0.02, 0.6, 0, 1.2, 0), finish('black')); p.add(block(0.35, 0.55, 0.3, 0, 1.7, 0, 0.02), finish('black')); break;
     case 'uplight': p.add(block(0.22, 0.12, 0.22, 0, 0, 0, 0.02), finish('black')); p.add(T(cyl(0.07, 0.07, 0.01, 20), 0, 0.125, 0), 'led'); break;
     case 'candles': for (let i = 0; i < 7; i++) { const R = rng(i + 3), a = i * 2.3, r = i ? 0.15 + R() * 0.12 : 0, h = 0.15 + R() * 0.45; p.add(T(cyl(0.045, 0.045, h, 20), Math.sin(a) * r, h / 2, Math.cos(a) * r), 'wax'); p.add(T(sphere(0.01, 6, 6), Math.sin(a) * r, h + 0.015, Math.cos(a) * r, 0, 0, 0, 1, 2, 1), 'flame'); } break;
@@ -1146,7 +1183,7 @@ export function compose(o) {
       const { w = 8, d = 4, h = 0.6 } = o;
       add('decor', { model: 'kosha', w, d, h, style: o.style || 'carpet', carpet: o.carpet });
       if (o.backdrop === 'arch') add('decor', { model: 'arch', w: Math.min(w * 0.55, 4.4), h: 3.4, flower: o.flower }, M4(0, h, -d / 2 + 0.6));
-      else if (o.backdrop === 'screen') add('decor', { model: 'ledscreen', w: Math.min(w * 0.8, 6), h: 3 }, M4(0, h - 0.6, -d / 2 + 0.2));
+      else if (o.backdrop === 'screen') add('decor', { model: 'ledscreen', w: Math.min(w * 0.8, 6), h: 3, mount: 'wall' }, M4(0, h - 0.6, -d / 2 + 0.2));
       else if (o.backdrop !== 'none') add('decor', { model: 'flowerwall', w: Math.min(w * 0.85, 7), h: 3.2, flower: o.flower }, M4(0, h, -d / 2 + 0.2));
       const s = byId[o.sofa || 'p56-01'];
       if (s) add('sofa', { style: s.opts.style, color: s.opts.color, legs: s.opts.legs }, M4(0, h, -d / 2 + 1.5));
@@ -1179,7 +1216,7 @@ export function compose(o) {
     }
     case 'buffet': add('decor', { model: 'buffet', w: o.w, cloth: o.clothColor }); foot = { shape: 'rect', w: o.w, d: 0.9 }; break;
     case 'dj': add('decor', { model: 'dj', finish: o.finish }); foot = { shape: 'rect', w: 2.1, d: 0.8 }; break;
-    case 'ledscreen': add('decor', { model: 'ledscreen', w: o.w, h: o.h }); foot = { shape: 'rect', w: o.w, d: 0.4 }; break;
+    case 'ledscreen': add('decor', { model: 'ledscreen', w: o.w, h: o.h, lift: o.lift, mount: o.mount, ceil: o.mount === 'hang' ? o.ceil : undefined }); foot = o.mount === 'truss' ? { shape: 'rect', w: o.w + 1.1, d: 0.7 } : o.mount === 'stand' ? { shape: 'rect', w: o.w + 0.1, d: 1.1, cz: -0.45 } : { shape: 'rect', w: o.w + 0.1, d: 0.3 }; break;
     case 'speaker': add('decor', { model: 'speaker' }); foot = { shape: 'round', w: 0.8, d: 0.8 }; break;
     case 'uplight': add('decor', { model: 'uplight' }); foot = { shape: 'rect', w: 0.3, d: 0.3 }; break;
     case 'candles': add('decor', { model: 'candles' }); foot = { shape: 'round', w: 0.6, d: 0.6 }; break;

@@ -146,4 +146,42 @@ Write for the couple directly and use the hotel and menu names rather than ids i
   });
 }
 
-module.exports = { extractMenu, compareMenus, setKey, checkKey };
+
+// The designer's command box: when its own phrase list does not understand an instruction, Claude turns it
+// into the same small set of actions (the browser carries them out and can undo them).
+const nul = (t) => ({ type: [t, 'null'] });
+const ACTION_TYPES = ['remove', 'draping', 'recolor', 'screen_add', 'screen_size', 'screen_move', 'guests', 'seats', 'tables_set', 'chairs', 'stools', 'tables', 'dance', 'add_part', 'add_tables', 'kosha', 'mood', 'view', 'relayout', 'select', 'count', 'open', 'undo', 'redo'];
+const COMMAND_SCHEMA = obj({
+  reply: str,
+  actions: { type: 'array', items: obj({
+    type: { type: 'string', enum: ACTION_TYPES },
+    target: nul('string'), key: nul('string'), value: nul('string'), color: nul('string'), style: nul('string'), style2: nul('string'), place: nul('string'),
+    width: nul('number'), height: nul('number'), number: nul('number'),
+  }) },
+});
+const DESIGNER = `You drive a 3D wedding-ballroom designer (the Grand Ballroom of the Grand Hyatt Amman, 39.8 × 22.4 m, a stage on the south wall, foyer doors on the north). The couple type instructions; you answer with a short friendly reply and a list of actions the designer will carry out, in order. Use only these actions (leave unused fields null):
+
+- remove {target}: target is one of tables (dining tables), high (cocktail tables with stools), stools, chairs (loose chairs), drapes (all draping), walldrape, ceildrape, screens, uplights, dance, kosha, runway, columns, centerpieces, cake, dj, buffet, easel, arch, flowerwall, trees, candles, speakers, sofas, all.
+- draping {value: none|stage|walls|ceiling|full, color, style: wall style straight|swag|tieback|austrian|crisscross|layered|waterfall, style2: ceiling style swags|canopy|billow|waves|border, key: fabric satin|velvet|chiffon, number: 1 fairy lights on / 0 off}. Replaces the existing draping.
+- recolor {target: drapes|walldrape|ceildrape|uplights, color}. For uplights the colour may be a #rrggbb hex.
+- screen_add {place: dance (behind the dance floor, on the stage when it is right there)|stage|sides (two, either side of the stage)|both, width, height in metres (0.5 m LED panels), style: stand|truss|hang|wall, number: bottom edge height above the floor in metres}.
+- screen_size {width, height, number: bottom edge height, style: mount} changes the existing screens. screen_move {place} moves the existing screen.
+- guests {number}: rebuilds the layout for that many guests. relayout {number: guests or null}: rebuilds with the current settings.
+- seats {number}: seats at every dining table.
+- tables_set {key, value} on every dining table: cloth none|short|floor; clothColor, runnerColor, napkin, flower (colour words); runner none|satin; centerpiece none|low|high|candles|candelabra; cutlery gold|silver|black|champagne|copper.
+- chairs {value: words describing the chair, color} / stools {value, color}: picks the closest catalog chair or bar stool. tables {value: words, e.g. "round mirror"}: changes the dining table style.
+- dance {width, height (depth), style: whitegloss|blackgloss|checker|led|wood}: changes the dance floor (adds one if there is none).
+- add_part {target: cake|dj|buffet|easel|columns|runway|uplights}. add_tables {number}. kosha {value: none|stage|wall}.
+- mood {value: bright|reception|dance}. view {value: top|orbit|walk|overview|entrance}. select {target}. count {target, or seats|guests}. open {value: quantities|order|gallery|seating|layout}. undo, redo.
+
+Colour words: navy, blue, lightblue, teal, white, ivory, cream, champagne, gold, blush, pink, rose, lilac, purple, burgundy, red, emerald, green, sage, olive, silver, grey, charcoal, black, taupe, brown.
+If the request is a question you can answer from the room summary, answer it in reply with no actions. If something cannot be done with these actions, say so briefly in reply and do what you can. Keep reply to one or two short sentences in the user's language.`;
+async function designerCommand({ text, room }) {
+  return ask({
+    system: DESIGNER,
+    content: [{ type: 'text', text: `The room now:\n${String(room || '').slice(0, 4000)}\n\nInstruction: ${String(text).slice(0, 1000)}` }],
+    schema: COMMAND_SCHEMA, effort: 'low', maxTokens: 4000,
+  });
+}
+
+module.exports = { extractMenu, compareMenus, designerCommand, setKey, checkKey };

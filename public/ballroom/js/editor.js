@@ -6,7 +6,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { byId, ITEMS } from './catalog.js';
 import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize } from './models.js';
-import { textTexture, washTexture, glowTexture } from './textures.js';
+import { textTexture, washTexture, glowTexture, screenTexture } from './textures.js';
 import { X0, Z0, W, D, STAGE, SECTIONS, DOORS } from './room.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -32,6 +32,42 @@ export function effective(d) {
   if (it && it.cat === 'dining') return { ...DINING_DEFAULTS, dining: true, ...base, ...d.o };
   return { ...base, ...d.o };
 }
+
+
+// Where LED screens go. place: 'dance' (behind the dance floor: on the stage when the dance floor is in front of it),
+// 'stage' (at the back of the hotel's stage), 'sides' (two, flanking the stage or the dance floor), 'both' (dance + sides).
+// Sizes are metres of 0.5 m LED cabinets; a screen never reaches higher than the ceiling allows.
+export function screenPlan(place, w, h, c) {
+  const out = [], H = c.H || 6, b = c.b, mid = (b.x0 + b.x1) / 2;
+  const stageCx = (STAGE.x0 + STAGE.x1) / 2, stageW = STAGE.x1 - STAGE.x0;
+  const snap = (v) => Math.max(1, Math.round(v * 2) / 2);
+  w = snap(w); h = snap(h);
+  const fit = (base, lift) => Math.max(1, Math.min(h, Math.floor((H - 0.3 - base - lift) * 2) / 2));
+  const onStage = () => {
+    const over = c.koshaOnStage, lift = over ? 2.6 : 0.3;
+    return { x: stageCx, z: -Z0 + STAGE.recess - 0.55, r: Math.PI, w: Math.min(w, snap(stageW - 0.8)), h: fit(STAGE.h, lift), lift, mount: over ? 'hang' : 'stand' };
+  };
+  const onWall = (x) => ({ x, z: -Z0 - 0.12, r: Math.PI, w, h: fit(0, 1.2), lift: 1.2, mount: 'wall' });
+  const df = c.df;
+  const stageBehind = c.stageOn && (!df || (Math.abs(df.x - stageCx) < stageW / 2 && df.z + df.d / 2 > -Z0 - STAGE.out - 3));
+  if (place === 'dance' || place === 'both') {
+    if (stageBehind) out.push(onStage());
+    else if (df) {
+      const z = df.z + df.d / 2 + 0.8;
+      out.push(z < -Z0 - 1.1 ? { x: df.x, z, r: Math.PI, w, h: fit(0, 0.6), lift: 0.6, mount: 'stand' } : onWall(df.x));
+    } else out.push(onWall(mid));
+  }
+  if (place === 'stage') out.push(c.stageOn ? onStage() : onWall(mid));
+  if (place === 'sides' || place === 'both') {
+    const sw = Math.min(w, 5), cx = c.stageOn ? stageCx : df ? df.x : mid, half = c.stageOn ? stageW / 2 : df ? df.w / 2 : 3;
+    for (const s of [-1, 1]) {
+      const x = Math.max(b.x0 + sw / 2 + 0.5, Math.min(b.x1 - sw / 2 - 0.5, cx + s * (half + 0.9 + sw / 2)));
+      out.push({ x, z: -Z0 - 1.05, r: Math.PI + s * 0.3, w: sw, h: fit(0, 1.2), lift: 1.2, mount: 'stand' });
+    }
+  }
+  return out;
+}
+const SCREEN_REF = { truss: 'd-screentruss', hang: 'd-screenhang' };
 
 export class Editor {
   constructor(viewer) {
@@ -94,6 +130,7 @@ export class Editor {
   realize(obj) {
     for (const s of obj.slots) this.v.inst.remove(s);
     const o = effective(obj.d);
+    if (o.model === 'ledscreen') o.ceil = this.v.room.H || 6; // a hung screen's cables reach the ceiling
     const { placements, foot, top } = compose(o);
     obj.o = o; obj.foot = foot; obj.top = top;
     obj.slots = [];
@@ -142,14 +179,15 @@ export class Editor {
       obj.extra.add(pool);
     }
     if (o.model === 'uplight') this.uplightWash(obj);
-    if ((o.model === 'easel' || o.model === 'ledscreen') && (o.text ?? (o.model === 'easel' ? 'Yazan & Jude' : 'Yazan & Jude'))) {
-      const text = o.text ?? 'Yazan & Jude';
-      const scr = o.model === 'ledscreen';
-      const t = textTexture(text, { w: 1024, h: scr ? 576 : 1365, color: scr ? '#f5e6c8' : '#2f2415', bg: scr ? '#1b1410' : '#bdb5a6', font: scr ? 'italic 600 120px "Cormorant Garamond", Georgia, serif' : 'italic 600 110px "Cormorant Garamond", Georgia, serif' });
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(scr ? o.w || 5 : 0.56, scr ? o.h || 3 : 0.8), new THREE.MeshBasicMaterial({ map: t, toneMapped: !scr }));
-      m.userData.ownMap = true;
-      if (scr) m.position.set(0, 0.65 + (o.h || 3) / 2, 0.075);
-      else { m.position.set(0, 1.2, 0.137); m.rotation.x = -0.12; }
+    if (o.model === 'ledscreen') {
+      const w = o.w || 5, h = o.h || 3, lift = o.lift ?? 0.6;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTexture(o.text ?? 'Yazan & Jude', w, h), toneMapped: false }));
+      m.userData.ownMap = true; m.position.set(0, lift + h / 2, 0.04);
+      obj.extra.add(m);
+    } else if (o.model === 'easel' && (o.text ?? 'Yazan & Jude')) {
+      const t = textTexture(o.text ?? 'Yazan & Jude', { w: 1024, h: 1365, color: '#2f2415', bg: '#bdb5a6', font: 'italic 600 110px "Cormorant Garamond", Georgia, serif' });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.8), new THREE.MeshBasicMaterial({ map: t }));
+      m.userData.ownMap = true; m.position.set(0, 1.2, 0.137); m.rotation.x = -0.12;
       obj.extra.add(m);
     }
   }
@@ -351,6 +389,38 @@ export class Editor {
     return lines;
   }
 
+
+  // ---------------- whole groups of pieces (used by the command box)
+  addItems(list, removeIds = []) {
+    this.snap();
+    const gone = new Set(removeIds);
+    for (const id of gone) { const o = this.objs.get(id); if (o) { this.destroy(o); this.objs.delete(id); } }
+    if (gone.size) this.design.items = this.design.items.filter((d) => !gone.has(d.id));
+    for (const d of list) { d.y = this.floorAt(d.x, d.z, d); this.design.items.push(d); this.create(d); }
+    this.settle(list.map((d) => d.id));
+    this.sel.clear(); this.updateOutlines();
+    this.emit('select'); this.emit('change', {});
+  }
+  screenContext() {
+    const v = [...this.objs.values()], room = this.v.room;
+    const dfo = v.find((o) => o.o.model === 'dancefloor'), ko = v.find((o) => o.o.model === 'kosha');
+    const stageOn = room.cfg.stage !== false, stageCx = (STAGE.x0 + STAGE.x1) / 2;
+    return {
+      H: room.H || 6, b: room.bounds, stageOn,
+      df: dfo ? { x: dfo.d.x, z: dfo.d.z, w: dfo.o.w || 6, d: dfo.o.d || 6 } : null,
+      koshaOnStage: !!(ko && stageOn && Math.abs(ko.d.x - stageCx) < (STAGE.x1 - STAGE.x0) / 2 && ko.d.z > -Z0 - STAGE.out - 2.5),
+    };
+  }
+  screenItems(place, { w = 6, h = 3.5, lift, mount, text } = {}, ctx = this.screenContext()) {
+    return screenPlan(place, w, h, ctx).map((s) => {
+      const m = mount || s.mount;
+      const d = this.newItem(SCREEN_REF[m] || 'd-screen', s.x, s.z);
+      d.r = s.r; d.o = { model: 'ledscreen', w: s.w, h: s.h, lift: lift ?? s.lift, mount: m };
+      if (text != null) d.o.text = text;
+      return d;
+    });
+  }
+
   // ---------------- automatic layout
   // Fills the chosen section: a kosha if wanted, the dance floor in front of the stage wall, a zaffeh runway
   // from the foyer doors, a friends' area of high tables with stools, and dining tables around the dance
@@ -394,6 +464,9 @@ export class Editor {
     const djAt = p.dj && df ? (bareStage ? [koshaX, -Z0 - 0.9] : [Math.min(b.x1 - 1.6, koshaX + (p.kosha !== 'none' ? kw / 2 + 2.2 : 6)), frontZ + 0.2]) : null;
     if (cakeAt) solo.push([...cakeAt, 0.8]);
     if (djAt && !bareStage) solo.push([...djAt, 1.2]);
+    // LED screens: behind the dance floor (on the stage when it is right there) and/or both sides of the stage
+    const screens = p.screens && p.screens !== 'none' ? this.screenItems(p.screens, { w: p.screenW || 6, h: p.screenH || 3.5 }, { H: this.v.room.H || 6, b, stageOn, df, koshaOnStage: useHotelStage }) : [];
+    for (const d of screens) if (d.o.mount !== 'wall' && !(stageOn && d.x > STAGE.x0 && d.x < STAGE.x1 && d.z > -Z0 - STAGE.out)) solo.push([d.x, d.z, d.o.w / 2 + 0.4, 0.9]);
     const margin = 1.0;
     // the walk from the foyer doors to the dance floor (or the stage): the runway, or a 3 m aisle
     const walk = rw ? { x0: rw.x0, x1: rw.x1, z1: rw.z1 + 0.5 } : { x0: koshaX - 1.5, x1: koshaX + 1.5, z1: df ? df.z - df.d / 2 : frontZ - 2 };
@@ -412,7 +485,7 @@ export class Editor {
       if (p.kosha !== 'none' && Math.abs(x - koshaX) < (useHotelStage ? stageW : kw) / 2 + rx + 0.6 && z > frontZ - rz - 0.2) return true;
       if (bareStage && Math.abs(x - stageCx) < stageW / 2 + rx + 0.5 && z > -Z0 - STAGE.out - rz - 0.5) return true;
       if (p.buffet && z < Z0 + 0.9 + 1.2 + rz && Math.abs(x - (b.x0 + 4)) < 3.5 + rx) return true;
-      for (const [sx, sz, sr] of solo) if (Math.abs(x - sx) < sr + rx && Math.abs(z - sz) < sr + rz) return true;
+      for (const [sx, sz, sr, sd] of solo) if (Math.abs(x - sx) < sr + rx && Math.abs(z - sz) < (sd ?? sr) + rz) return true;
       for (const [fx, fz] of friendSpots) if (Math.abs(x - fx) < rx + frx + 0.5 + loose * 0.6 && Math.abs(z - fz) < rz + frz + 0.5 + loose * 0.6) return true;
       return false;
     };
@@ -584,6 +657,7 @@ export class Editor {
     }
     if (p.columns && rw) for (let z = rw.z0 + 1.5; z < rw.z1 - 0.5; z += 3) for (const s of [-1, 1]) push('d-column', koshaX + s * 1.75, z, 0, { flower: p.flower, h: 1.1 });
     if (p.easel) push('d-easel', b.x0 + 2.2, Z0 + 1.6, Math.PI - 0.5);
+    items.push(...screens);
     return { items, tables: chosen.length, need, seats, friends, friendSeats, friendTables: friendSpots.length, friendNeed: needF, per, notes };
   }
   applyLayout(p) {

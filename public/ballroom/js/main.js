@@ -10,6 +10,7 @@ import { CARPETS, FLOWER_SETS } from './textures.js';
 import { defaultSeats, tableSize, STOOL_DEFAULT } from './models.js';
 import { store, FRAMED } from './store.js';
 import { createGallery } from './gallery.js';
+import { parse, EXAMPLES } from './commands.js';
 
 // ---------------------------------------------------------------- small helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -70,7 +71,7 @@ const ROOM_DEFAULTS = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdb
 let designs = {};
 try { designs = JSON.parse(store.get(LS_DESIGNS) || '{}') || {}; } catch { designs = {}; }
 let current = null;
-const server = { on: false, user: null };
+const server = { on: false, user: null, ai: false };
 const planner = { guests: [], target: null, names: null };
 
 async function api(path, opts = {}) {
@@ -87,6 +88,7 @@ async function connect() {
     if (!me.user) return;
     server.on = true; server.user = me.user;
     const [st, bd] = await Promise.all([api('state').catch(() => null), api('ballroom').catch(() => null)]);
+    server.ai = !!(st && st.aiReady);
     if (st && st.state) {
       planner.guests = (st.state.guests || []).filter((g) => g.status !== 'no');
       planner.target = st.state.settings && st.state.settings.guests;
@@ -518,6 +520,7 @@ const FRAMES = ['white', 'cream', 'black', 'gold', 'silver', 'clear', 'goldclear
 const PALETTE = ['white', 'ivory', 'cream', 'beige', 'champagne', 'taupe', 'blush', 'pink', 'rose', 'lilac', 'purple', 'burgundy', 'red', 'sage', 'green', 'olive', 'emerald', 'teal', 'lightblue', 'blue', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver', 'brown'];
 const DRAPE_COLS = ['navy', 'blue', 'lightblue', 'teal', 'white', 'ivory', 'champagne', 'gold', 'blush', 'pink', 'lilac', 'purple', 'burgundy', 'red', 'emerald', 'sage', 'silver', 'black'];
 const DRAPE_STYLES = [['straight', 'Straight'], ['swag', 'Swags on top'], ['tieback', 'Tied back'], ['austrian', 'Austrian festoon'], ['crisscross', 'Criss-cross'], ['layered', 'Layered sheer'], ['waterfall', 'Waterfall'], ['curved', 'Curved backdrop']];
+const screenInfo = (o) => { const w = o.w || 5, h = o.h || 3, cols = Math.max(1, Math.round(w / 0.5)), rows = Math.max(1, Math.round(h / 0.5)); return { w, h, cols, rows, panels: cols * rows, area: r2(w * h), top: (o.lift ?? 0.6) + h }; };
 const modelFields = (o) => { const f = MODEL_FIELDS[o.model]; return typeof f === 'function' ? f(o) : f || []; };
 const LINENS = ['white', 'ivory', 'cream', 'champagne', 'blush', 'pink', 'rose', 'lilac', 'burgundy', 'sage', 'emerald', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver'];
 const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', led: 'LED starlit', wood: 'Parquet' };
@@ -555,7 +558,7 @@ const MODEL_FIELDS = {
   cake: [F.chips('tiers', 'Tiers', [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]), F.flowers(), F.sw('clothColor', 'Table cloth', LINENS)],
   sweetheart: [F.flowers(), F.pick('chair', 'Chairs', CHAIRS), F.sw('clothColor', 'Table cloth', LINENS)],
   buffet: [F.num('w', 'Length', 2, 14, 0.5), F.sw('clothColor', 'Linen', LINENS)],
-  ledscreen: [F.num('w', 'Width', 2, 12, 0.5), F.num('h', 'Height', 1.5, 5, 0.25), F.text('text', 'Text on screen')],
+  ledscreen: [F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 1, 8, 0.5), F.num('lift', 'Bottom edge above floor', 0, 4, 0.1), F.chips('mount', 'Stands on', [['stand', 'Floor stand'], ['truss', 'Truss goal-post'], ['hang', 'Hung from ceiling'], ['wall', 'Wall / stage']]), F.text('text', 'Text on screen')],
   uplight: [F.color('color', 'Light colour')],
   easel: [F.text('text', 'Sign text'), F.chips('finish', 'Easel', ['gold', 'white', 'black', 'walnut'])],
   dj: [F.chips('finish', 'Booth', ['white', 'black', 'gold', 'mirror'])],
@@ -637,6 +640,11 @@ function renderProps() {
       fields = [F.chips('finish', 'Base', FINISHES), F.chips('top', 'Top', TOPS)];
     } else fields = modelFields(o);
     if (fields.length) { if (o.model !== 'table') h += `<h3>Options</h3>`; h += fields.map((f) => fieldHtml(f, o)).join(''); }
+    if (o.model === 'ledscreen' && !multi) {
+      const sc = screenInfo(o);
+      h += `<div class="note">${sc.w} × ${sc.h} m = <b>${sc.area} m²</b> · ${sc.cols} × ${sc.rows} = <b>${sc.panels}</b> LED panels of 50 × 50 cm · top edge ${r2((first.d.y || 0) + sc.top)} m above the floor</div>`;
+      h += `<div class="btns"><button class="b" data-scr="dance">Move behind the dance floor</button><button class="b" data-scr="stage">Back of the stage</button></div>`;
+    }
     if (sel.every(isHighTable)) {
       h += `<h3>Bar stools</h3>`;
       h += `<div class="row"><label>Stools</label><div class="grow"><span class="stepper"><button data-stools="-1">−</button><input type="number" min="0" max="12" data-k="stools" data-num value="${o.stools || 0}"><button data-stools="1">+</button></span> <span class="muted">around this table</span></div></div>`;
@@ -681,7 +689,7 @@ function renderOverview(el) {
       <li>Pick a <b>show plate or glass</b> in the catalog to set it on every table at once.</li>`}
       <li><b>Walk</b> lets you see the room the way your guests will.</li>
     </ul>
-    <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Order list</button><button class="b" data-act="gallery">Gallery</button></div>
+    <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Quantities</button><button class="b" data-act="gallery">Gallery</button></div>
     <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
     <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-drape', 'd-drapetie', 'd-drapecurve', 'd-drapecol', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
@@ -701,6 +709,12 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.stools) { const o = editor.selected()[0].o; return setOpt('stools', Math.max(0, Math.min(12, (o.stools || 0) + Number(t.dataset.stools)))); }
   if (t.dataset.pick) return openPicker(t.dataset.pick);
   if (t.dataset.add) { if (useCatalogItem(t.dataset.add) === 'added' && isMobile()) { setSheet(null); toast('Added — drag it into place', 2200); } return; }
+  if (t.dataset.scr) {
+    const o = editor.selected()[0], spot = editor.screenItems(t.dataset.scr, { w: o.o.w, h: o.o.h, text: o.d.o.text })[0];
+    if (!spot) return;
+    editor.addItems([Object.assign(spot, { id: o.d.id })], [o.d.id]); editor.select([o.d.id]);
+    return toast('Screen moved');
+  }
   const a = t.dataset.act2; if (!a) return;
   if (a === 'del') editor.remove(ids);
   else if (a === 'same' || a === 'sel-dining' || a === 'sel-high') {
@@ -835,7 +849,7 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a !== 'undo' && a !== 'redo' && !modal.hidden && !b.closest('.sheet')) return;
   if (a !== 'undo' && a !== 'redo' && a !== 'selmode' && isMobile()) setSheet(null);
-  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), selmode: () => setMulti(!multiPick), layout: openLayout, seating: openSeating, quantities: openQuantities, photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
+  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), selmode: () => setMulti(!multiPick), layout: openLayout, seating: openSeating, quantities: () => openQuantities(), photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
 });
 $('#shot').addEventListener('change', (e) => { if (e.target.value) viewer.frame(e.target.value); setView('orbit'); e.target.value = ''; });
 $('#designName').addEventListener('change', (e) => { current.name = e.target.value.trim() || 'Untitled design'; scheduleSave(); renderProps(); });
@@ -928,7 +942,7 @@ function openMore() {
     <div class="menu">
       ${item('layout', '✦ Auto layout', 'Fill the room for your guest count')}
       ${item('seating', 'Seating plan', 'Put your guests at tables')}
-      ${item('quantities', 'Order list', 'Everything to order, with catalog pages')}
+      ${item('quantities', 'Quantities', 'Quantity survey and order list')}
       ${item('photo', 'Photo', 'Save a picture of this view')}
       ${item('designs', 'Designs', 'Versions, copies, import and export')}
       ${item('settings', 'Room & display', 'Sections, ceiling, carpet, quality')}
@@ -981,6 +995,10 @@ function layoutForm(p) {
     <label><span>Fabric</span>${sel('drapeFabric', [['satin', 'Satin'], ['velvet', 'Velvet'], ['chiffon', 'Chiffon (sheer)']], p.drapeFabric || 'satin')}</label>
     <label><span>Ceiling style</span>${sel('ceilStyle', [['swags', 'Swags'], ['canopy', 'Starburst around the chandeliers'], ['billow', 'Clouds'], ['waves', 'Waves'], ['border', 'Border swags']], p.ceilStyle || 'swags')}</label>
     <div class="full" style="display:flex;flex-wrap:wrap;gap:10px 18px">${chk('drapeLights', 'Fairy lights in the wall drapes')}</div>
+    <h3 class="full" style="margin:6px 0 0">LED screens</h3>
+    <label class="full"><span>Screens</span>${sel('screens', [['none', 'No screens'], ['dance', 'One behind the dance floor (on the stage)'], ['sides', 'Two, either side of the stage'], ['both', 'Behind the dance floor + both sides']], p.screens || 'none')}</label>
+    <label><span>Width (m)</span><input class="in" type="number" name="screenW" min="1" max="24" step="0.5" value="${p.screenW || 6}"></label>
+    <label><span>Height (m)</span><input class="in" type="number" name="screenH" min="1" max="8" step="0.5" value="${p.screenH || 3.5}"></label>
     <div class="full note" id="lfEst"></div>
     <div class="full btns"><button type="submit" class="b gold">✦ Build this layout</button><button type="button" class="b" data-close>Cancel</button></div>
   </form>`;
@@ -992,6 +1010,7 @@ function readLayout(f) {
     guests: Math.max(10, n('guests') || 100), section: v('section'), table: v('table'), size: n('size'), seats: n('seats'), chair: v('chair'), charger: v('charger'), glass: v('glass'),
     cloth: v('cloth'), clothColor: v('clothColor'), centerpiece: v('centerpiece'), flower: v('flower'), runner: v('runner'), aisle: n('aisle'), kosha: v('kosha'), sofa: v('sofa'),
     dance: n('dance'), floor: v('floor'), uplightColor: '#ffb36b',
+    screens: v('screens'), screenW: Math.max(1, n('screenW') || 6), screenH: Math.max(1, n('screenH') || 3.5),
     draping: v('draping'), drapeColor: v('drapeColor'), drapeColor2: v('drapeColor2'), drapeStyle: v('drapeStyle'), drapeFabric: v('drapeFabric'), ceilStyle: v('ceilStyle'),
     friends: Math.max(0, Math.round(n('friends')) || 0), friendsPer: n('friendsPer') || 4, friendsTable: v('friendsTable'), friendsStool: v('friendsStool'), friendsAt: v('friendsAt'),
     ...Object.fromEntries(['runway', 'columns', 'cake', 'dj', 'buffet', 'uplights', 'easel', 'drapeLights'].map((k) => [k, f.elements[k].checked])),
@@ -1107,28 +1126,123 @@ function openSeating() {
   };
 }
 
-// ---------------------------------------------------------------- order list
-function openQuantities() {
+// ---------------------------------------------------------------- quantities: survey + order list
+// The quantity survey: every count a planner or decorator asks for, worked out from the room.
+function survey() {
+  const objs = [...editor.objs.values()], S = [];
+  const sec = (title) => { const g = { title, rows: [] }; S.push(g); return (label, qty, unit = '', note = '') => { if (qty || qty === 0 && note) g.rows.push({ label, qty, unit, note }); }; };
+  const count = (f) => objs.filter(f).length;
+  const st = editor.stats(), guests = guestTotal() || current.layout?.guests || 0;
+  // seating
+  const row = sec('Guests & seating');
+  const kinds = new Map();
+  let diningSeats = 0;
+  for (const o of objs) if (o.o.dining) {
+    const [w, d] = tableSize(o.o), seats = o.o.seats ?? defaultSeats(o.o);
+    diningSeats += seats;
+    const size = o.o.shape === 'round' ? `Ø ${r2(w)} m` : o.o.shape === 'square' ? `${r2(w)} × ${r2(w)} m` : `${r2(w)} × ${r2(d)} m`;
+    const k = `${(byId[o.d.ref] || { name: 'Dining table' }).name} · ${size} · ${seats} seats`;
+    kinds.set(k, (kinds.get(k) || 0) + 1);
+  }
+  if (guests) row('Guests', guests, 'people');
+  row('Dining tables', st.tables, 'tables');
+  for (const [k, n] of kinds) row('— ' + k, n, 'tables');
+  row('Chairs at dining tables', diningSeats, 'chairs');
+  row('Extra chairs placed on their own', count((o) => o.o.model === 'chair'), 'chairs');
+  row('High (cocktail) tables with stools', st.high, 'tables');
+  row('Bar stools', st.stools, 'stools');
+  row('Sofas, poufs & lounge pieces', count((o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model)), 'pieces');
+  row('Total seats', st.seats, 'seats', guests ? (st.seats > guests ? `${st.seats - guests} more than guests` : st.seats === guests ? 'one for every guest' : `${guests - st.seats} short`) : '');
+  // table setting
+  const set = sec('Table setting');
+  const x = editor.extrasList();
+  let plates = 0, glasses = 0, cutlery = 0;
+  for (const o of objs) if (o.o.dining && (o.o.h || 0.76) < 0.9) { const n = o.o.seats ?? defaultSeats(o.o); if (o.o.charger !== 'none') plates += n; if (o.o.glass !== 'none') glasses += n * 2; cutlery += n; }
+  set('Show plates (chargers)', plates, 'plates');
+  set('Glasses (water + juice)', glasses, 'glasses');
+  set('Napkins', cutlery, 'napkins');
+  set('Cutlery sets', cutlery, 'sets');
+  for (const [k, n] of x.cloths) set(k, n, 'cloths');
+  for (const [k, n] of x.runners) set(k, n, 'runners');
+  for (const [k, n] of x.centerpieces) set(k, n, 'pieces');
+  // floors and stage
+  const fl = sec('Stage, dance floor & runway');
+  for (const o of objs) {
+    const m = o.o.model, w = o.o.w || 0, d = o.o.d || 0;
+    if (m === 'dancefloor') fl(`Dance floor ${r2(w)} × ${r2(d)} m (${nice(o.o.style || 'whitegloss')})`, r2(w * d), 'm²');
+    if (m === 'runway') fl(`Zaffeh runway ${r2(w)} m wide`, r2(d), 'm long', `${r2(w * d)} m²`);
+    if (m === 'riser') fl(`Riser ${r2(w)} × ${r2(d)} m`, r2(w * d), 'm²');
+    if (m === 'kosha') fl(`Kosha ${r2(w)} × ${r2(d)} m`, 1, 'kosha', `backdrop: ${o.o.backdrop || 'flowers'}`);
+  }
+  // draping
+  const dr = sec('Draping');
+  const drapes = objs.filter((o) => o.o.model === 'drape');
+  const runW = drapes.reduce((a, o) => a + (o.o.w || 0), 0), fabric = drapes.reduce((a, o) => a + (o.o.w || 0) * (o.o.h || 0) * (o.o.style === 'straight' ? 2 : 2.5), 0);
+  dr('Wall & stage drapes', drapes.length, 'panels', drapes.length ? `${r2(runW)} m of wall covered` : '');
+  const byCol = new Map(); for (const o of drapes) { const k = `${nice(o.o.color || 'navy')} ${o.o.fabric || 'satin'} · ${(DRAPE_STYLES.find(([v]) => v === (o.o.style || 'straight')) || [, o.o.style])[1].toLowerCase()}`; byCol.set(k, (byCol.get(k) || 0) + (o.o.w || 0)); }
+  for (const [k, w] of byCol) dr('— ' + k, r2(w), 'm wide');
+  if (fabric) dr('Fabric for the drapes (with gathers)', Math.round(fabric), 'm²', 'approximate');
+  const lit = drapes.filter((o) => o.o.lights === 'on' || o.o.lights === true).reduce((a, o) => a + (o.o.w || 0), 0);
+  dr('Fairy-light curtains behind drapes', r2(lit), 'm');
+  dr('Draped fabric columns', count((o) => o.o.model === 'drapecol'), 'columns');
+  const ceil = objs.filter((o) => o.o.model === 'ceildrape');
+  dr('Ceiling drapes', ceil.length, 'sections', ceil.length ? `${Math.round(ceil.reduce((a, o) => a + (o.o.w || 0) * (o.o.d || 0), 0))} m² of ceiling` : '');
+  // screens
+  const sc = sec('LED screens');
+  let area = 0, panels = 0;
+  const scr = new Map();
+  for (const o of objs) if (o.o.model === 'ledscreen') { const i = screenInfo(o.o); area += i.w * i.h; panels += i.panels; const k = `Screen ${i.w} × ${i.h} m (${{ stand: 'floor stand', truss: 'truss', hang: 'hung', wall: 'on wall / stage' }[o.o.mount || 'stand']})`; const e = scr.get(k) || { n: 0, i }; e.n++; scr.set(k, e); }
+  for (const [k, { n, i }] of scr) sc(k, n, n > 1 ? 'screens' : 'screen', `${r2(i.w * i.h)} m² · ${i.panels} panels each`);
+  if (panels) { sc('Screen area in total', r2(area), 'm²'); sc('LED panels (50 × 50 cm) in total', panels, 'panels'); }
+  // lighting, sound, other decor
+  const li = sec('Lighting & sound');
+  li('Uplights', count((o) => o.o.model === 'uplight'), 'lights');
+  li('DJ booth', count((o) => o.o.model === 'dj'), 'booth');
+  li('Speakers on stands', count((o) => o.o.model === 'speaker'), 'speakers');
+  const other = sec('Other decor');
+  const known = new Set(['dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
+  const od = new Map();
+  for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = (byId[o.d.ref] || { name: o.o.model }).name; od.set(k, (od.get(k) || 0) + 1); }
+  for (const o of objs) if (o.o.model === 'table' && !o.o.dining && !(o.o.stools > 0)) { const k = (byId[o.d.ref] || { name: 'Table' }).name; od.set(k, (od.get(k) || 0) + 1); }
+  for (const [k, n] of [...od].sort()) other(k, n, 'pcs');
+  return S.filter((g) => g.rows.length);
+}
+function openQuantities(tab = 'survey') {
   let spare = false;
   const render = () => {
-    const q = editor.quantities(), x = editor.extrasList();
-    const plus = (it, n) => (spare && ['chairs', 'stools', 'plates', 'glass'].includes(it.cat) ? Math.ceil(n * 1.05) : n);
-    const rows = q.map((e) => ({ ...e, n: plus(e.item, e.n) }));
-    const extra = [['Table cloths', x.cloths], ['Runners', x.runners], ['Centerpieces', x.centerpieces]].filter(([, m]) => m.size);
-    sheet.innerHTML = `<button class="x noprint" data-close>×</button><h2>Order list</h2>
-      <p class="muted">Everything in “${esc(current.name)}”, counted from the room — chairs, show plates and glasses at every table included. Photos and page numbers match the We Plan 2026 catalog, so you can send this straight to them.</p>
-      <div class="btns noprint"><label class="check"><input type="checkbox" id="spare" ${spare ? 'checked' : ''}> Add 5% spare chairs, plates & glasses</label><button class="b" id="qCsv">Download CSV</button>${FRAMED ? '' : '<button class="b" onclick="print()">Print</button>'}</div>
-      <table class="q"><thead><tr><th></th><th>Item</th><th>Catalog</th><th style="text-align:right">Qty</th></tr></thead><tbody>
-      ${rows.map((e) => `<tr><td>${photoUrl(e.item) ? `<img src="${photoUrl(e.item)}" alt="">` : ''}</td><td>${esc(e.item.name)}</td><td class="muted">${e.item.page ? `page ${e.item.page} · ${e.item.id}` : 'venue / decorator'}</td><td class="n">${e.n}</td></tr>`).join('')}
-      </tbody></table>
-      ${extra.length ? `<h3 style="margin-top:18px">Linen & flowers (for the decorator)</h3><table class="q"><tbody>${extra.map(([h, m]) => [...m].map(([k, n]) => `<tr><td class="muted" style="width:120px">${h}</td><td>${esc(k)}</td><td class="n">${n}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
-    $('#spare', sheet).onchange = (e) => { spare = e.target.checked; render(); };
-    $('#qCsv', sheet).onclick = () => {
-      const out = [['Item', 'Catalog page', 'Ref', 'Quantity']];
-      for (const e of rows) out.push([e.item.name, e.item.page || '', e.item.id, e.n]);
-      for (const [h, m] of extra) for (const [k, n] of m) out.push([`${h}: ${k}`, '', '', n]);
-      download(`${fileName(current.name)}-order-list.csv`, csv(out), 'text/csv');
-    };
+    const tabs = `<div class="qtabs noprint"><button class="chip ${tab === 'survey' ? 'on' : ''}" data-qt="survey">Quantity survey</button><button class="chip ${tab === 'order' ? 'on' : ''}" data-qt="order">Order list (catalog)</button></div>`;
+    if (tab === 'survey') {
+      const S = survey();
+      sheet.innerHTML = `<button class="x noprint" data-close>×</button><h2>Quantity survey</h2>${tabs}
+        <p class="muted">Counted from “${esc(current.name)}” as it is now: tables, chairs, place settings, floors, draping, screens and decor. It updates whenever the room changes.</p>
+        <div class="btns noprint"><button class="b" id="qCsv">Download CSV</button>${FRAMED ? '' : '<button class="b" onclick="print()">Print</button>'}</div>
+        ${S.map((g) => `<h3 style="margin-top:16px">${esc(g.title)}</h3><table class="q survey"><tbody>${g.rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${r.qty}</td><td class="muted u">${esc(r.unit)}</td><td class="muted">${esc(r.note)}</td></tr>`).join('')}</tbody></table>`).join('') || '<p class="empty">The room is empty.</p>'}`;
+      $('#qCsv', sheet).onclick = () => {
+        const out = [['Section', 'Item', 'Quantity', 'Unit', 'Note']];
+        for (const g of S) for (const r of g.rows) out.push([g.title, r.label.replace(/^— /, '  '), r.qty, r.unit, r.note]);
+        download(`${fileName(current.name)}-quantity-survey.csv`, csv(out), 'text/csv');
+      };
+    } else {
+      const q = editor.quantities(), x = editor.extrasList();
+      const plus = (it, n) => (spare && ['chairs', 'stools', 'plates', 'glass'].includes(it.cat) ? Math.ceil(n * 1.05) : n);
+      const rows = q.map((e) => ({ ...e, n: plus(e.item, e.n) }));
+      const extra = [['Table cloths', x.cloths], ['Runners', x.runners], ['Centerpieces', x.centerpieces]].filter(([, m]) => m.size);
+      sheet.innerHTML = `<button class="x noprint" data-close>×</button><h2>Order list</h2>${tabs}
+        <p class="muted">Everything in “${esc(current.name)}”, counted from the room — chairs, show plates and glasses at every table included. Photos and page numbers match the We Plan 2026 catalog, so you can send this straight to them.</p>
+        <div class="btns noprint"><label class="check"><input type="checkbox" id="spare" ${spare ? 'checked' : ''}> Add 5% spare chairs, plates & glasses</label><button class="b" id="qCsv">Download CSV</button>${FRAMED ? '' : '<button class="b" onclick="print()">Print</button>'}</div>
+        <table class="q"><thead><tr><th></th><th>Item</th><th>Catalog</th><th style="text-align:right">Qty</th></tr></thead><tbody>
+        ${rows.map((e) => `<tr><td>${photoUrl(e.item) ? `<img src="${photoUrl(e.item)}" alt="">` : ''}</td><td>${esc(e.item.name)}</td><td class="muted">${e.item.page ? `page ${e.item.page} · ${e.item.id}` : 'venue / decorator'}</td><td class="n">${e.n}</td></tr>`).join('')}
+        </tbody></table>
+        ${extra.length ? `<h3 style="margin-top:18px">Linen & flowers (for the decorator)</h3><table class="q"><tbody>${extra.map(([h, m]) => [...m].map(([k, n]) => `<tr><td class="muted" style="width:120px">${h}</td><td>${esc(k)}</td><td class="n">${n}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
+      $('#spare', sheet).onchange = (e) => { spare = e.target.checked; render(); };
+      $('#qCsv', sheet).onclick = () => {
+        const out = [['Item', 'Catalog page', 'Ref', 'Quantity']];
+        for (const e of rows) out.push([e.item.name, e.item.page || '', e.item.id, e.n]);
+        for (const [h, m] of extra) for (const [k, n] of m) out.push([`${h}: ${k}`, '', '', n]);
+        download(`${fileName(current.name)}-order-list.csv`, csv(out), 'text/csv');
+      };
+    }
+    for (const b of $$('[data-qt]', sheet)) b.onclick = () => { tab = b.dataset.qt; render(); };
   };
   openModal('', { wide: true }); render();
 }
@@ -1246,7 +1360,7 @@ function openHelp() {
     <div><h3>Plan & share</h3><ul style="padding-left:18px;margin:0">
       <li><b>Auto layout</b> fills the room for your guest count.</li>
       <li><b>Seating</b> puts your planner's guests at tables.</li>
-      <li><b>Order list</b> counts everything to order from We Plan, with catalog pages.</li>
+      <li><b>Quantities</b> has the quantity survey (tables, chairs, place settings, draping metres, screen m²) and the order list for We Plan, with catalog pages.</li><li><b>Commands</b> (top left of the room): type what to change, like “remove all tables”, “apply full blue draping” or “add an 8 by 4 m screen behind the dance floor”.</li>
       <li><b>Photo</b> saves a high-resolution picture to send to family and the hotel.</li>
       <li><b>Designs</b> keeps several versions; everything saves by itself.</li></ul></div>
   </div>
@@ -1286,6 +1400,273 @@ function openGallery(tab) {
   try { if (!was && !(history.state && history.state.gallery)) history.pushState({ gallery: 1 }, ''); } catch { /* sandboxed frame */ }
 }
 window.addEventListener('popstate', () => gallery.close(true));
+
+// ---------------------------------------------------------------- command box
+// Type what to change ("remove all tables", "apply full blue draping", "add an 8 × 4 m screen behind the dance floor").
+// The phrase list in commands.js reads most instructions right here; anything else goes to Claude on the server when it is set up.
+const MODELS_OF = {
+  tables: (o) => o.o.dining, high: isHighTable, stools: (o) => o.o.model === 'stool', chairs: (o) => o.o.model === 'chair',
+  drapes: (o) => ['drape', 'drapecol', 'ceildrape'].includes(o.o.model), walldrape: (o) => ['drape', 'drapecol'].includes(o.o.model), ceildrape: (o) => o.o.model === 'ceildrape',
+  screens: (o) => o.o.model === 'ledscreen', uplights: (o) => o.o.model === 'uplight', dance: (o) => o.o.model === 'dancefloor', kosha: (o) => o.o.model === 'kosha',
+  runway: (o) => o.o.model === 'runway', columns: (o) => o.o.model === 'column', cake: (o) => o.o.model === 'cake', dj: (o) => o.o.model === 'dj', buffet: (o) => o.o.model === 'buffet',
+  easel: (o) => o.o.model === 'easel', arch: (o) => o.o.model === 'arch', flowerwall: (o) => o.o.model === 'flowerwall', trees: (o) => o.o.model === 'tree', candles: (o) => o.o.model === 'candles',
+  speakers: (o) => o.o.model === 'speaker', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
+};
+const TARGET_NAME = { tables: 'dining tables', high: 'high tables', walldrape: 'wall drapes', ceildrape: 'ceiling drapes', dance: 'dance floor', screens: 'screens', all: 'pieces' };
+const tname = (t) => TARGET_NAME[t] || t;
+const objsOf = (t) => [...editor.objs.values()].filter(MODELS_OF[t] || (() => false));
+const FLOWER_OF = { navy: 'blue', lightblue: 'blue', teal: 'blue', ivory: 'white', cream: 'white', champagne: 'white', silver: 'white', grey: 'white', rose: 'pink', blush: 'blush', burgundy: 'red', purple: 'lilac', sage: 'green', emerald: 'green', olive: 'green', yellow: 'gold', orange: 'peach' };
+function layoutParams(patch = {}) {
+  return { ...DEFAULT_LAYOUT, ...(current.layout || {}), section: current.room.section, guests: guestTotal() || current.layout?.guests || DEFAULT_LAYOUT.guests, ...patch };
+}
+// Rebuild only some kinds of piece (draping, uplights, the cake…) the way Auto layout would, keeping everything else.
+function applyPart(models, patch) {
+  const res = editor.autoLayout(layoutParams(patch));
+  const fresh = res.items.filter((d) => models.includes(effective(d).model));
+  const old = [...editor.objs.values()].filter((o) => models.includes(o.o.model)).map((o) => o.d.id);
+  editor.addItems(fresh, old);
+  current.layout = { ...(current.layout || {}), ...patch };
+  return fresh;
+}
+function relayout(patch) {
+  const p = layoutParams(patch);
+  current.layout = p;
+  // screens added by hand (not by Auto layout) stay where they are
+  const keep = !p.screens || p.screens === 'none' ? objsOf('screens').map((o) => JSON.parse(JSON.stringify(o.d))) : [];
+  const r = editor.applyLayout(p);
+  if (keep.length) { editor.addItems(keep); editor.undoStack.splice(-1, 1); }
+  setMood(current.mood || 'reception', false);
+  return `Rebuilt the room for ${p.guests} guests: ${r.tables} dining tables${r.friendTables ? ` and ${r.friendTables} high tables` : ''}${r.tables < r.need ? ` (${r.need - r.tables} more would not fit)` : ''}.`;
+}
+// the catalog piece whose name matches the words best
+function bestMatch(list, words, color) {
+  const toks = String(words || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  let best = null, bs = 0;
+  for (const it of list) {
+    const name = (it.name + ' ' + (it.id || '')).toLowerCase();
+    let sc = toks.reduce((a, w) => a + (name.includes(w) ? 2 : 0), 0);
+    if (color && name.includes(color)) sc += 3;
+    if (sc > bs) { bs = sc; best = it; }
+  }
+  return best;
+}
+function countReply(t) {
+  const st = editor.stats(), g = guestTotal();
+  if (t === 'seats') return `${st.seats} seats in the room${g ? ` for ${g} guests` : ''}.`;
+  if (t === 'guests') return g ? `${g} guests on your list.` : 'No guest count yet — say e.g. “300 guests”.';
+  if (t === 'chairs') { const dining = allDining().reduce((a, o) => a + (o.o.seats ?? defaultSeats(o.o)), 0), loose = objsOf('chairs').length; return `${dining + loose} chairs: ${dining} at the dining tables${loose ? ` and ${loose} on their own` : ''}.`; }
+  if (t === 'stools') return `${st.stools} bar stools.`;
+  if (t === 'screens') { const s = objsOf('screens').map((o) => screenInfo(o.o)); return s.length ? `${s.length} screen${s.length > 1 ? 's' : ''}: ${s.map((i) => `${i.w} × ${i.h} m (${i.panels} panels)`).join(', ')}.` : 'No screens yet.'; }
+  if (t === 'drapes' || t === 'walldrape') { const d = objsOf('walldrape'); return `${d.length} drape panels covering ${r2(d.reduce((a, o) => a + (o.o.w || 0), 0))} m of wall, and ${objsOf('ceildrape').length} ceiling drapes.`; }
+  if (t === 'all') return `${editor.objs.size} pieces in the room: ${st.tables} dining tables, ${st.high} high tables, ${st.seats} seats.`;
+  return `${objsOf(t).length} ${tname(t)}.`;
+}
+// Carry out one action; returns a sentence saying what happened.
+function runAction(a) {
+  const t = a.target;
+  switch (a.type) {
+    case 'help': return `Try: ${EXAMPLES.slice(0, 12).map((x) => `“${x}”`).join(', ')}.`;
+    case 'undo': editor.undo(); return 'Undone.';
+    case 'redo': editor.redo(); return 'Redone.';
+    case 'count': return countReply(t || 'all');
+    case 'open': {
+      const f = { quantities: () => openQuantities('survey'), order: () => openQuantities('order'), gallery: () => openGallery(), seating: openSeating, layout: openLayout }[a.value];
+      if (f) { setTimeout(f, 50); return 'Opening it.'; }
+      return null;
+    }
+    case 'view': {
+      if (['top', 'orbit', 'walk'].includes(a.value)) { setView(a.value); return { top: 'Floor plan view.', orbit: '3D view.', walk: 'Walk-through view.' }[a.value]; }
+      setView('orbit'); viewer.frame(a.value === 'entrance' ? 'entrance' : 'overview'); return 'Camera moved.';
+    }
+    case 'mood': if (!['bright', 'reception', 'dance'].includes(a.value)) return null; setMood(a.value); return `${{ bright: 'House lights', reception: 'Evening lighting', dance: 'Dance lighting' }[a.value]} on.`;
+    case 'select': { const ids = objsOf(t).map((o) => o.d.id); editor.select(ids); return ids.length ? `${ids.length} ${tname(t)} selected — drag one to move them all.` : `There are no ${tname(t)}.`; }
+    case 'remove': {
+      if (t === 'centerpieces') return runAction({ type: 'tables_set', key: 'centerpiece', value: 'none' });
+      const list = objsOf(t);
+      if (t === 'stools') { const hi = objsOf('high').filter((o) => o.o.stools > 0), n = list.length + hi.reduce((x, o) => x + o.o.stools, 0); if (hi.length) editor.update(hi.map((o) => o.d.id), { stools: 0 }); if (list.length) editor.remove(list.map((o) => o.d.id)); return n ? `Removed ${n} bar stools.` : 'There are no stools.'; }
+      if (!list.length) return t === 'chairs' ? 'The only chairs are the ones at the dining tables — say e.g. “8 seats per table” to change them.' : `There are no ${tname(t)} to remove.`;
+      editor.remove(list.map((o) => o.d.id));
+      if (t === 'drapes') current.layout = { ...(current.layout || {}), draping: 'none' };
+      return `Removed ${list.length} ${tname(t)}.`;
+    }
+    case 'draping': {
+      const lv = ['none', 'stage', 'walls', 'ceiling', 'full'].includes(a.value) ? a.value : 'full';
+      if (lv === 'none') return runAction({ type: 'remove', target: 'drapes' });
+      const L = current.layout || {}, had = objsOf('drapes')[0];
+      const patch = {
+        draping: lv, drapeColor: a.color || had?.o.color || L.drapeColor || 'navy', drapeColor2: L.drapeColor2 || 'white',
+        drapeStyle: a.style || L.drapeStyle || 'swag', drapeFabric: a.key || L.drapeFabric || 'satin', ceilStyle: a.style2 || L.ceilStyle || 'swags',
+        drapeLights: a.number != null ? !!a.number : L.drapeLights ?? true,
+      };
+      const fresh = applyPart(['drape', 'ceildrape'], patch);
+      const walls = fresh.filter((d) => effective(d).model === 'drape').length, ceil = fresh.length - walls;
+      return `${{ stage: 'Stage backdrop', walls: 'Stage and wall', ceiling: 'Stage and ceiling', full: 'Full' }[lv]} draping in ${nice(patch.drapeColor)}: ${walls} drape panel${walls === 1 ? '' : 's'}${ceil ? ` and ${ceil} ceiling drape${ceil > 1 ? 's' : ''}` : ''}.`;
+    }
+    case 'recolor': {
+      const list = objsOf(t || 'drapes'); if (!list.length) return `There are no ${tname(t || 'drapes')} yet.`;
+      if (!a.color) return null;
+      const col = t === 'uplights' ? (/^#/.test(a.color) ? a.color : COLORS[a.color] || a.color) : a.color;
+      editor.update(list.map((o) => o.d.id), { color: col });
+      if (t !== 'uplights') current.layout = { ...(current.layout || {}), drapeColor: col };
+      return `${list.length} ${tname(t)} are now ${nice(a.color)}.`;
+    }
+    case 'screen_add': {
+      const place = ['dance', 'stage', 'sides', 'both'].includes(a.place) ? a.place : 'dance';
+      const side = place === 'sides';
+      const w = a.width || (side ? 4 : 6), h = a.height || (side ? 2.5 : 3.5);
+      const list = editor.screenItems(place, { w, h, lift: a.number ?? undefined, mount: ['stand', 'truss', 'hang', 'wall'].includes(a.style) ? a.style : undefined });
+      if (!list.length) return null;
+      editor.addItems(list);
+      const i = list.map((d) => screenInfo(d.o));
+      const cut = i.some((x) => x.h < h) ? ` (lowered to ${i[0].h} m to fit under the ceiling)` : '';
+      return `Added ${list.length > 1 ? `${list.length} screens` : 'a screen'} ${{ dance: 'behind the dance floor', stage: 'at the back of the stage', sides: 'either side of the stage', both: 'behind the dance floor and either side' }[place]}: ${i.map((x) => `${x.w} × ${x.h} m`).join(', ')}${cut} — ${i.reduce((a2, x) => a2 + x.panels, 0)} LED panels of 50 cm.`;
+    }
+    case 'screen_size': {
+      const list = objsOf('screens'); if (!list.length) return 'There is no screen yet — say e.g. “add a 6 by 3 m screen behind the dance floor”.';
+      const patch = {};
+      if (a.width) patch.w = Math.max(1, Math.round(a.width * 2) / 2);
+      if (a.height) patch.h = Math.max(1, Math.round(a.height * 2) / 2);
+      if (a.number != null) patch.lift = Math.max(0, a.number);
+      if (['stand', 'truss', 'hang', 'wall'].includes(a.style)) patch.mount = a.style;
+      if (!Object.keys(patch).length) return null;
+      editor.update(list.map((o) => o.d.id), patch);
+      const i = screenInfo(list[0].o), top = (list[0].d.y || 0) + i.top;
+      return `${list.length > 1 ? `All ${list.length} screens are` : 'The screen is'} now ${i.w} × ${i.h} m (${i.panels} panels), top edge ${r2(top)} m above the floor${top > (viewer.room.H || 6) - 0.1 ? ` — higher than the ${viewer.room.H || 6} m ceiling, make it lower` : ''}.`;
+    }
+    case 'screen_move': {
+      const s = objsOf('screens')[0]; if (!s) return 'There is no screen to move.';
+      const spot = editor.screenItems(a.place || 'dance', { w: s.o.w, h: s.o.h, text: s.d.o.text })[0];
+      editor.addItems([Object.assign(spot, { id: s.d.id })], [s.d.id]);
+      return 'Screen moved.';
+    }
+    case 'guests': if (!(a.number > 0)) return null; current.guestCount = a.number; return relayout({ guests: a.number });
+    case 'relayout': return relayout(a.number > 0 ? { guests: a.number } : {});
+    case 'seats': {
+      const n = Math.max(1, Math.min(24, Math.round(a.number || 0))), list = allDining(); if (!list.length) return 'There are no dining tables.';
+      editor.update(list.map((o) => o.d.id), { seats: n });
+      const st = editor.stats(), g = guestTotal();
+      return `${n} seats at each of the ${list.length} tables — ${st.seats} seats in all${g ? `, ${st.seats >= g ? `${st.seats - g} spare` : `${g - st.seats} short of ${g} guests (say “auto layout” to add tables)`}` : ''}.`;
+    }
+    case 'tables_set': {
+      const list = allDining(); if (!list.length) return 'There are no dining tables.';
+      const keys = ['cloth', 'clothColor', 'runner', 'runnerColor', 'centerpiece', 'flower', 'napkin', 'cutlery'];
+      if (!keys.includes(a.key) || a.value == null) return null;
+      let v = a.value;
+      if (a.key === 'flower') v = FLOWER_SETS[v] ? v : FLOWER_OF[v] || 'white';
+      const patch = { [a.key]: v };
+      if (a.key === 'clothColor' && list[0].o.cloth === 'none') patch.cloth = 'floor';
+      if (a.key === 'runnerColor' && list[0].o.runner === 'none') patch.runner = 'satin';
+      if (a.key === 'flower' && list[0].o.centerpiece === 'none') patch.centerpiece = 'low';
+      editor.update(list.map((o) => o.d.id), patch);
+      current.layout = { ...(current.layout || {}), ...Object.fromEntries(Object.entries(patch).filter(([k]) => k in DEFAULT_LAYOUT)) };
+      const what = { cloth: 'Table cloths', clothColor: 'Cloth colour', runner: 'Runners', runnerColor: 'Runner colour', centerpiece: 'Centerpieces', flower: 'Flowers', napkin: 'Napkins', cutlery: 'Cutlery' }[a.key];
+      return `${what}: ${nice(v)} on all ${list.length} tables.`;
+    }
+    case 'chairs': case 'stools': {
+      const isStool = a.type === 'stools', it = bestMatch(isStool ? STOOLS : CHAIRS, a.value, a.color);
+      if (!it) return `I could not find a ${isStool ? 'stool' : 'chair'} like that in the catalog — open the Add panel to browse them.`;
+      if (isStool) { const hi = objsOf('high'); if (hi.length) editor.update(hi.map((o) => o.d.id), { stool: it.id }); const lone = objsOf('stools'); if (lone.length) editor.setRef(lone.map((o) => o.d.id), it.id); return `Bar stools changed to ${it.name}${it.page ? ` (catalog p.${it.page})` : ''}.`; }
+      const list = allDining(); if (!list.length) return 'There are no dining tables.';
+      editor.update(list.map((o) => o.d.id), { chair: it.id });
+      current.layout = { ...(current.layout || {}), chair: it.id };
+      return `Chairs changed to ${it.name}${it.page ? ` (catalog p.${it.page})` : ''} on all ${list.length} tables.`;
+    }
+    case 'tables': {
+      const it = bestMatch(ITEMS.filter((x) => x.cat === 'dining'), a.value); if (!it) return 'I could not find a table like that in the catalog.';
+      const list = allDining(); if (!list.length) return 'There are no dining tables.';
+      editor.setRef(list.map((o) => o.d.id), it.id);
+      current.layout = { ...(current.layout || {}), table: it.id };
+      return `Tables changed to ${it.name}${it.page ? ` (catalog p.${it.page})` : ''}. Say “auto layout” if they need re-spacing.`;
+    }
+    case 'dance': {
+      const df = objsOf('dance')[0];
+      const style = ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].includes(a.style) ? a.style : undefined;
+      if (!df) return relayout({ dance: a.width || 8, ...(style ? { floor: style } : {}) });
+      const patch = {}; if (a.width) patch.w = a.width; if (a.height || a.width) patch.d = a.height || a.width; if (style) patch.style = style;
+      if (!Object.keys(patch).length) return null;
+      editor.update([df.d.id], patch); editor.settle([...editor.objs.keys()]);
+      return `Dance floor is now ${df.o.w} × ${df.o.d} m (${nice(df.o.style || 'whitegloss')}). Say “auto layout” to re-space the tables around it.`;
+    }
+    case 'add_part': {
+      const map = { cake: ['cake', { cake: true }], dj: ['dj', { dj: true }], buffet: ['buffet', { buffet: true }], easel: ['easel', { easel: true }], columns: ['column', { columns: true }], uplights: ['uplight', { uplights: true }] };
+      if (t === 'runway') return relayout({ runway: true });
+      const m = map[t]; if (!m) return null;
+      const fresh = applyPart([m[0]], m[1]);
+      return fresh.length ? `Added ${fresh.length > 1 ? fresh.length + ' ' : ''}${tname(t)}.` : `There is no room for ${tname(t)} in this layout${t === 'columns' ? ' (flower columns line the runway)' : ''}.`;
+    }
+    case 'add_tables': {
+      const src = allDining()[0]; if (!src) return relayout({});
+      const n = Math.max(1, Math.min(40, Math.round(a.number || 1)));
+      const list = [];
+      for (let i = 0; i < n; i++) { const d = JSON.parse(JSON.stringify(src.d)); d.id = Math.random().toString(36).slice(2, 10); d.n = editor.nextTableNumber() + i; delete d.g; list.push(d); }
+      editor.addItems(list);
+      for (const d of list) findFree(editor.objs.get(d.id));
+      editor.emit('change', {});
+      return `Added ${n} table${n > 1 ? 's' : ''} — drag ${n > 1 ? 'them' : 'it'} into place.`;
+    }
+    case 'kosha': return relayout({ kosha: ['none', 'stage', 'wall'].includes(a.value) ? a.value : 'stage' });
+  }
+  return null;
+}
+function roomSummary() {
+  const L = current.layout || {};
+  const lines = survey().flatMap((g) => g.rows.map((r) => `${g.title}: ${r.label} = ${r.qty} ${r.unit}${r.note ? ` (${r.note})` : ''}`));
+  lines.push(`Settings: guests ${L.guests || guestTotal() || '?'}, ceiling ${viewer.room.H || 6} m, stage ${current.room.stage !== false ? 'on' : 'off'}, lighting ${current.mood || 'reception'}, draping ${L.draping || 'none'} ${L.drapeColor || ''}.`);
+  return lines.join('\n');
+}
+const cmdState = { open: false, busy: false, log: [] };
+function cmdAdd(who, html, undoN = 0) {
+  cmdState.log.push({ who, html, undoN });
+  const el = document.createElement('div');
+  el.className = 'msg ' + who;
+  el.innerHTML = html + (undoN ? ` <button class="undo" data-undo="${undoN}">Undo</button>` : '');
+  $('#cmdLog').append(el); $('#cmdLog').scrollTop = 1e6;
+  return el;
+}
+async function runCommand(text) {
+  text = text.trim(); if (!text || cmdState.busy) return;
+  cmdAdd('me', esc(text));
+  const before = editor.undoStack.length;
+  let { actions, failed } = parse(text);
+  const replies = [];
+  let ai = null;
+  if (failed.length && server.on && server.ai) {
+    // let Claude read the whole instruction, so the parts it relies on are not done twice
+    cmdState.busy = true; $('#cmd').classList.add('busy');
+    const wait = cmdAdd('bot', '<span class="dots">Thinking</span>');
+    try {
+      ai = await api('ballroom-command', { method: 'POST', body: JSON.stringify({ text, room: roomSummary() }) });
+      actions = ai.actions || []; failed = [];
+    } catch (e) { replies.push('The AI helper is not answering right now, so I only did what I understood myself.'); }
+    wait.remove();
+    cmdState.busy = false; $('#cmd').classList.remove('busy');
+  }
+  for (const a of actions) {
+    try { const r = runAction(a); if (r) replies.push(r); } catch (e) { console.error(e); replies.push(`Something went wrong with “${a.type}”.`); }
+  }
+  if (ai && ai.reply) replies.unshift(ai.reply);
+  if (failed.length) replies.push(`I didn't understand “${esc(failed.join('”, “'))}”. ${server.on && server.ai ? '' : 'Try words like '}${server.on && server.ai ? '' : EXAMPLES.slice(0, 4).map((x) => `“${x}”`).join(', ') + ' — or type “help”.'}`);
+  if (!replies.length) replies.push('Done.');
+  const undoN = editor.undoStack.length - before;
+  cmdAdd('bot', replies.map(esc).join('<br>'), undoN > 0 ? undoN : 0);
+  renderProps(); renderStatus(); scheduleSave();
+}
+function setCmd(open) {
+  cmdState.open = open;
+  $('#cmd').hidden = !open; $('#cmdChip').classList.toggle('on', open);
+  if (open) {
+    if (!$('#cmdLog').children.length) cmdAdd('bot', `Tell me what to change and I'll do it in the room. For example:<div class="sugg">${['remove all tables', 'apply full blue draping', 'add an 8 by 4 m screen behind the dance floor', 'add screens on both sides', '10 seats per table', 'how many chairs'].map((x) => `<button data-sugg="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
+    if (!TOUCH) setTimeout(() => $('#cmdIn').focus(), 30);
+  }
+}
+$('#cmdChip').addEventListener('click', () => setCmd(!cmdState.open));
+$('#cmd').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cmdClose != null) return setCmd(false);
+  if (b.dataset.sugg) return runCommand(b.dataset.sugg);
+  if (b.dataset.undo) { for (let i = 0; i < Number(b.dataset.undo); i++) editor.undo(); b.disabled = true; b.textContent = 'Undone'; renderProps(); scheduleSave(); }
+});
+$('#cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#cmdIn'); const v = i.value; i.value = ''; runCommand(v); });
 
 // ---------------------------------------------------------------- start
 async function boot() {
