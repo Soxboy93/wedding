@@ -82,6 +82,7 @@ export class Editor {
     this.v.extras.add(obj.extra);
     this.objs.set(d.id, obj);
     this.realize(obj);
+    this._cutKey = null; // recheck which drapes sit on cut-away walls at the next frame
     return obj;
   }
   destroy(obj) {
@@ -109,7 +110,7 @@ export class Editor {
     return walls.some((w) => { if (w.visible) return false; const k = (d.x - w.userData.mid.x) * w.userData.inward.x + (d.z - w.userData.mid.z) * w.userData.inward.z; return k < 1 && k > -3; });
   }
   cutaway() {
-    const key = (this.v.room.walls || []).map((w) => (w.visible ? 1 : 0)).join('');
+    const key = (this.v.room.walls || []).map((w) => (w.visible ? 1 : 0)).join('') + (this.v.room.walls?.[0]?.uuid || '');
     if (key === this._cutKey) return;
     this._cutKey = key;
     for (const obj of this.objs.values()) if (obj.o?.model === 'drape' || obj.cut) this.place(obj);
