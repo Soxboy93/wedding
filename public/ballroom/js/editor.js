@@ -5,8 +5,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { byId, ITEMS } from './catalog.js';
-import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize } from './models.js';
-import { textTexture, washTexture, glowTexture, screenTexture } from './textures.js';
+import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize, trussHeads } from './models.js';
+import { textTexture, washTexture, glowTexture, screenTexture, monogramTexture } from './textures.js';
 import { X0, Z0, W, D, STAGE, SECTIONS, DOORS } from './room.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -131,6 +131,7 @@ export class Editor {
     for (const s of obj.slots) this.v.inst.remove(s);
     const o = effective(obj.d);
     if (o.model === 'ledscreen') o.ceil = this.v.room.H || 6; // a hung screen's cables reach the ceiling
+    if (o.model === 'dancetruss') o.h = Math.max(3, Math.min(o.h || 4.4, (this.v.room.H || 6) - 0.35)); // the frame stays under the ceiling
     const { placements, foot, top } = compose(o);
     obj.o = o; obj.foot = foot; obj.top = top;
     obj.slots = [];
@@ -179,6 +180,25 @@ export class Editor {
       obj.extra.add(pool);
     }
     if (o.model === 'uplight') this.uplightWash(obj);
+    if (o.model === 'dancefloor' && o.monogram && String(o.monogram).trim()) {
+      const size = Math.min(o.w || 8, o.d || 8) * 0.42;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: monogramTexture(o.monogram), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.userData.ownMap = true; m.rotation.x = -Math.PI / 2; m.position.y = 0.034; m.renderOrder = 2;
+      obj.extra.add(m);
+    }
+    if (o.model === 'dancetruss' && o.lights !== 'off') {
+      // the beams of the moving heads, and the pool of light they make on the floor (evening and dance lighting only)
+      const col = new THREE.Color(o.beam || '#ffe2b0'), show = this.v.mood && this.v.mood !== 'bright';
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.055, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+      for (const [x, y, z] of trussHeads(o)) {
+        const from = new THREE.Vector3(x, y - 0.3, z), to = new THREE.Vector3(x * 0.35, 0.04, z * 0.35), L = from.distanceTo(to);
+        const g = new THREE.CylinderGeometry(0.07, 0.75, L, 20, 1, true); g.translate(0, -L / 2, 0);
+        const cone = new THREE.Mesh(g, mat); cone.position.copy(from); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+        cone.userData.moodGlow = true; cone.visible = !!show; cone.renderOrder = 4; obj.extra.add(cone);
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: glowTexture(0.9, 0.15), color: col, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+        pool.rotation.x = -Math.PI / 2; pool.position.set(to.x, 0.045, to.z); pool.userData.moodGlow = true; pool.visible = !!show; obj.extra.add(pool);
+      }
+    }
     if (o.model === 'ledscreen') {
       const w = o.w || 5, h = o.h || 3, lift = o.lift ?? 0.6;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTexture(o.text ?? 'Yazan & Jude', w, h), toneMapped: false }));

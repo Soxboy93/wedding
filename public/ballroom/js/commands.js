@@ -71,6 +71,13 @@ export function parseClause(raw) {
   if (/^(help|commands|what can (you|i) (do|say|type)|examples?)$/.test(t)) return [A('help')];
   const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
   const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
+  // a frame of truss with lights and flowers around the dance floor
+  if (/\btruss(es|ing)?\b|\bcanopy\b.*\bdance|\bflowers?\b.*\b(above|over)\b.*\bdance/.test(t) && !/\bscreen/.test(t)) {
+    if (rm) return [A('remove', { target: 'truss' })];
+    const fc = /\b(white|blush|pink|red|peach|lilac|gold|blue)\s+flowers?\b/.exec(t);
+    const nicer = /\b(beautiful|nicer|prettier|elegant|luxur\w*|fancy|better|stunning|wow)\b/.test(t) && /\bdance/.test(t);
+    return [...(nicer ? [A('dance', { style: 'marble', key: 'monogram', value: 'Y & J' })] : []), A('truss', { width: dims.width, height: dims.height, color: fc ? fc[1] : null, style: /\bblack\b/.test(t) ? 'black' : null, key: /\b(no|without)\s+flowers?\b/.test(t) ? 'noflowers' : /\b(no|without)\s+lights?\b/.test(t) ? 'nolights' : null })];
+  }
   // questions
   if (/^(how many|count|what is the number of|total)\b/.test(t)) return [A('count', { target: target || (/\bseats?\b/.test(t) ? 'seats' : /\bguests?\b/.test(t) ? 'guests' : 'all') })];
   // panels and views

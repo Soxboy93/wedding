@@ -285,7 +285,7 @@ function useCatalogItem(ref, at = null, place = false) {
     if (p.x < b.x0 || p.x > b.x1 || Math.abs(p.z) > -Z0) p = viewer.controls.target.clone();
   }
   const obj = editor.add(ref, p.x, p.z);
-  if (!['kosha', 'dancefloor', 'runway', 'riser'].includes(obj.o.model)) findFree(obj);
+  if (!['kosha', 'dancefloor', 'runway', 'riser', 'dancetruss'].includes(obj.o.model)) findFree(obj);
   renderProps();
   return 'added';
 }
@@ -293,7 +293,7 @@ function useCatalogItem(ref, at = null, place = false) {
 function findFree(obj) {
   const rad = (o) => Math.max(o.foot ? o.foot.w : 0.6, o.foot ? o.foot.d : 0.6) / 2 + (o.o.dining || o.o.stools > 0 ? 0.75 : 0); // chairs and stools ring their table
   const me = rad(obj), x0 = obj.d.x, z0 = obj.d.z;
-  const clash = (x, z) => { for (const o of editor.objs.values()) { if (o === obj || ['dancefloor', 'runway', 'riser', 'kosha'].includes(o.o.model)) continue; if (Math.hypot(o.d.x - x, o.d.z - z) < me + rad(o) + 0.1) return true; } return false; };
+  const clash = (x, z) => { for (const o of editor.objs.values()) { if (o === obj || ['dancefloor', 'runway', 'riser', 'kosha', 'dancetruss'].includes(o.o.model)) continue; if (Math.hypot(o.d.x - x, o.d.z - z) < me + rad(o) + 0.1) return true; } return false; };
   if (!clash(x0, z0)) return;
   const b = viewer.room.bounds;
   for (let ring = 1; ring < 40; ring++) {
@@ -539,7 +539,8 @@ const F = {
 const PLATFORM_STYLES = [['carpet', 'Carpet'], ['white', 'White'], ['mirror', 'Mirror'], ['gloss', 'Black gloss']];
 const MODEL_FIELDS = {
   kosha: [F.num('w', 'Width', 3, 14, 0.25), F.num('d', 'Depth', 2.5, 6, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('backdrop', 'Backdrop', [['flowers', 'Flower wall'], ['arch', 'Flower arch'], ['screen', 'LED screen'], ['none', 'None']]), F.flowers(), F.pick('sofa', 'Sofa', KOSHA_SOFAS), F.sw('carpet', 'Platform', ['#e9e1d2', '#f3efe7', '#d9c7a3', '#e9c4c0', '#6d1b2b', '#1e2a52', '#145a43', '#1b1a19'])],
-  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'])],
+  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
+  dancetruss: [F.num('w', 'Width', 4, 18, 0.5), F.num('d', 'Depth', 4, 18, 0.5), F.num('h', 'Height', 3, 5.6, 0.1), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('flowers', 'Flowers above', ['none', ...Object.keys(FLOWER_SETS)]), F.chips('drape', 'Tower drapes', ['none', 'white', 'ivory', 'champagne', 'blush', 'lightblue', 'blue', 'navy']), F.chips('lights', 'Lights', ['on', 'off']), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   runway: [F.num('w', 'Width', 1, 4, 0.1), F.num('d', 'Length', 2, 22, 0.5), F.num('h', 'Height', 0.1, 0.8, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   arch: [F.num('w', 'Width', 1.8, 5, 0.1), F.num('h', 'Height', 2.2, 4.5, 0.1), F.flowers()],
@@ -1171,6 +1172,7 @@ function survey() {
   const fl = sec('Stage, dance floor & runway');
   for (const o of objs) {
     const m = o.o.model, w = o.o.w || 0, d = o.o.d || 0;
+    if (m === 'dancetruss') { const hd = o.o.lights === 'off' ? 0 : 2 * (Math.max(2, Math.round(w / 2.2)) + Math.max(2, Math.round(d / 2.2))); fl(`Truss canopy over the dance floor ${r2(w)} × ${r2(d)} m, ${r2(o.o.h || 4.4)} m high`, r2(2 * (w + d) + w + d + 4 * (o.o.h || 4.4)), 'm of truss', `${hd} moving-head lights${o.o.flowers && o.o.flowers !== 'none' ? `, ${o.o.flowers} flower ceiling about ${r2(w * 0.6)} × ${r2(d * 0.6)} m` : ''}`); }
     if (m === 'dancefloor') fl(`Dance floor ${r2(w)} × ${r2(d)} m (${nice(o.o.style || 'whitegloss')})`, r2(w * d), 'm²');
     if (m === 'runway') fl(`Zaffeh runway ${r2(w)} m wide`, r2(d), 'm long', `${r2(w * d)} m²`);
     if (m === 'riser') fl(`Riser ${r2(w)} × ${r2(d)} m`, r2(w * d), 'm²');
@@ -1202,7 +1204,7 @@ function survey() {
   li('DJ booth', count((o) => o.o.model === 'dj'), 'booth');
   li('Speakers on stands', count((o) => o.o.model === 'speaker'), 'speakers');
   const other = sec('Other decor');
-  const known = new Set(['dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
+  const known = new Set(['dancetruss', 'dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
   const od = new Map();
   for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = nameOf(o) + (o.o.model === 'custom' ? ' (made to order)' : ''); od.set(k, (od.get(k) || 0) + 1); }
   for (const o of objs) if (o.o.model === 'table' && !o.o.dining && !(o.o.stools > 0)) { const k = (byId[o.d.ref] || { name: 'Table' }).name; od.set(k, (od.get(k) || 0) + 1); }
@@ -1409,7 +1411,7 @@ window.addEventListener('popstate', () => gallery.close(true));
 const MODELS_OF = {
   tables: (o) => o.o.dining, high: isHighTable, stools: (o) => o.o.model === 'stool', chairs: (o) => o.o.model === 'chair',
   drapes: (o) => ['drape', 'drapecol', 'ceildrape'].includes(o.o.model), walldrape: (o) => ['drape', 'drapecol'].includes(o.o.model), ceildrape: (o) => o.o.model === 'ceildrape',
-  screens: (o) => o.o.model === 'ledscreen', uplights: (o) => o.o.model === 'uplight', dance: (o) => o.o.model === 'dancefloor', kosha: (o) => o.o.model === 'kosha',
+  screens: (o) => o.o.model === 'ledscreen', uplights: (o) => o.o.model === 'uplight', dance: (o) => o.o.model === 'dancefloor', truss: (o) => o.o.model === 'dancetruss', kosha: (o) => o.o.model === 'kosha',
   runway: (o) => o.o.model === 'runway', columns: (o) => o.o.model === 'column', cake: (o) => o.o.model === 'cake', dj: (o) => o.o.model === 'dj', buffet: (o) => o.o.model === 'buffet',
   easel: (o) => o.o.model === 'easel', arch: (o) => o.o.model === 'arch', flowerwall: (o) => o.o.model === 'flowerwall', trees: (o) => o.o.model === 'tree', candles: (o) => o.o.model === 'candles',
   speakers: (o) => o.o.model === 'speaker', custom: (o) => o.o.model === 'custom', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
@@ -1632,11 +1634,13 @@ function runAction(a) {
     }
     case 'dance': {
       const df = objsOf('dance')[0];
-      const style = ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].includes(a.style) ? a.style : undefined;
+      const style = ['whitegloss', 'marble', 'blackgloss', 'checker', 'led', 'wood'].includes(a.style) ? a.style : undefined;
       if (!df) return relayout({ dance: a.width || 8, ...(style ? { floor: style } : {}) });
       const patch = {}; if (a.width) patch.w = a.width; if (a.height || a.width) patch.d = a.height || a.width; if (style) patch.style = style;
+      if (a.value != null && a.key === 'monogram') patch.monogram = a.value;
       if (!Object.keys(patch).length) return null;
-      editor.update([df.d.id], patch); editor.settle([...editor.objs.keys()]);
+      editor.update([df.d.id], patch);
+      const tr = objsOf('truss')[0]; if (tr && (patch.w || patch.d)) editor.update([tr.d.id], { w: df.o.w + 1, d: df.o.d + 1 }); editor.settle([...editor.objs.keys()]);
       return `Dance floor is now ${df.o.w} × ${df.o.d} m (${nice(df.o.style || 'whitegloss')}). Say “auto layout” to re-space the tables around it.`;
     }
     case 'add_part': {
@@ -1678,6 +1682,21 @@ function runAction(a) {
       editor.settle(list.map((o) => o.d.id)); editor.emit('change', {});
       return `Moved ${list.length > 1 ? list.length + ' × ' : 'the '}${nameOf(list[0])}${whereText(a)}.`;
     }
+    case 'truss': { // the frame of truss, lights and flowers around the dance floor
+      if (a.value === 'none') return runAction({ type: 'remove', target: 'truss' });
+      let df = objsOf('dance')[0], made = '';
+      if (!df) { relayout({ dance: 8 }); df = objsOf('dance')[0]; made = 'Added a dance floor. '; }
+      if (!df) return 'There is no room for a dance floor here.';
+      const fset = a.color ? (FLOWER_SETS[a.color] ? a.color : FLOWER_OF[a.color] || 'white') : null;
+      const o = { w: (a.width || df.o.w) + (a.width ? 0 : 1), d: (a.height || a.width || df.o.d) + (a.height || a.width ? 0 : 1) };
+      if (a.number) o.h = a.number; if (fset) o.flowers = fset; if (a.style === 'black' || a.style === 'silver') o.finish = a.style;
+      if (a.key === 'noflowers') o.flowers = 'none'; if (a.key === 'nolights') o.lights = 'off';
+      const old = objsOf('truss');
+      if (old.length) { editor.update(old.map((x) => x.d.id), o); return `${made}Updated the truss canopy: ${old[0].o.w} × ${old[0].o.d} m, ${r2(old[0].o.h)} m high.`; }
+      editor.addItems([{ id: uid(), ref: 'd-dancetruss', o, x: df.d.x, z: df.d.z, r: df.d.r || 0, y: 0 }]);
+      const t2 = objsOf('truss')[0];
+      return `${made}Built a truss canopy around the dance floor: ${t2.o.w} × ${t2.o.d} m, ${r2(t2.o.h)} m high, with moving-head lights on the beams and a ${t2.o.flowers} flower ceiling with hanging strands and fairy lights. Click it to change the flowers, drapes or light colour.`;
+    }
     case 'add_tables': {
       const src = allDining()[0]; if (!src) return relayout({});
       const n = Math.max(1, Math.min(40, Math.round(a.number || 1)));
@@ -1718,6 +1737,8 @@ async function runCommand(text) {
   let { actions, failed } = parse(text);
   const replies = [];
   let ai = null;
+  // long or descriptive requests are for Claude when it is there: my own phrase list would only catch a word or two of them
+  if (server.on && server.ai && actions.length && !failed.length && !actions.some((x) => x.type === 'truss') && (text.split(/\s+/).length > 12 || /\b(like|style|theme|inspired|similar|vibe|feel|look|idea|suggest|design)\b/i.test(text))) actions[0].weak = true;
   for (const x of actions) if (x.weak && x.type === 'remove' && byName(x.value).length) x.weak = false; // a piece that is in the room by that name: no need to ask
   // anything I did not fully understand myself, and any "add …" I could only guess at, goes to Claude when it is there
   if ((failed.length || actions.some((x) => x.weak)) && server.on && server.ai) {

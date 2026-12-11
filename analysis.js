@@ -159,7 +159,7 @@ Write for the couple directly and use the hotel and menu names rather than ids i
 // the fixed set of edits, any piece from the catalog, or - for things the catalog does not have - a new piece
 // described as simple solids, after looking it up on the web when it does not know what the thing looks like.
 const nul = (t) => ({ type: [t, 'null'] });
-const ACTION_TYPES = ['add_item', 'create', 'move', 'remove', 'draping', 'recolor', 'screen_add', 'screen_size', 'screen_move', 'guests', 'seats', 'tables_set', 'chairs', 'stools', 'tables', 'dance', 'add_part', 'add_tables', 'kosha', 'mood', 'view', 'relayout', 'select', 'count', 'open', 'undo', 'redo'];
+const ACTION_TYPES = ['add_item', 'create', 'move', 'truss', 'remove', 'draping', 'recolor', 'screen_add', 'screen_size', 'screen_move', 'guests', 'seats', 'tables_set', 'chairs', 'stools', 'tables', 'dance', 'add_part', 'add_tables', 'kosha', 'mood', 'view', 'relayout', 'select', 'count', 'open', 'undo', 'redo'];
 const MATERIALS = ['matte', 'gloss', 'plastic', 'ceramic', 'velvet', 'satin', 'tinted_glass', 'gold', 'silver', 'chrome', 'mirror', 'copper', 'champagne_metal', 'black_iron', 'glass', 'acrylic', 'crystal', 'dark_wood', 'light_wood', 'marble', 'pearl', 'glow', 'flame', 'candle_wax', 'leaves', 'chocolate', 'water'];
 const num = { type: 'number' };
 const PART = obj({ shape: { type: 'string', enum: ['box', 'cylinder', 'sphere', 'torus', 'flowers'] }, a: num, b: num, c: num, x: num, y: num, z: num, rx: num, ry: num, rz: num, material: { type: 'string', enum: MATERIALS }, color: str });
@@ -204,6 +204,8 @@ The fixed actions (leave unused fields null and parts empty):
 - tables_set {key, value} on every dining table: cloth none|short|floor; clothColor, runnerColor, napkin, flower (colour words); runner none|satin; centerpiece none|low|high|candles|candelabra; cutlery gold|silver|black|champagne|copper.
 - chairs {value: words describing the chair, color} / stools {value, color}: changes every dining chair or bar stool to the closest catalog one. tables {value: words, e.g. "round mirror"}: changes the dining table style.
 - dance {width, height (depth), style: whitegloss|blackgloss|checker|led|wood}: changes the dance floor (adds one if there is none).
+- dance also takes style marble (white marble with gold inlay) and {key: "monogram", value: initials such as "Y & J"} for a gold monogram in the middle.
+- truss {width, height (depth) in metres or null to fit the dance floor, number: height in metres or null, color: flower colour white|blush|pink|red|peach|lilac|gold|blue, style: silver|black, key: noflowers|nolights or null, value: none to remove it}: a box-truss frame standing around the dance floor with moving-head lights on the beams and a hanging flower ceiling with strands and fairy lights. Use this, not create, for any truss, lighting rig or flower ceiling over the dance floor.
 - add_part {target: cake|dj|buffet|easel|columns|runway|uplights}: the standard version, placed where a planner would put it. add_tables {number}: more dining tables like the ones there. kosha {value: none|stage|wall}.
 - mood {value: bright|reception|dance}. view {value: top|orbit|walk|overview|entrance}. select {target}. count {target, or seats|guests}. open {value: quantities|order|gallery|seating|layout}. undo, redo.
 

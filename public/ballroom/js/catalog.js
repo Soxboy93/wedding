@@ -161,6 +161,7 @@ for (const [page, [cat, defs, list]] of Object.entries(PAGES)) {
 export const DECOR = [
   { id: 'd-kosha', name: 'Kosha stage (bride & groom)', opts: { model: 'kosha', w: 8, d: 4, h: 0.6, backdrop: 'flowers', sofa: 'p56-01', flower: 'white' } },
   { id: 'd-dance', name: 'Dance floor', opts: { model: 'dancefloor', w: 8, d: 8, style: 'whitegloss' } },
+  { id: 'd-dancetruss', name: 'Dance-floor truss canopy (lights & flowers)', opts: { model: 'dancetruss', w: 9, d: 9, h: 4.4, finish: 'silver', lights: 'on', flowers: 'white', drape: 'white', beam: '#ffe2b0' } },
   { id: 'd-runway', name: 'Zaffeh runway (raised aisle)', opts: { model: 'runway', w: 2.4, d: 12, h: 0.3, style: 'mirror' } },
   { id: 'd-stage', name: 'Stage riser', opts: { model: 'riser', w: 6, d: 3, h: 0.6, style: 'carpet' } },
   { id: 'd-arch', name: 'Flower arch', opts: { model: 'arch', w: 3.2, h: 3.2, flower: 'white' } },

@@ -927,8 +927,92 @@ function customBuild(p, o) {
     p.add(T(g, q.x || 0, q.y || 0, q.z || 0, rx, ry, rz), [CUSTOM_MAT[q.m] || 'matte', TINTED.has(q.m) || !CUSTOM_MAT[q.m] ? col : null]);
   });
 }
+
+// ---------------------------------------------------------------- dance-floor truss canopy
+// A box-truss frame that stands around the dance floor: four towers, a ring of beams and a cross on top,
+// moving-head lights on the beams, and a cloud of flowers with hanging strands and fairy lights over the middle.
+export function trussHeads(o) {
+  const w = o.w || 9, d = o.d || 9, h = o.h || 4.4, out = [];
+  if (o.lights === 'off') return out;
+  const nx = Math.max(2, Math.round(w / 2.2)), nz = Math.max(2, Math.round(d / 2.2));
+  for (let i = 0; i < nx; i++) { const x = -w / 2 + (w * (i + 0.5)) / nx; out.push([x, h - 0.2, -d / 2], [x, h - 0.2, d / 2]); }
+  for (let i = 0; i < nz; i++) { const z = -d / 2 + (d * (i + 0.5)) / nz; out.push([-w / 2, h - 0.2, z], [w / 2, h - 0.2, z]); }
+  return out; // [x, y, z] of each light; every one aims at the floor a third of the way to the centre
+}
+function bigBlooms(p, set, n, rx, ry, rz, cx, cy, cz, seed, size = 0.11) {
+  const cols = FLOWER_SETS[set] || FLOWER_SETS.white, R = rng(seed);
+  for (let i = 0; i < n; i++) {
+    let x, y, z;
+    do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1 || x * x + y * y + z * z < 0.05);
+    const len = Math.hypot(x, y, z), k = 0.8 + 0.2 * R();
+    const px = cx + (x / len) * rx * k, py = cy + (y / len) * ry * k, pz = cz + (z / len) * rz * k;
+    const g = rose(size * (0.7 + R() * 0.6));
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x / len, y / len - 0.25, z / len).normalize()));
+    g.translate(px, py, pz);
+    p.add(g, 'flower', null, cols[Math.floor(R() * cols.length)]);
+    if (i % 4 === 0) { const lf = new THREE.PlaneGeometry(size * 1.3, size * 2.6, 1, 2); lf.rotateX(R() * PI); lf.rotateY(R() * PI * 2); lf.translate(px, py + size * 0.4, pz); p.add(lf, 'leaf'); }
+  }
+}
+function danceTrussBuild(p, o) {
+  const w = o.w || 9, d = o.d || 9, h = o.h || 4.4, al = finish(o.finish === 'black' ? 'black' : 'silver'), blk = finish('black'), s = 0.145;
+  const beam = (a, b) => { // a box truss between two points at the same height
+    const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+    const P = (t, side, up) => [a[0] + ux * t + nx * side, a[1] + up, a[2] + uz * t + nz * side];
+    for (const [sd, up] of [[-s, -s], [s, -s], [s, s], [-s, s]]) p.add(rod(P(0, sd, up), P(L, sd, up), 0.022, 8), al);
+    const n = Math.max(1, Math.round(L / 0.5));
+    for (let i = 0; i < n; i++) { const t0 = (L * i) / n, t1 = (L * (i + 1)) / n; for (const [s0, u0, s1, u1] of [[-s, -s, s, -s], [-s, s, s, s], [-s, -s, -s, s], [s, -s, s, s]]) p.add(rod(P(t0, s0, u0), P(t1, s1, u1), 0.01, 6), al); }
+  };
+  const X = w / 2, Z = d / 2;
+  for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) {
+    for (const [a, b] of [[-s, -s], [s, -s], [s, s], [-s, s]]) p.add(post(0.022, h + s, x + a, 0, z + b, 8), al);
+    for (let y = 0; y < h - 0.25; y += 0.5) for (const [a0, b0, a1, b1] of [[-s, -s, s, -s], [s, -s, s, s], [s, s, -s, s], [-s, s, -s, -s]]) p.add(rod([x + a0, y, z + b0], [x + a1, y + 0.5, z + b1], 0.01, 6), al);
+    p.add(block(0.7, 0.025, 0.7, x, 0, z), blk);
+  }
+  beam([-X, h, -Z], [X, h, -Z]); beam([X, h, -Z], [X, h, Z]); beam([X, h, Z], [-X, h, Z]); beam([-X, h, Z], [-X, h, -Z]);
+  beam([-X, h, 0], [X, h, 0]); beam([0, h, -Z], [0, h, Z]);
+  // moving-head lights under the beams
+  for (const [x, y, z] of trussHeads(o)) {
+    const tx = x * 0.35, tz = z * 0.35, dir = new THREE.Vector3(tx - x, -y, tz - z).normalize();
+    p.add(block(0.2, 0.1, 0.2, x, y - 0.02, z, 0.02), blk);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+    const body = cyl(0.085, 0.1, 0.26, 16); body.translate(0, -0.13, 0); body.applyQuaternion(q); body.translate(x, y - 0.05, z); p.add(body, blk);
+    const lens = cyl(0.075, 0.075, 0.012, 16); lens.translate(0, -0.265, 0); lens.applyQuaternion(q); lens.translate(x, y - 0.05, z); p.add(lens, 'led');
+  }
+  const fl = o.flowers && o.flowers !== 'none' ? o.flowers : null;
+  if (fl) {
+    // the flower cloud hangs under the cross in the middle
+    const rx = w * 0.3, rz = d * 0.3, cy = h - 0.62;
+    bigBlooms(p, fl, Math.round(Math.min(700, 34 * (rx * rz * 3.2 + (rx + rz) * 1.2))), rx, 0.42, rz, 0, cy, 0, 5, 0.12);
+    for (const x of [-rx * 0.5, rx * 0.5]) for (const z of [-rz * 0.5, rz * 0.5]) p.add(rod([x, cy + 0.2, z], [x, h - s, z], 0.006, 5), blk);
+    // strands of blossom and warm fairy lights falling from it, longest in the middle
+    const R = rng(23), n = Math.round(26 + w * d * 0.35), dots = [];
+    for (let i = 0; i < n; i++) {
+      const a = R() * PI * 2, r = Math.sqrt(R()) * 0.92, x = Math.cos(a) * rx * r, z = Math.sin(a) * rz * r, len = Math.min(h - 2.75, (0.5 + R() * 1.1) * (1.15 - r * 0.6));
+      const y0 = cy - 0.3;
+      p.add(rod([x, y0, z], [x, y0 - len, z], 0.004, 4), 'leaf');
+      if (i % 2) { for (let y = y0 - 0.12; y > y0 - len; y -= 0.16) dots.push([x, y, z]); }
+      else { const cols = FLOWER_SETS[fl] || FLOWER_SETS.white; for (let y = y0 - 0.1; y > y0 - len; y -= 0.13) { const g = rose(0.035 + R() * 0.02); g.rotateX(PI); g.translate(x + (R() - 0.5) * 0.05, y, z + (R() - 0.5) * 0.05); p.add(g, 'flower', null, cols[Math.floor(R() * cols.length)]); } }
+    }
+    fairyDots(p, dots);
+    // garlands along the ring of beams and collars where the towers meet it
+    for (const [x0, z0, x1, z1] of [[-X, -Z, X, -Z], [X, -Z, X, Z], [X, Z, -X, Z], [-X, Z, -X, -Z]]) {
+      const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(3, Math.round(L / 1.1));
+      for (let i = 0; i < k; i++) { const t = (i + 0.5) / k; bigBlooms(p, fl, 9, x1 === x0 ? 0.2 : L / k / 2.1, 0.2, z1 === z0 ? 0.2 : L / k / 2.1, x0 + (x1 - x0) * t, h - 0.02, z0 + (z1 - z0) * t, 40 + i + Math.round(x0 * 3 + z0 * 7), 0.085); }
+    }
+    for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) { bigBlooms(p, fl, 26, 0.38, 0.5, 0.38, x, h - 0.45, z, 71 + Math.round(x + z * 2), 0.1); bigBlooms(p, fl, 20, 0.34, 0.3, 0.34, x, 0.3, z, 90 + Math.round(x * 2 + z), 0.1); }
+  }
+  // sheer drapes tied to each tower
+  if (o.drape && o.drape !== 'none') {
+    const col = COLORS[o.drape] || o.drape;
+    for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) {
+      p.add(T(lathe([[0.3, 0], [1, 0.02], [0.75, 0.3], [0.38, 0.42], [0.55, 0.6], [0.9, 1]], 0.34, h - 0.3, 20), x, 0.05, z), ['dchiffon', col]);
+      p.add(T(torus(0.15, 0.025, 8, 20), x, 0.05 + (h - 0.3) * 0.42, z, PI / 2), finish('gold'));
+    }
+  }
+}
 function decorBuild(p, o) {
   switch (o.model) {
+    case 'dancetruss': danceTrussBuild(p, o); break;
     case 'custom': customBuild(p, o); break;
     case 'drape': drapeBuild(p, o); break;
     case 'drapecol': drapeColBuild(p, o); break;
@@ -1254,6 +1338,7 @@ export function compose(o) {
     case 'garden': add('decor', { model: 'garden', finish: o.finish }); foot = { shape: 'round', w: 2.0, d: 2.0 }; break;
     case 'extra': add('decor', { model: 'extra', style: o.style, color: o.color }); foot = { shape: 'rect', w: o.style === 'cart' ? 1.6 : 1.0, d: 0.9 }; break;
     case 'majlis': add('decor', { model: 'majlis' }); foot = { shape: 'rect', w: 3.0, d: 2.2, cz: 0.3 }; break;
+    case 'dancetruss': add('decor', { model: 'dancetruss', w: o.w, d: o.d, h: o.h, finish: o.finish, lights: o.lights, flowers: o.flowers, drape: o.drape }); foot = { shape: 'rect', w: (o.w || 9) + 0.7, d: (o.d || 9) + 0.7 }; break;
     case 'custom': add('decor', { model: 'custom', parts: o.parts }); foot = { shape: 'rect', w: Math.max(0.3, o.w || 1), d: Math.max(0.3, o.d || 1) }; top = o.h || 0; break;
   }
   return { placements: out, foot, top };

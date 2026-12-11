@@ -307,6 +307,12 @@ export function floorTiles(style) {
     } else if (style === 'led') {
       x.fillStyle = '#0b0b10'; x.fillRect(0, 0, S, S);
       for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const g = x.createRadialGradient(i * 32 + 16, j * 32 + 16, 0, i * 32 + 16, j * 32 + 16, 14); g.addColorStop(0, '#fff6dd'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(i * 32, j * 32, 32, 32); }
+    } else if (style === 'marble') { // white marble slabs with a fine gold inlay between them
+      x.fillStyle = '#f5f2ec'; x.fillRect(0, 0, S, S);
+      const R = rng(11);
+      for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(150,145,138,${0.08 + R() * 0.16})`; x.lineWidth = 0.6 + R() * 2.2; x.beginPath(); let px = R() * S, py = R() * S; x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (R() - 0.5) * 150; py += (R() - 0.3) * 110; x.lineTo(px, py); } x.stroke(); }
+      x.strokeStyle = '#c9a55a'; x.lineWidth = 4;
+      for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 256, 0); x.lineTo(i * 256, S); x.stroke(); x.beginPath(); x.moveTo(0, i * 256); x.lineTo(S, i * 256); x.stroke(); }
     } else if (style === 'wood') {
       return woodTexture('#9a6e46', 4);
     } else {
@@ -346,4 +352,21 @@ export function screenTexture(text, w, h) {
   for (let j = 1; j < rows; j++) { const Y = Math.round(ch * j / rows) + 0.5; x.moveTo(0, Y); x.lineTo(cw, Y); }
   x.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// A round gold monogram for the middle of a dance floor (transparent around it).
+export function monogramTexture(text) {
+  const S = 1024, [c, x] = canvas(S);
+  x.clearRect(0, 0, S, S);
+  const gold = x.createLinearGradient(0, 200, S, 820); gold.addColorStop(0, '#e9cf8f'); gold.addColorStop(0.5, '#b98d3c'); gold.addColorStop(1, '#e6c987');
+  x.strokeStyle = gold; x.fillStyle = gold;
+  x.lineWidth = 10; x.beginPath(); x.arc(S / 2, S / 2, 470, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 3; x.beginPath(); x.arc(S / 2, S / 2, 440, 0, Math.PI * 2); x.stroke();
+  for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; x.save(); x.translate(S / 2 + Math.cos(a) * 455, S / 2 + Math.sin(a) * 455); x.rotate(a); x.beginPath(); x.ellipse(0, 0, 4, 11, 0, 0, Math.PI * 2); x.fill(); x.restore(); } // a leaf wreath
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const t = String(text || '').trim().slice(0, 24);
+  let size = 300; x.font = `italic 500 ${size}px "Cormorant Garamond", Georgia, serif`;
+  while (x.measureText(t).width > 760 && size > 60) { size -= 10; x.font = `italic 500 ${size}px "Cormorant Garamond", Georgia, serif`; }
+  x.fillText(t, S / 2, S / 2 + size * 0.04);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
