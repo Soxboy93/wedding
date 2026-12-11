@@ -185,6 +185,11 @@ export function parseClause(raw) {
     const n = /(\d{1,3})\s*(more\s*)?tables?/.exec(t);
     return [A('add_tables', { number: n ? +n[1] : 1 })];
   }
+  // "remove the piano": a piece I only know by its name in the room
+  if (REMOVE.test(t)) {
+    const what = t.replace(REMOVE, ' ').replace(/\b(the|all|every|any|those|these|that|this|my|our)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (what) return [{ ...A('remove', { value: what }), weak: true }];
+  }
   // "add a chocolate fountain": not something I know by heart. Marked weak: with the AI helper it is looked up and
   // built; without it the closest catalog piece is used.
   const add = /^(?:please\s+)?(?:can you\s+|could you\s+|i\s+(?:want|need|would like|'?d like)\s+(?:to\s+(?:add|have|put)\s+)?|let'?s\s+(?:add|have)\s+)?(?:add|put|place|install|bring|include|set\s*up|create|build|make me|give me)?\s*(.+)$/.exec(t);

@@ -213,11 +213,13 @@ export function customSpec(name, parts) {
     const s = q.shape || q.s; if (!SHAPES.includes(s)) continue;
     const r = { s, a: n(q.a, 0.004, 12, 0.1), b: n(q.b, 0.004, 8, 0.1), c: n(q.c, 0, 12, 0), x: n(q.x, -8, 8), y: n(q.y, 0, 7.5), z: n(q.z, -8, 8), m: String(q.material || q.m || 'matte'), k: String(q.color || q.k || 'white').toLowerCase() };
     for (const k of ['rx', 'ry', 'rz']) { const v = n(q[k], -360, 360); if (v) r[k] = v; }
-    const ex = s === 'torus' ? r.a + r.b : s === 'cylinder' ? Math.max(r.a, r.c) : s === 'box' ? Math.hypot(r.a, r.c || r.a) / 2 : Math.max(r.a, r.c || r.a);
-    const ey = s === 'box' || s === 'cylinder' ? r.b / 2 : s === 'torus' ? r.b : r.b;
-    const tilt = r.rx || r.rz ? Math.max(ex, ey) : 0;
-    x0 = Math.min(x0, r.x - Math.max(ex, tilt)); x1 = Math.max(x1, r.x + Math.max(ex, tilt)); z0 = Math.min(z0, r.z - Math.max(ex, tilt)); z1 = Math.max(z1, r.z + Math.max(ex, tilt));
-    h = Math.max(h, r.y + Math.max(ey, tilt));
+    // half extents of the part, grown for any tilt
+    let hx = s === 'box' ? r.a / 2 : s === 'cylinder' ? Math.max(r.a, r.c) : s === 'torus' ? r.a + r.b : r.a;
+    let hy = s === 'box' || s === 'cylinder' ? r.b / 2 : r.b;
+    let hz = s === 'box' ? (r.c || r.a) / 2 : s === 'cylinder' ? Math.max(r.a, r.c) : s === 'torus' ? r.a + r.b : r.c || r.a;
+    if (r.rx) hy = hz = Math.hypot(hy, hz); if (r.rz) hx = hy = Math.hypot(hx, hy); if (r.ry) hx = hz = Math.hypot(hx, hz);
+    x0 = Math.min(x0, r.x - hx); x1 = Math.max(x1, r.x + hx); z0 = Math.min(z0, r.z - hz); z1 = Math.max(z1, r.z + hz);
+    h = Math.max(h, r.y + hy);
     out.push(r);
   }
   const r2 = (v) => Math.round(v * 100) / 100;

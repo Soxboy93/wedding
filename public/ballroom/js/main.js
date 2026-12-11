@@ -291,7 +291,7 @@ function useCatalogItem(ref, at = null, place = false) {
 }
 // Nudge a newly added piece out of the way of what is already there.
 function findFree(obj) {
-  const rad = (o) => Math.max(o.foot ? o.foot.w : 0.6, o.foot ? o.foot.d : 0.6) / 2;
+  const rad = (o) => Math.max(o.foot ? o.foot.w : 0.6, o.foot ? o.foot.d : 0.6) / 2 + (o.o.dining || o.o.stools > 0 ? 0.75 : 0); // chairs and stools ring their table
   const me = rad(obj), x0 = obj.d.x, z0 = obj.d.z;
   const clash = (x, z) => { for (const o of editor.objs.values()) { if (o === obj || ['dancefloor', 'runway', 'riser', 'kosha'].includes(o.o.model)) continue; if (Math.hypot(o.d.x - x, o.d.z - z) < me + rad(o) + 0.1) return true; } return false; };
   if (!clash(x0, z0)) return;
@@ -1442,12 +1442,13 @@ function relayout(patch) {
 }
 // the catalog piece whose name matches the words best
 function bestMatch(list, words, color) {
-  const toks = String(words || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const STOP = new Set(['and', 'the', 'for', 'with', 'some', 'new', 'big', 'small', 'nice', 'one', 'two', 'our', 'more', 'few', 'near', 'next', 'side', 'sides', 'both', 'room', 'please']);
+  const toks = String(words || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w)).map((w) => w.replace(/s$/, ''));
   let best = null, bs = 0;
   for (const it of list) {
-    const name = (it.name + ' ' + (it.id || '')).toLowerCase();
-    let sc = toks.reduce((a, w) => a + (name.includes(w) ? 2 : 0), 0);
-    if (color && name.includes(color)) sc += 3;
+    const name = ' ' + (it.name + ' ' + (it.id || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    let sc = toks.reduce((a, w) => a + (name.includes(' ' + w) ? 2 : 0), 0); // whole words or their beginnings ("flower" finds "flowers"), not "and" inside "stand"
+    if (color && name.includes(' ' + color)) sc += 3;
     if (sc > bs) { bs = sc; best = it; }
   }
   return best;
@@ -1464,7 +1465,6 @@ function countReply(t) {
   return `${objsOf(t).length} ${tname(t)}.`;
 }
 // ---- putting new pieces somewhere sensible
-const uid = () => Math.random().toString(36).slice(2, 10);
 const probe = (ref, o) => compose(effective({ ref, o }));
 // pieces in the room whose name contains the words ("the chocolate fountain")
 function byName(words) {
@@ -1535,7 +1535,7 @@ function runAction(a) {
       if (t === 'centerpieces') return runAction({ type: 'tables_set', key: 'centerpiece', value: 'none' });
       const list = MODELS_OF[t] ? objsOf(t) : byName(t || a.value);
       if (t === 'stools') { const hi = objsOf('high').filter((o) => o.o.stools > 0), n = list.length + hi.reduce((x, o) => x + o.o.stools, 0); if (hi.length) editor.update(hi.map((o) => o.d.id), { stools: 0 }); if (list.length) editor.remove(list.map((o) => o.d.id)); return n ? `Removed ${n} bar stools.` : 'There are no stools.'; }
-      if (!list.length) return t === 'chairs' ? 'The only chairs are the ones at the dining tables — say e.g. “8 seats per table” to change them.' : `There are no ${tname(t)} to remove.`;
+      if (!list.length) return t === 'chairs' ? 'The only chairs are the ones at the dining tables — say e.g. “8 seats per table” to change them.' : MODELS_OF[t] ? `There are no ${tname(t)} to remove.` : `I could not find “${t || a.value}” in the room.`;
       editor.remove(list.map((o) => o.d.id));
       if (!MODELS_OF[t]) return `Removed ${list.length > 1 ? list.length + ' × ' : 'the '}${nameOf(list[0])}.`;
       if (t === 'drapes') current.layout = { ...(current.layout || {}), draping: 'none' };
@@ -1667,7 +1667,7 @@ function runAction(a) {
       const n = Math.max(1, Math.min(24, Math.round(a.number || 1)));
       const list = spots(a, n, spec.w, spec.d).map((s) => ({ id: uid(), ref: CUSTOM_REF, o: spec, x: s.x, z: s.z, r: s.r, y: 0 }));
       putDown(list, a);
-      return `Built ${n > 1 ? n + ' × ' : ''}${spec.name} — ${spec.w} × ${spec.d} m, ${spec.h} m high${whereText(a)}. Drag to move it; say “make the ${spec.name.toLowerCase()} …” to change it.`;
+      return `Built ${n > 1 ? n + ' × ' : ''}${spec.name} — ${spec.w} × ${spec.d} m, ${spec.h} m high${whereText(a)}.`;
     }
     case 'move': {
       const list = MODELS_OF[t] ? objsOf(t) : byName(t || a.value || a.name);
@@ -1718,6 +1718,7 @@ async function runCommand(text) {
   let { actions, failed } = parse(text);
   const replies = [];
   let ai = null;
+  for (const x of actions) if (x.weak && x.type === 'remove' && byName(x.value).length) x.weak = false; // a piece that is in the room by that name: no need to ask
   // anything I did not fully understand myself, and any "add …" I could only guess at, goes to Claude when it is there
   if ((failed.length || actions.some((x) => x.weak)) && server.on && server.ai) {
     // let Claude read the whole instruction, so the parts it relies on are not done twice
@@ -1750,7 +1751,7 @@ function setCmd(open) {
   cmdState.open = open;
   $('#cmd').hidden = !open; $('#cmdChip').classList.toggle('on', open);
   if (open) {
-    if (!$('#cmdLog').children.length) cmdAdd('bot', `Tell me what to change and I'll do it in the room. For example:<div class="sugg">${['remove all tables', 'apply full blue draping', 'add an 8 by 4 m screen behind the dance floor', 'add screens on both sides', '10 seats per table', 'how many chairs'].map((x) => `<button data-sugg="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
+    if (!$('#cmdLog').children.length) cmdAdd('bot', `Tell me what to change and I'll do it in the room. Ask for anything — if it is not in the catalog I look it up and build it. For example:<div class="sugg">${['remove all tables', 'apply full blue draping', 'add an 8 by 4 m screen behind the dance floor', 'add a chocolate fountain by the entrance', 'put a white grand piano on the stage', '10 seats per table', 'how many chairs'].map((x) => `<button data-sugg="${esc(x)}">${esc(x)}</button>`).join('')}</div>`);
     if (!TOUCH) setTimeout(() => $('#cmdIn').focus(), 30);
   }
 }
