@@ -1641,7 +1641,7 @@ function runAction(a) {
       if (!Object.keys(patch).length) return null;
       editor.update([df.d.id], patch);
       const tr = objsOf('truss')[0]; if (tr && (patch.w || patch.d)) editor.update([tr.d.id], { w: df.o.w + 1, d: df.o.d + 1 }); editor.settle([...editor.objs.keys()]);
-      return `Dance floor is now ${df.o.w} × ${df.o.d} m (${nice(df.o.style || 'whitegloss')}). Say “auto layout” to re-space the tables around it.`;
+      return patch.w || patch.d ? `Dance floor is now ${df.o.w} × ${df.o.d} m (${nice(df.o.style || 'whitegloss')}). Say “auto layout” to re-space the tables around it.` : `Dance floor changed to ${nice(df.o.style || 'whitegloss')}${patch.monogram ? ` with a gold “${patch.monogram}” monogram` : ''}.`;
     }
     case 'add_part': {
       const map = { cake: ['cake', { cake: true }], dj: ['dj', { dj: true }], buffet: ['buffet', { buffet: true }], easel: ['easel', { easel: true }], columns: ['column', { columns: true }], uplights: ['uplight', { uplights: true }] };

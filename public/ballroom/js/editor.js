@@ -189,7 +189,7 @@ export class Editor {
     if (o.model === 'dancetruss' && o.lights !== 'off') {
       // the beams of the moving heads, and the pool of light they make on the floor (evening and dance lighting only)
       const col = new THREE.Color(o.beam || '#ffe2b0'), show = this.v.mood && this.v.mood !== 'bright';
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.055, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.04, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
       for (const [x, y, z] of trussHeads(o)) {
         const from = new THREE.Vector3(x, y - 0.3, z), to = new THREE.Vector3(x * 0.35, 0.04, z * 0.35), L = from.distanceTo(to);
         const g = new THREE.CylinderGeometry(0.07, 0.75, L, 20, 1, true); g.translate(0, -L / 2, 0);

@@ -358,15 +358,15 @@ export function screenTexture(text, w, h) {
 export function monogramTexture(text) {
   const S = 1024, [c, x] = canvas(S);
   x.clearRect(0, 0, S, S);
-  const gold = x.createLinearGradient(0, 200, S, 820); gold.addColorStop(0, '#e9cf8f'); gold.addColorStop(0.5, '#b98d3c'); gold.addColorStop(1, '#e6c987');
+  const gold = x.createLinearGradient(0, 200, S, 820); gold.addColorStop(0, '#b8913f'); gold.addColorStop(0.5, '#8a6420'); gold.addColorStop(1, '#b58b38');
   x.strokeStyle = gold; x.fillStyle = gold;
-  x.lineWidth = 10; x.beginPath(); x.arc(S / 2, S / 2, 470, 0, Math.PI * 2); x.stroke();
-  x.lineWidth = 3; x.beginPath(); x.arc(S / 2, S / 2, 440, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 14; x.beginPath(); x.arc(S / 2, S / 2, 470, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 5; x.beginPath(); x.arc(S / 2, S / 2, 440, 0, Math.PI * 2); x.stroke();
   for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; x.save(); x.translate(S / 2 + Math.cos(a) * 455, S / 2 + Math.sin(a) * 455); x.rotate(a); x.beginPath(); x.ellipse(0, 0, 4, 11, 0, 0, Math.PI * 2); x.fill(); x.restore(); } // a leaf wreath
   x.textAlign = 'center'; x.textBaseline = 'middle';
   const t = String(text || '').trim().slice(0, 24);
-  let size = 300; x.font = `italic 500 ${size}px "Cormorant Garamond", Georgia, serif`;
-  while (x.measureText(t).width > 760 && size > 60) { size -= 10; x.font = `italic 500 ${size}px "Cormorant Garamond", Georgia, serif`; }
+  let size = 300; x.font = `italic 700 ${size}px "Cormorant Garamond", Georgia, serif`;
+  while (x.measureText(t).width > 760 && size > 60) { size -= 10; x.font = `italic 700 ${size}px "Cormorant Garamond", Georgia, serif`; }
   x.fillText(t, S / 2, S / 2 + size * 0.04);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
