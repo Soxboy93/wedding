@@ -199,6 +199,30 @@ export const DECOR = [
 for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: `piece-${d.id.slice(2)}.jpg` }); // rendered from the 3D models
 
 export const byId = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
+// A piece built to order from a description (the command box asks Claude for it). It is not a catalog card:
+// each placed copy carries its own name and parts.
+export const CUSTOM_REF = 'd-custom';
+byId[CUSTOM_REF] = { id: CUSTOM_REF, cat: 'decor', page: null, photo: null, name: 'Made-to-order piece', opts: { model: 'custom', parts: [], w: 1, d: 1, h: 1 } };
+const SHAPES = ['box', 'cylinder', 'sphere', 'torus', 'flowers'];
+// Tidy a list of parts that came from outside (sizes clamped, short keys) and measure the piece.
+export function customSpec(name, parts) {
+  const n = (v, lo, hi, d = 0) => { v = Number(v); return Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v)) * 1000) / 1000 : d; };
+  const out = [];
+  let x0 = 0, x1 = 0, z0 = 0, z1 = 0, h = 0;
+  for (const q of (Array.isArray(parts) ? parts : []).slice(0, 90)) {
+    const s = q.shape || q.s; if (!SHAPES.includes(s)) continue;
+    const r = { s, a: n(q.a, 0.004, 12, 0.1), b: n(q.b, 0.004, 8, 0.1), c: n(q.c, 0, 12, 0), x: n(q.x, -8, 8), y: n(q.y, 0, 7.5), z: n(q.z, -8, 8), m: String(q.material || q.m || 'matte'), k: String(q.color || q.k || 'white').toLowerCase() };
+    for (const k of ['rx', 'ry', 'rz']) { const v = n(q[k], -360, 360); if (v) r[k] = v; }
+    const ex = s === 'torus' ? r.a + r.b : s === 'cylinder' ? Math.max(r.a, r.c) : s === 'box' ? Math.hypot(r.a, r.c || r.a) / 2 : Math.max(r.a, r.c || r.a);
+    const ey = s === 'box' || s === 'cylinder' ? r.b / 2 : s === 'torus' ? r.b : r.b;
+    const tilt = r.rx || r.rz ? Math.max(ex, ey) : 0;
+    x0 = Math.min(x0, r.x - Math.max(ex, tilt)); x1 = Math.max(x1, r.x + Math.max(ex, tilt)); z0 = Math.min(z0, r.z - Math.max(ex, tilt)); z1 = Math.max(z1, r.z + Math.max(ex, tilt));
+    h = Math.max(h, r.y + Math.max(ey, tilt));
+    out.push(r);
+  }
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { name: String(name || 'Made-to-order piece').slice(0, 60), parts: out, w: r2(Math.max(0.3, 2 * Math.max(-x0, x1))), d: r2(Math.max(0.3, 2 * Math.max(-z0, z1))), h: r2(h) };
+}
 export const CHAIRS = ITEMS.filter((x) => x.cat === 'chairs');
 export const CHARGERS = ITEMS.filter((x) => x.cat === 'plates');
 export const GLASSES = ITEMS.filter((x) => x.cat === 'glass');

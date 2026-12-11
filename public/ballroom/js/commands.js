@@ -39,7 +39,7 @@ export const TARGETS = [
 ];
 export function targetIn(t) { for (const [k, re] of TARGETS) if (re.test(t)) return k; return null; }
 
-const A = (type, f = {}) => ({ type, target: null, key: null, value: null, color: null, style: null, style2: null, place: null, width: null, height: null, number: null, ...f });
+const A = (type, f = {}) => ({ type, ref: null, name: null, x: null, z: null, target: null, key: null, value: null, color: null, style: null, style2: null, place: null, width: null, height: null, number: null, ...f });
 const NUM = '(\\d+(?:\\.\\d+)?)';
 const REMOVE = /^(remove|delete|clear|take\s+(out|away)|get\s+rid\s+of|hide|drop|lose|no\s+more|without)\b|^no\s+/;
 const ADDV = /\b(add|put|place|install|want|need|give|bring|include|set\s*up|create|i'?d\s+like)\b/;
@@ -184,6 +184,20 @@ export function parseClause(raw) {
   if (target && ADDV.test(t) && target === 'tables') {
     const n = /(\d{1,3})\s*(more\s*)?tables?/.exec(t);
     return [A('add_tables', { number: n ? +n[1] : 1 })];
+  }
+  // "add a chocolate fountain": not something I know by heart. Marked weak: with the AI helper it is looked up and
+  // built; without it the closest catalog piece is used.
+  const add = /^(?:please\s+)?(?:can you\s+|could you\s+|i\s+(?:want|need|would like|'?d like)\s+(?:to\s+(?:add|have|put)\s+)?|let'?s\s+(?:add|have)\s+)?(?:add|put|place|install|bring|include|set\s*up|create|build|make me|give me)?\s*(.+)$/.exec(t);
+  if (ADDV.test(t) || /^(build|make me)\b/.test(t)) {
+    let what = (add ? add[1] : t).replace(/^(a|an|the|some)\s+/, '').trim();
+    const n = /^(\d{1,2})\s+/.exec(what); if (n) what = what.slice(n[0].length);
+    const PL = [['stage_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+stage\b/], ['entrance_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+(entrance|doors?)\b/], ['dance_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+dance\s*floor\b/],
+      ['stage', /\bon\s+(the\s+)?stage\b/], ['stage_left', /\b(next\s+to|near|beside|by|left\s+of)\s+the\s+stage\b/], ['dance', /\b(on|in\s+the\s+middle\s+of)\s+the\s+dance\s*floor\b/], ['dance_edge', /\b(next\s+to|near|beside|by)\s+the\s+dance\s*floor\b/],
+      ['entrance', /\b(at|by|near|next\s+to|beside)\s+the\s+(entrance|doors?|foyer)\b/], ['corners', /\bin\s+(the|each|every|all)\s+(four\s+)?corners?\b/], ['kosha', /\b(next\s+to|near|beside|by)\s+the\s+kosha\b/], ['center', /\bin\s+the\s+(middle|cent(er|re))(\s+of\s+the\s+room)?\b/],
+      ['left', /\b(on|along|against)\s+the\s+left(\s+(wall|side))?\b/], ['right', /\b(on|along|against)\s+the\s+right(\s+(wall|side))?\b/], ['back', /\b(on|along|against|at)\s+the\s+back(\s+wall)?\b/]];
+    let place = null;
+    for (const [k, re] of PL) if (re.test(what)) { place = k; what = what.replace(re, ' ').replace(/\s+/g, ' ').trim(); break; }
+    if (what) return [{ ...A('add_item', { value: what, number: n ? +n[1] : place && /_sides$/.test(place) ? 2 : place === 'corners' ? 4 : 1, place }), weak: true }];
   }
   return null;
 }

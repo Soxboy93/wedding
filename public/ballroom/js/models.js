@@ -900,8 +900,36 @@ function ceilDrapeBuild(p, o) {
   for (const [bw, bd, x, z] of [[w, 0.08, 0, -d / 2], [w, 0.08, 0, d / 2], [0.08, d, -w / 2, 0], [0.08, d, w / 2, 0]]) p.add(T(new THREE.PlaneGeometry(bw, bd), x, 0.02, z, -PI / 2), ['planmark', '#f6e7c8']);
 }
 // ---------------------------------------------------------------- decor & extras
+
+// ---------------------------------------------------------------- made-to-order pieces
+// Anything the catalog does not have is described as a list of simple solids (see customSpec in catalog.js):
+// {s: shape, a, b, c: sizes in metres, x, y, z: centre, rx, ry, rz: degrees, m: material, k: colour}.
+const CUSTOM_MAT = {
+  matte: 'matte', gloss: 'lacquer', plastic: 'plastic', ceramic: 'ceramic', velvet: 'velvet', satin: 'satin', tinted_glass: 'tintglass',
+  gold: 'gold', silver: 'silver', chrome: 'chrome', mirror: 'mirror', copper: 'copper', champagne_metal: 'champagne', black_iron: 'iron',
+  glass: 'glass', acrylic: 'acrylic', crystal: 'crystal', dark_wood: 'walnut', light_wood: 'oak', marble: 'marble', pearl: 'pearl',
+  glow: 'led', flame: 'flame', candle_wax: 'wax', leaves: 'foliage', chocolate: 'lacquer', water: 'tintglass',
+};
+const TINTED = new Set(['matte', 'gloss', 'plastic', 'ceramic', 'velvet', 'satin', 'tinted_glass', 'chocolate', 'water']);
+function customBuild(p, o) {
+  const D = PI / 180;
+  (o.parts || []).forEach((q, i) => {
+    const a = Math.max(0.004, q.a || 0.1), b = Math.max(0.004, q.b || 0.1), c = Math.max(0, q.c ?? a);
+    const rx = (q.rx || 0) * D, ry = (q.ry || 0) * D, rz = (q.rz || 0) * D;
+    if (q.s === 'flowers') { bouquet(p, FLOWER_SETS[q.k] ? q.k : 'white', Math.min(260, Math.max(12, Math.round(a * b * Math.max(c, 0.05) * 900 + (a + b + c) * 60))), a, b, Math.max(c, 0.03), q.x || 0, q.y || 0, q.z || 0, i + 7, true, false); return; }
+    let g;
+    if (q.s === 'box') g = box(a, b, Math.max(0.004, c), Math.min(a, b, c || a) > 0.12 ? 0.012 : 0);
+    else if (q.s === 'cylinder') g = cyl(a, c, b, 32);
+    else if (q.s === 'sphere') { g = sphere(1, 24, 16); g.scale(a, b, Math.max(0.004, c)); }
+    else if (q.s === 'torus') { g = torus(a, Math.min(b, a), 10, 40); g.rotateX(PI / 2); }
+    else return;
+    const col = q.m === 'chocolate' ? '#4a2a18' : q.m === 'water' ? '#9fd0e8' : (COLORS[q.k] || (/^#[0-9a-f]{6}$/i.test(q.k || '') ? q.k : '#f3efe7'));
+    p.add(T(g, q.x || 0, q.y || 0, q.z || 0, rx, ry, rz), [CUSTOM_MAT[q.m] || 'matte', TINTED.has(q.m) || !CUSTOM_MAT[q.m] ? col : null]);
+  });
+}
 function decorBuild(p, o) {
   switch (o.model) {
+    case 'custom': customBuild(p, o); break;
     case 'drape': drapeBuild(p, o); break;
     case 'drapecol': drapeColBuild(p, o); break;
     case 'ceildrape': ceilDrapeBuild(p, o); break;
@@ -1226,6 +1254,7 @@ export function compose(o) {
     case 'garden': add('decor', { model: 'garden', finish: o.finish }); foot = { shape: 'round', w: 2.0, d: 2.0 }; break;
     case 'extra': add('decor', { model: 'extra', style: o.style, color: o.color }); foot = { shape: 'rect', w: o.style === 'cart' ? 1.6 : 1.0, d: 0.9 }; break;
     case 'majlis': add('decor', { model: 'majlis' }); foot = { shape: 'rect', w: 3.0, d: 2.2, cz: 0.3 }; break;
+    case 'custom': add('decor', { model: 'custom', parts: o.parts }); foot = { shape: 'rect', w: Math.max(0.3, o.w || 1), d: Math.max(0.3, o.d || 1) }; top = o.h || 0; break;
   }
   return { placements: out, foot, top };
 }

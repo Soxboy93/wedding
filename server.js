@@ -7,7 +7,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const seed = require('./seed');
-const { extractMenu, compareMenus, designerCommand, setKey, checkKey } = require('./analysis');
+const { extractMenu, compareMenus, designerCommand, setCatalog, setKey, checkKey } = require('./analysis');
+// The designer's furniture catalog (a browser module) as a short text list, so the command box's AI can pick pieces from it.
+import('data:text/javascript;base64,' + fs.readFileSync(path.join(__dirname, 'public', 'ballroom', 'js', 'catalog.js')).toString('base64')).then((m) => {
+  const cats = new Map();
+  for (const it of m.ITEMS) { if (['plates', 'glass'].includes(it.cat)) continue; if (!cats.has(it.cat)) cats.set(it.cat, []); cats.get(it.cat).push(`${it.id} ${it.name}`); }
+  setCatalog([...cats].map(([c, list]) => `[${(m.CATEGORIES.find((x) => x.id === c) || { name: c }).name}]\n${list.join('\n')}`).join('\n'));
+}).catch((e) => console.error('catalog for the designer AI:', e && e.message));
 
 const PORT = Number(process.env.PORT || 8790);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -33,6 +39,7 @@ function writeJSON(n, obj) {
   fs.renameSync(tmp, file(n));
 }
 const id = () => crypto.randomBytes(6).toString('hex');
+const commandJobs = new Map(); // designer command-box requests being worked on
 
 let db = readJSON('db.json', null);
 if (!db) { db = seed.initialState(id); writeJSON('db.json', db); }
@@ -449,8 +456,20 @@ async function handle(req, res) {
       if (!aiKey) return send(res, 400, { error: 'No AI key is set up.' });
       const b = await readJSONBody(req), text = String(b.text || '').trim();
       if (!text || text.length > 1000) return send(res, 400, { error: 'Say what to change in a sentence or two.' });
-      try { return send(res, 200, await designerCommand({ text, room: String(b.room || '') })); }
-      catch (e) { console.error('designer command:', e && e.message); return send(res, 502, { error: 'The AI could not answer just now. Try simpler words, or try again.' }); }
+      // Looking something up and building it can take longer than a web request should stay open: the browser gets a job id and asks again.
+      const id = crypto.randomBytes(9).toString('hex'), job = { status: 'working', at: Date.now() };
+      for (const [k, j] of commandJobs) if (Date.now() - j.at > 15 * 60e3) commandJobs.delete(k);
+      if ([...commandJobs.values()].filter((j) => j.status === 'working').length >= 4) return send(res, 429, { error: 'I am still working on your earlier requests. Give me a moment.' });
+      commandJobs.set(id, job);
+      designerCommand({ text, room: String(b.room || '') })
+        .then((r) => { job.status = 'done'; job.result = r; })
+        .catch((e) => { console.error('designer command:', e && e.message); job.status = 'error'; job.error = 'The AI could not answer just now. Try again, or say it in simpler words.'; });
+      return send(res, 202, { job: id });
+    }
+    if (p === '/api/ballroom-command' && req.method === 'GET') {
+      const job = commandJobs.get(String(url.searchParams.get('job') || ''));
+      if (!job) return send(res, 404, { error: 'That request is gone. Please ask again.' });
+      return send(res, 200, job.status === 'done' ? { status: 'done', ...job.result } : { status: job.status, error: job.error });
     }
     if (p === '/api/aikey' && req.method === 'POST') {
       const key = String((await readJSONBody(req)).key || '').trim();

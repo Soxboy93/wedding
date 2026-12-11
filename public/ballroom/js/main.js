@@ -4,10 +4,10 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { Viewer } from './scene.js';
 import { Editor, effective, isDining } from './editor.js';
-import { ITEMS, CATEGORIES, byId, CHAIRS, CHARGERS, GLASSES, KOSHA_SOFAS, COLORS } from './catalog.js';
-import { SECTIONS, X0, Z0 } from './room.js';
+import { ITEMS, CATEGORIES, byId, CHAIRS, CHARGERS, GLASSES, KOSHA_SOFAS, COLORS, CUSTOM_REF, customSpec } from './catalog.js';
+import { SECTIONS, X0, Z0, STAGE } from './room.js';
 import { CARPETS, FLOWER_SETS } from './textures.js';
-import { defaultSeats, tableSize, STOOL_DEFAULT } from './models.js';
+import { defaultSeats, tableSize, STOOL_DEFAULT, compose } from './models.js';
 import { store, FRAMED } from './store.js';
 import { createGallery } from './gallery.js';
 import { parse, EXAMPLES } from './commands.js';
@@ -63,7 +63,7 @@ modal.addEventListener('click', (e) => { if (e.target === modal || e.target.clos
 // ---------------------------------------------------------------- the 3D view and the editor
 const viewer = new Viewer($('#view'));
 const editor = new Editor(viewer);
-window.ballroom = { viewer, editor };
+window.ballroom = { viewer, editor, run: (a) => runAction(a) };
 
 // ---------------------------------------------------------------- storage: this device + the planner server
 const LS_DESIGNS = 'ballroom:designs', LS_CUR = 'ballroom:current';
@@ -599,13 +599,15 @@ function fieldHtml(f, o) {
 }
 const PICK_LISTS = {};
 // a cocktail-height table (not a dining set): it can carry its own bar stools
+// what a placed piece is called: a made-to-order piece carries its own name
+const nameOf = (x) => (x.o && x.o.model === 'custom' && x.o.name) || (byId[x.d.ref] || { name: 'Item' }).name;
 const isHighTable = (x) => x.o.model === 'table' && !x.o.dining && (x.o.h || 0.76) > 0.9;
 const STOOL_FIELD = F.pick('stool', 'Stool style', STOOLS);
 function renderProps() {
   const el = $('#propsBody');
   const sel = editor.selected();
   if (!current) { el.innerHTML = ''; return; }
-  $('#propsTitle').textContent = !sel.length ? 'Your design' : sel.length > 1 ? `${sel.length} pieces` : (byId[sel[0].d.ref] || { name: 'Item' }).name;
+  $('#propsTitle').textContent = !sel.length ? 'Your design' : sel.length > 1 ? `${sel.length} pieces` : nameOf(sel[0]);
   if (!sel.length) return renderOverview(el);
   const first = sel[0], o = first.o, it = byId[first.d.ref] || { name: 'Item' };
   const multi = sel.length > 1;
@@ -620,7 +622,7 @@ function renderProps() {
   } else {
     const url = photoUrl(it);
     if (url) h += `<img class="photo" src="${url}" alt="" data-zoom="${url}">`;
-    h += `<h2>${esc(it.name)}</h2><p class="sub">${it.page ? `We Plan catalog · page ${it.page} · ref ${esc(it.id)}` : 'Venue piece'}</p>`;
+    h += `<h2>${esc(nameOf(first))}</h2><p class="sub">${it.page ? `We Plan catalog · page ${it.page} · ref ${esc(it.id)}` : o.model === 'custom' ? `Made to order from your description · ${o.w} × ${o.d} m, ${o.h} m high` : 'Venue piece'}</p>`;
     if (it.page) h += `<div class="btns" style="margin:-2px 0 6px"><button class="b" data-act2="swap">Swap for another style…</button></div>`;
     pos += `<h3>Position</h3>`;
     pos += `<div class="row"><label>From west wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="x" value="${r2(first.d.x - X0)}"> <span class="muted">m</span></div></div>`;
@@ -812,7 +814,7 @@ function renderStatus() {
   if (!current) return;
   const s = editor.stats(), g = guestTotal();
   const pills = [`<span class="pill"><b>${s.tables}</b> tables${s.high ? ` + <b>${s.high}</b> high` : ''}</span>`, `<span class="pill ${g && s.seats < g ? 'warn' : ''}"><b>${s.seats}</b> seats${g ? ` for <b>${g}</b> guests` : ''}</span>`];
-  if (editor.sel.size === 1) pills.push(`<span class="pill sel">${esc((byId[editor.selected()[0].d.ref] || { name: 'Item' }).name)}</span>`);
+  if (editor.sel.size === 1) pills.push(`<span class="pill sel">${esc(nameOf(editor.selected()[0]))}</span>`);
   else if (editor.sel.size) pills.push(`<span class="pill sel"><b>${editor.sel.size}</b> selected</span>`);
   pills.push(`<span class="pill">${esc((SECTIONS[current.room.section] || SECTIONS.all).name)}</span>`);
   $('#status').innerHTML = pills.join('');
@@ -899,7 +901,7 @@ function renderSelbar() {
   const sel = editor.selected(), bar = $('#selbar');
   bar.hidden = !sel.length || viewer.walk.on;
   if (bar.hidden) return;
-  $('#selName').textContent = sel.length > 1 ? `${sel.length} pieces` : (byId[sel[0].d.ref] || { name: 'Item' }).name;
+  $('#selName').textContent = sel.length > 1 ? `${sel.length} pieces` : nameOf(sel[0]);
   $('[data-sel="multi"]', bar).classList.toggle('on', multiPick);
 }
 $('#selbar').addEventListener('click', (e) => {
@@ -1202,7 +1204,7 @@ function survey() {
   const other = sec('Other decor');
   const known = new Set(['dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
   const od = new Map();
-  for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = (byId[o.d.ref] || { name: o.o.model }).name; od.set(k, (od.get(k) || 0) + 1); }
+  for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = nameOf(o) + (o.o.model === 'custom' ? ' (made to order)' : ''); od.set(k, (od.get(k) || 0) + 1); }
   for (const o of objs) if (o.o.model === 'table' && !o.o.dining && !(o.o.stools > 0)) { const k = (byId[o.d.ref] || { name: 'Table' }).name; od.set(k, (od.get(k) || 0) + 1); }
   for (const [k, n] of [...od].sort()) other(k, n, 'pcs');
   return S.filter((g) => g.rows.length);
@@ -1410,7 +1412,7 @@ const MODELS_OF = {
   screens: (o) => o.o.model === 'ledscreen', uplights: (o) => o.o.model === 'uplight', dance: (o) => o.o.model === 'dancefloor', kosha: (o) => o.o.model === 'kosha',
   runway: (o) => o.o.model === 'runway', columns: (o) => o.o.model === 'column', cake: (o) => o.o.model === 'cake', dj: (o) => o.o.model === 'dj', buffet: (o) => o.o.model === 'buffet',
   easel: (o) => o.o.model === 'easel', arch: (o) => o.o.model === 'arch', flowerwall: (o) => o.o.model === 'flowerwall', trees: (o) => o.o.model === 'tree', candles: (o) => o.o.model === 'candles',
-  speakers: (o) => o.o.model === 'speaker', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
+  speakers: (o) => o.o.model === 'speaker', custom: (o) => o.o.model === 'custom', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
 };
 const TARGET_NAME = { tables: 'dining tables', high: 'high tables', walldrape: 'wall drapes', ceildrape: 'ceiling drapes', dance: 'dance floor', screens: 'screens', all: 'pieces' };
 const tname = (t) => TARGET_NAME[t] || t;
@@ -1432,7 +1434,7 @@ function relayout(patch) {
   const p = layoutParams(patch);
   current.layout = p;
   // screens added by hand (not by Auto layout) stay where they are
-  const keep = !p.screens || p.screens === 'none' ? objsOf('screens').map((o) => JSON.parse(JSON.stringify(o.d))) : [];
+  const keep = [...(!p.screens || p.screens === 'none' ? objsOf('screens') : []), ...objsOf('custom')].map((o) => JSON.parse(JSON.stringify(o.d)));
   const r = editor.applyLayout(p);
   if (keep.length) { editor.addItems(keep); editor.undoStack.splice(-1, 1); }
   setMood(current.mood || 'reception', false);
@@ -1461,6 +1463,55 @@ function countReply(t) {
   if (t === 'all') return `${editor.objs.size} pieces in the room: ${st.tables} dining tables, ${st.high} high tables, ${st.seats} seats.`;
   return `${objsOf(t).length} ${tname(t)}.`;
 }
+// ---- putting new pieces somewhere sensible
+const uid = () => Math.random().toString(36).slice(2, 10);
+const probe = (ref, o) => compose(effective({ ref, o }));
+// pieces in the room whose name contains the words ("the chocolate fountain")
+function byName(words) {
+  const toks = String(words || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !['the', 'all', 'and'].includes(w));
+  if (!toks.length) return [];
+  const sc = (o) => { const nm = nameOf(o).toLowerCase(); return toks.reduce((n, w) => n + (nm.includes(w) || nm.includes(w.replace(/s$/, '')) ? 1 : 0), 0); };
+  const all = [...editor.objs.values()].map((o) => [o, sc(o)]).filter((x) => x[1] > 0), best = Math.max(0, ...all.map((x) => x[1]));
+  return all.filter((x) => x[1] === best).map((x) => x[0]);
+}
+const PLACE_TEXT = { stage: ' on the stage', stage_left: ' left of the stage', stage_right: ' right of the stage', stage_sides: ' either side of the stage', dance: ' on the dance floor', dance_sides: ' either side of the dance floor', dance_edge: ' at the edge of the dance floor', entrance: ' by the entrance', entrance_sides: ' either side of the entrance', center: ' in the middle of the room', left: ' along the left wall', right: ' along the right wall', back: ' along the back wall', corners: ' in the corners', kosha: ' beside the kosha', kosha_sides: ' either side of the kosha' };
+const whereText = (a) => (a.x != null && a.z != null ? '' : PLACE_TEXT[a.place] || '');
+// n spots for a piece w × d metres. a.place is a named spot; a.x / a.z (metres from the room centre, +x east, +z towards the stage) win when given.
+function spots(a, n, w, d) {
+  const b = viewer.room.bounds, cx = (b.x0 + b.x1) / 2, N = Z0, S = -Z0;
+  const hasStage = current.room.stage !== false && STAGE.x0 < b.x1 && STAGE.x1 > b.x0, sx = (STAGE.x0 + STAGE.x1) / 2;
+  const df = objsOf('dance')[0], ko = objsOf('kosha')[0];
+  const gap = w + Math.max(0.4, w * 0.25);
+  const row = (x, z, r, alongZ = false) => Array.from({ length: n }, (_, i) => { const k = (i - (n - 1) / 2) * (alongZ ? d + 0.5 : gap); return { x: alongZ ? x : x + k, z: alongZ ? z + k : z, r }; });
+  const pairs = (x, z, off, r) => Array.from({ length: n }, (_, i) => { const side = i % 2 ? 1 : -1, step = Math.floor(i / 2); return { x: x + side * (off + step * gap), z, r }; });
+  if (a.x != null && a.z != null) return row(Math.min(b.x1 - w / 2, Math.max(b.x0 + w / 2, a.x)), Math.min(S - d / 2 + (hasStage ? STAGE.recess : 0), Math.max(N + d / 2, a.z)), a.z > 4 ? Math.PI : 0);
+  const stageFront = S - (hasStage ? STAGE.out : 0) - d / 2 - 0.6;
+  switch (a.place) {
+    case 'stage': return hasStage ? row(sx, S + (STAGE.recess - STAGE.out) / 2, Math.PI) : row(cx, S - d / 2 - 0.4, Math.PI);
+    case 'stage_left': return row((hasStage ? STAGE.x0 : cx - 4) - w / 2 - 1, S - d / 2 - 0.6, Math.PI);
+    case 'stage_right': return row((hasStage ? STAGE.x1 : cx + 4) + w / 2 + 1, S - d / 2 - 0.6, Math.PI);
+    case 'stage_sides': return pairs(hasStage ? sx : cx, S - d / 2 - 0.6, (hasStage ? (STAGE.x1 - STAGE.x0) / 2 : 4) + w / 2 + 1, Math.PI);
+    case 'dance': return df ? row(df.d.x, df.d.z, Math.PI) : row(cx, 0, Math.PI);
+    case 'dance_edge': return df ? row(df.d.x, df.d.z - df.o.d / 2 - d / 2 - 0.4, Math.PI) : row(cx, 0, Math.PI);
+    case 'dance_sides': return pairs(df ? df.d.x : cx, df ? df.d.z : 0, (df ? df.o.w / 2 : 4) + w / 2 + 0.6, Math.PI);
+    case 'entrance': return row(cx, N + d / 2 + 1.6, 0);
+    case 'entrance_sides': return pairs(cx, N + d / 2 + 1.2, 1.6 + w / 2, 0);
+    case 'left': return row(b.x0 + d / 2 + 0.5, 0, Math.PI / 2, true);
+    case 'right': return row(b.x1 - d / 2 - 0.5, 0, -Math.PI / 2, true);
+    case 'back': return row(cx, N + d / 2 + 0.5, 0);
+    case 'corners': { const m = Math.max(w, d) / 2 + 0.6, c = [[b.x0 + m, S - m, Math.PI * 0.75], [b.x1 - m, S - m, -Math.PI * 0.75], [b.x0 + m, N + m, Math.PI / 4], [b.x1 - m, N + m, -Math.PI / 4]]; return Array.from({ length: n }, (_, i) => ({ x: c[i % 4][0], z: c[i % 4][1], r: c[i % 4][2] })); }
+    case 'kosha': return ko ? row(ko.d.x + (ko.o.w || 8) / 2 + w / 2 + 0.6, ko.d.z, ko.d.r || Math.PI) : row(sx + 3, stageFront, Math.PI);
+    case 'kosha_sides': return ko ? pairs(ko.d.x, ko.d.z, (ko.o.w || 8) / 2 + w / 2 + 0.6, ko.d.r || Math.PI) : pairs(sx, stageFront, 4, Math.PI);
+    case 'center': return row(cx, 0, Math.PI);
+    default: return row(cx + (b.x1 - b.x0) * 0.28, N + d / 2 + 2.2, 0); // a clear patch near the foyer side; the piece is then nudged to free floor
+  }
+}
+function putDown(list, a) {
+  editor.addItems(list);
+  if (!['stage', 'dance'].includes(a.place)) for (const d of list) findFree(editor.objs.get(d.id));
+  editor.select(list.map((d) => d.id));
+  editor.emit('change', {});
+}
 // Carry out one action; returns a sentence saying what happened.
 function runAction(a) {
   const t = a.target;
@@ -1482,10 +1533,11 @@ function runAction(a) {
     case 'select': { const ids = objsOf(t).map((o) => o.d.id); editor.select(ids); return ids.length ? `${ids.length} ${tname(t)} selected — drag one to move them all.` : `There are no ${tname(t)}.`; }
     case 'remove': {
       if (t === 'centerpieces') return runAction({ type: 'tables_set', key: 'centerpiece', value: 'none' });
-      const list = objsOf(t);
+      const list = MODELS_OF[t] ? objsOf(t) : byName(t || a.value);
       if (t === 'stools') { const hi = objsOf('high').filter((o) => o.o.stools > 0), n = list.length + hi.reduce((x, o) => x + o.o.stools, 0); if (hi.length) editor.update(hi.map((o) => o.d.id), { stools: 0 }); if (list.length) editor.remove(list.map((o) => o.d.id)); return n ? `Removed ${n} bar stools.` : 'There are no stools.'; }
       if (!list.length) return t === 'chairs' ? 'The only chairs are the ones at the dining tables — say e.g. “8 seats per table” to change them.' : `There are no ${tname(t)} to remove.`;
       editor.remove(list.map((o) => o.d.id));
+      if (!MODELS_OF[t]) return `Removed ${list.length > 1 ? list.length + ' × ' : 'the '}${nameOf(list[0])}.`;
       if (t === 'drapes') current.layout = { ...(current.layout || {}), draping: 'none' };
       return `Removed ${list.length} ${tname(t)}.`;
     }
@@ -1590,9 +1642,41 @@ function runAction(a) {
     case 'add_part': {
       const map = { cake: ['cake', { cake: true }], dj: ['dj', { dj: true }], buffet: ['buffet', { buffet: true }], easel: ['easel', { easel: true }], columns: ['column', { columns: true }], uplights: ['uplight', { uplights: true }] };
       if (t === 'runway') return relayout({ runway: true });
-      const m = map[t]; if (!m) return null;
+      const m = map[t]; if (!m) return runAction({ ...a, type: 'add_item', value: t });
       const fresh = applyPart([m[0]], m[1]);
       return fresh.length ? `Added ${fresh.length > 1 ? fresh.length + ' ' : ''}${tname(t)}.` : `There is no room for ${tname(t)} in this layout${t === 'columns' ? ' (flower columns line the runway)' : ''}.`;
+    }
+    case 'add_item': {
+      const placeable = (x) => x && !['plates', 'glass'].includes(x.cat) && x.id !== CUSTOM_REF;
+      const it = placeable(byId[a.ref]) ? byId[a.ref] : bestMatch(ITEMS.filter(placeable), a.value || a.name || t, a.color);
+      if (!it) return `There is nothing like “${a.value || a.name || t || 'that'}” in the catalog${server.on && server.ai ? '' : ' — sign in on the wedding site and I can build it for you'}.`;
+      const n = Math.max(1, Math.min(40, Math.round(a.number || 1)));
+      const { foot } = probe(it.id, {});
+      const list = spots(a, n, foot.w, foot.d).map((s) => ({ id: uid(), ref: it.id, o: {}, x: s.x, z: s.z, r: s.r, y: 0, ...(it.cat === 'dining' ? { n: editor.nextTableNumber() } : {}) }));
+      putDown(list, a);
+      return `Added ${n > 1 ? n + ' × ' : ''}${it.name}${it.page ? ` (catalog p.${it.page})` : ''}${whereText(a)}.`;
+    }
+    case 'create': {
+      const spec = customSpec(a.name || a.value, a.parts);
+      if (!spec.parts.length) return `I could not work out how to build ${a.name || 'that'} — try describing it in a few more words.`;
+      const old = t ? byName(t).filter((o) => o.o.model === 'custom') : [];
+      if (old.length) { // a new version of a piece that is already in the room: same spots
+        editor.addItems(old.map((o) => ({ id: uid(), ref: CUSTOM_REF, o: spec, x: o.d.x, z: o.d.z, r: o.d.r, y: 0 })), old.map((o) => o.d.id));
+        return `Rebuilt ${spec.name} (${spec.w} × ${spec.d} m, ${spec.h} m high).`;
+      }
+      const n = Math.max(1, Math.min(24, Math.round(a.number || 1)));
+      const list = spots(a, n, spec.w, spec.d).map((s) => ({ id: uid(), ref: CUSTOM_REF, o: spec, x: s.x, z: s.z, r: s.r, y: 0 }));
+      putDown(list, a);
+      return `Built ${n > 1 ? n + ' × ' : ''}${spec.name} — ${spec.w} × ${spec.d} m, ${spec.h} m high${whereText(a)}. Drag to move it; say “make the ${spec.name.toLowerCase()} …” to change it.`;
+    }
+    case 'move': {
+      const list = MODELS_OF[t] ? objsOf(t) : byName(t || a.value || a.name);
+      if (!list.length) return `I could not find ${t || 'that'} in the room.`;
+      const f = list[0].foot || { w: 1, d: 1 }, sp = spots(a, list.length, f.w, f.d);
+      editor.snap();
+      list.forEach((o, i) => { o.d.x = sp[i].x; o.d.z = sp[i].z; o.d.r = sp[i].r; });
+      editor.settle(list.map((o) => o.d.id)); editor.emit('change', {});
+      return `Moved ${list.length > 1 ? list.length + ' × ' : 'the '}${nameOf(list[0])}${whereText(a)}.`;
     }
     case 'add_tables': {
       const src = allDining()[0]; if (!src) return relayout({});
@@ -1611,6 +1695,10 @@ function runAction(a) {
 function roomSummary() {
   const L = current.layout || {};
   const lines = survey().flatMap((g) => g.rows.map((r) => `${g.title}: ${r.label} = ${r.qty} ${r.unit}${r.note ? ` (${r.note})` : ''}`));
+  const at = (o) => `x ${r2(o.d.x)}, z ${r2(o.d.z)}`;
+  for (const [label, key] of [['Dance floor', 'dance'], ['Kosha', 'kosha'], ['Cake table', 'cake'], ['DJ booth', 'dj'], ['Buffet', 'buffet'], ['Runway', 'runway']]) { const o = objsOf(key)[0]; if (o) lines.push(`Position: ${label} at ${at(o)}${o.o.w ? `, ${o.o.w} × ${o.o.d || o.o.h || ''} m` : ''}`); }
+  if (current.room.stage !== false) lines.push(`Position: hotel stage, x ${r2(STAGE.x0)} to ${r2(STAGE.x1)}, front edge at z ${r2(-Z0 - STAGE.out)}, ${STAGE.h} m high`);
+  for (const o of objsOf('custom')) lines.push(`Made-to-order piece: "${o.o.name}" at ${at(o)}, ${o.o.w} × ${o.o.d} m, ${o.o.h} m high`);
   lines.push(`Settings: guests ${L.guests || guestTotal() || '?'}, ceiling ${viewer.room.H || 6} m, stage ${current.room.stage !== false ? 'on' : 'off'}, lighting ${current.mood || 'reception'}, draping ${L.draping || 'none'} ${L.drapeColor || ''}.`);
   return lines.join('\n');
 }
@@ -1630,14 +1718,21 @@ async function runCommand(text) {
   let { actions, failed } = parse(text);
   const replies = [];
   let ai = null;
-  if (failed.length && server.on && server.ai) {
+  // anything I did not fully understand myself, and any "add …" I could only guess at, goes to Claude when it is there
+  if ((failed.length || actions.some((x) => x.weak)) && server.on && server.ai) {
     // let Claude read the whole instruction, so the parts it relies on are not done twice
     cmdState.busy = true; $('#cmd').classList.add('busy');
-    const wait = cmdAdd('bot', '<span class="dots">Thinking</span>');
+    const wait = cmdAdd('bot', '<span class="dots">Working on it — if it is something new I look it up and build it, which can take up to a minute</span>');
     try {
-      ai = await api('ballroom-command', { method: 'POST', body: JSON.stringify({ text, room: roomSummary() }) });
+      const { job } = await api('ballroom-command', { method: 'POST', body: JSON.stringify({ text, room: roomSummary() }) });
+      for (let i = 0; i < 150 && !ai; i++) { // up to about four minutes
+        await new Promise((r) => setTimeout(r, i < 10 ? 1000 : 2000));
+        const r = await api('ballroom-command?job=' + job);
+        if (r.status === 'done') ai = r; else if (r.status === 'error') throw new Error(r.error);
+      }
+      if (!ai) throw new Error('timeout');
       actions = ai.actions || []; failed = [];
-    } catch (e) { replies.push('The AI helper is not answering right now, so I only did what I understood myself.'); }
+    } catch (e) { console.error(e); actions = actions.map((x) => ({ ...x, weak: false })); replies.push('The AI helper is not answering right now, so I only did what I understood myself.'); }
     wait.remove();
     cmdState.busy = false; $('#cmd').classList.remove('busy');
   }
