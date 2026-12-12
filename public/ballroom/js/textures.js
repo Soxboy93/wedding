@@ -229,6 +229,7 @@ export function wallFabric(tone = '#d9ccb6') {
 
 // ---------- Flowers ----------
 export const FLOWER_SETS = {
+  bluewhite: ['#f7f4ee', '#f2efe9', '#e8eef7', '#6f8fc9', '#3e5f9c', '#9fb7dd'],
   white: ['#f7f4ee', '#efe9df', '#e8e2d6', '#f2efe9', '#dfe6d8'],
   blush: ['#f2d3cf', '#e8b9b6', '#f7e6e2', '#f6f1ec', '#e3c3bd'],
   pink: ['#e7a1b0', '#d97d93', '#f3c4cf', '#f6e2e6', '#c95f7b'],

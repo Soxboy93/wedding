@@ -934,6 +934,7 @@ function customBuild(p, o) {
 export function trussHeads(o) {
   const w = o.w || 9, d = o.d || 9, h = o.h || 4.4, out = [];
   if (o.lights === 'off') return out;
+  if (o.lights === 'few') { for (const [x, z] of [[0, -d / 2], [0, d / 2], [-w / 2, 0], [w / 2, 0]]) out.push([x * 0.999, h - 0.2, z * 0.999]); return out; } // one on the middle of each side
   const nx = Math.max(2, Math.round(w / 2.2)), nz = Math.max(2, Math.round(d / 2.2));
   for (let i = 0; i < nx; i++) { const x = -w / 2 + (w * (i + 0.5)) / nx; out.push([x, h - 0.2, -d / 2], [x, h - 0.2, d / 2]); }
   for (let i = 0; i < nz; i++) { const z = -d / 2 + (d * (i + 0.5)) / nz; out.push([-w / 2, h - 0.2, z], [w / 2, h - 0.2, z]); }
@@ -980,26 +981,50 @@ function danceTrussBuild(p, o) {
   }
   const fl = o.flowers && o.flowers !== 'none' ? o.flowers : null;
   if (fl) {
-    // the flower cloud hangs under the cross in the middle
-    const rx = w * 0.3, rz = d * 0.3, cy = h - 0.62;
-    bigBlooms(p, fl, Math.round(Math.min(700, 34 * (rx * rz * 3.2 + (rx + rz) * 1.2))), rx, 0.42, rz, 0, cy, 0, 5, 0.12);
-    for (const x of [-rx * 0.5, rx * 0.5]) for (const z of [-rz * 0.5, rz * 0.5]) p.add(rod([x, cy + 0.2, z], [x, h - s, z], 0.006, 5), blk);
-    // strands of blossom and warm fairy lights falling from it, longest in the middle
-    const R = rng(23), n = Math.round(26 + w * d * 0.35), dots = [];
+    const cols = FLOWER_SETS[fl] || FLOWER_SETS.white, cloud = (o.style || 'cloud') === 'cloud', dens = Math.max(1, Math.min(3, o.hang || 1));
+    // two-colour sets hang as whole strands of one colour or the other, which reads cleaner than a speckle
+    const fam = fl === 'bluewhite' ? [cols.slice(0, 3), cols.slice(3)] : [cols];
+    const rx = w * (cloud ? 0.3 : 0.43), rz = d * (cloud ? 0.3 : 0.43), cy = h - 0.62, y0 = cloud ? cy - 0.3 : h - s - 0.02;
+    if (cloud) {
+      // a cloud of flowers under the cross in the middle
+      bigBlooms(p, fl, Math.round(Math.min(700, 34 * (rx * rz * 3.2 + (rx + rz) * 1.2))), rx, 0.42, rz, 0, cy, 0, 5, 0.12);
+      for (const x of [-rx * 0.5, rx * 0.5]) for (const z of [-rz * 0.5, rz * 0.5]) p.add(rod([x, cy + 0.2, z], [x, h - s, z], 0.006, 5), blk);
+    } else {
+      // the light version: fine wires across the frame, and everything hangs from them
+      const k = Math.max(3, Math.round(d / 1.3));
+      for (let i = 1; i < k; i++) { const z = -Z + (d * i) / k; if (Math.abs(z) > 0.2) p.add(rod([-X, h - s, z], [X, h - s, z], 0.004, 4), blk); }
+    }
+    // strands of blossom and warm fairy lights, longest in the middle like a chandelier
+    const R = rng(23), n = Math.round((cloud ? 26 + w * d * 0.35 : w * d * 0.95) * (cloud ? 0.6 + dens * 0.4 : 0.45 + dens * 0.55)), dots = [], maxLen = Math.max(0.6, h - 2.45 - (h - y0));
     for (let i = 0; i < n; i++) {
-      const a = R() * PI * 2, r = Math.sqrt(R()) * 0.92, x = Math.cos(a) * rx * r, z = Math.sin(a) * rz * r, len = Math.min(h - 2.75, (0.5 + R() * 1.1) * (1.15 - r * 0.6));
-      const y0 = cy - 0.3;
+      const a = R() * PI * 2, r = Math.sqrt(R()) * 0.96, x = Math.cos(a) * rx * r, z = Math.sin(a) * rz * r;
+      const len = cloud ? Math.min(maxLen, (0.5 + R() * 1.1) * (1.15 - r * 0.6)) : maxLen * (0.5 + R() * 0.2 + 0.3 * (1 - r * r));
       p.add(rod([x, y0, z], [x, y0 - len, z], 0.004, 4), 'leaf');
-      if (i % 2) { for (let y = y0 - 0.12; y > y0 - len; y -= 0.16) dots.push([x, y, z]); }
-      else { const cols = FLOWER_SETS[fl] || FLOWER_SETS.white; for (let y = y0 - 0.1; y > y0 - len; y -= 0.13) { const g = rose(0.035 + R() * 0.02); g.rotateX(PI); g.translate(x + (R() - 0.5) * 0.05, y, z + (R() - 0.5) * 0.05); p.add(g, 'flower', null, cols[Math.floor(R() * cols.length)]); } }
+      if (i % 3 === 1) { for (let y = y0 - 0.1; y > y0 - len; y -= 0.15) dots.push([x, y, z]); continue; }
+      const mine = fam[Math.floor(R() * fam.length)];
+      // little clusters of blossom down the strand, each facing outwards, with a leaf here and there
+      for (let y = y0 - 0.1, q = 0; y > y0 - len; y -= 0.15, q++) {
+        for (let t = 0; t < 2; t++) {
+          const ang = q * 2.4 + t * PI + R() * 0.6, g = rose(0.036 + R() * 0.018);
+          g.rotateX(PI / 2 - 0.35); g.rotateY(ang); g.translate(x + Math.sin(ang) * 0.03, y + (R() - 0.5) * 0.03, z + Math.cos(ang) * 0.03);
+          p.add(g, 'flower', null, mine[Math.floor(R() * mine.length)]);
+        }
+        if (q % 3 === 1) { const lf = new THREE.PlaneGeometry(0.035, 0.09, 1, 2); lf.rotateX(0.9); lf.rotateY(q * 1.7); lf.translate(x, y + 0.07, z); p.add(lf, 'leaf'); }
+      }
+      const tip = rose(0.06); tip.rotateX(PI); tip.translate(x, y0 - len - 0.02, z); p.add(tip, 'flower', null, mine[0]); // a fuller bloom ends each strand
     }
     fairyDots(p, dots);
-    // garlands along the ring of beams and collars where the towers meet it
-    for (const [x0, z0, x1, z1] of [[-X, -Z, X, -Z], [X, -Z, X, Z], [X, Z, -X, Z], [-X, Z, -X, -Z]]) {
-      const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(3, Math.round(L / 1.1));
-      for (let i = 0; i < k; i++) { const t = (i + 0.5) / k; bigBlooms(p, fl, 9, x1 === x0 ? 0.2 : L / k / 2.1, 0.2, z1 === z0 ? 0.2 : L / k / 2.1, x0 + (x1 - x0) * t, h - 0.02, z0 + (z1 - z0) * t, 40 + i + Math.round(x0 * 3 + z0 * 7), 0.085); }
+    if (cloud) {
+      // garlands along the ring of beams and collars where the towers meet it
+      for (const [x0, z0, x1, z1] of [[-X, -Z, X, -Z], [X, -Z, X, Z], [X, Z, -X, Z], [-X, Z, -X, -Z]]) {
+        const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(3, Math.round(L / 1.1));
+        for (let i = 0; i < k; i++) { const t = (i + 0.5) / k; bigBlooms(p, fl, 9, x1 === x0 ? 0.2 : L / k / 2.1, 0.2, z1 === z0 ? 0.2 : L / k / 2.1, x0 + (x1 - x0) * t, h - 0.02, z0 + (z1 - z0) * t, 40 + i + Math.round(x0 * 3 + z0 * 7), 0.085); }
+      }
+      for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) { bigBlooms(p, fl, 26, 0.38, 0.5, 0.38, x, h - 0.45, z, 71 + Math.round(x + z * 2), 0.1); bigBlooms(p, fl, 20, 0.34, 0.3, 0.34, x, 0.3, z, 90 + Math.round(x * 2 + z), 0.1); }
+    } else {
+      // one small posy at the foot of each tower, nothing more
+      for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) bigBlooms(p, fl, 14, 0.3, 0.26, 0.3, x, 0.28, z, 90 + Math.round(x * 2 + z), 0.09);
     }
-    for (const [x, z] of [[-X, -Z], [X, -Z], [X, Z], [-X, Z]]) { bigBlooms(p, fl, 26, 0.38, 0.5, 0.38, x, h - 0.45, z, 71 + Math.round(x + z * 2), 0.1); bigBlooms(p, fl, 20, 0.34, 0.3, 0.34, x, 0.3, z, 90 + Math.round(x * 2 + z), 0.1); }
   }
   // sheer drapes tied to each tower
   if (o.drape && o.drape !== 'none') {
@@ -1338,7 +1363,7 @@ export function compose(o) {
     case 'garden': add('decor', { model: 'garden', finish: o.finish }); foot = { shape: 'round', w: 2.0, d: 2.0 }; break;
     case 'extra': add('decor', { model: 'extra', style: o.style, color: o.color }); foot = { shape: 'rect', w: o.style === 'cart' ? 1.6 : 1.0, d: 0.9 }; break;
     case 'majlis': add('decor', { model: 'majlis' }); foot = { shape: 'rect', w: 3.0, d: 2.2, cz: 0.3 }; break;
-    case 'dancetruss': add('decor', { model: 'dancetruss', w: o.w, d: o.d, h: o.h, finish: o.finish, lights: o.lights, flowers: o.flowers, drape: o.drape }); foot = { shape: 'rect', w: (o.w || 9) + 0.7, d: (o.d || 9) + 0.7 }; break;
+    case 'dancetruss': add('decor', { model: 'dancetruss', w: o.w, d: o.d, h: o.h, finish: o.finish, lights: o.lights, flowers: o.flowers, drape: o.drape, style: o.style, hang: o.hang }); foot = { shape: 'rect', w: (o.w || 9) + 0.7, d: (o.d || 9) + 0.7 }; break;
     case 'custom': add('decor', { model: 'custom', parts: o.parts }); foot = { shape: 'rect', w: Math.max(0.3, o.w || 1), d: Math.max(0.3, o.d || 1) }; top = o.h || 0; break;
   }
   return { placements: out, foot, top };

@@ -72,11 +72,11 @@ export function parseClause(raw) {
   const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
   const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
   // a frame of truss with lights and flowers around the dance floor
-  if (/\btruss(es|ing)?\b|\bcanopy\b.*\bdance|\bflowers?\b.*\b(above|over)\b.*\bdance/.test(t) && !/\bscreen/.test(t)) {
+  if (/\btruss(es|ing)?\b|\bcanopy\b.*\bdance|\bflowers?\b.*\b(above|over)\b.*\bdance|\b(flowers?|strands?)\s+hanging\b|\bhanging\s+(flowers?|strands?)\b/.test(t) && !/\bscreen/.test(t)) {
     if (rm) return [A('remove', { target: 'truss' })];
-    const fc = /\b(white|blush|pink|red|peach|lilac|gold|blue)\s+flowers?\b/.exec(t);
+    const bw = /\b(blue\s+and\s+white|white\s+and\s+blue)\b/.test(t), fc = bw ? [0, 'bluewhite'] : /\b(white|blush|pink|red|peach|lilac|gold|blue)\s+flowers?\b/.exec(t) || /\bflowers?\s+(?:hanging\s+)?(?:in\s+)?(white|blush|pink|red|peach|lilac|gold|blue)\b/.exec(t);
     const nicer = /\b(beautiful|nicer|prettier|elegant|luxur\w*|fancy|better|stunning|wow)\b/.test(t) && /\bdance/.test(t);
-    return [...(nicer ? [A('dance', { style: 'marble', key: 'monogram', value: 'Y & J' })] : []), A('truss', { width: dims.width, height: dims.height, color: fc ? fc[1] : null, style: /\bblack\b/.test(t) ? 'black' : null, key: /\b(no|without)\s+flowers?\b/.test(t) ? 'noflowers' : /\b(no|without)\s+lights?\b/.test(t) ? 'nolights' : null })];
+    return [...(nicer ? [A('dance', { style: 'marble', key: 'monogram', value: 'Y & J' })] : []), A('truss', { width: dims.width, height: dims.height, color: fc ? fc[1] : null, style: /\bblack\b/.test(t) ? 'black' : null, value: /\b(strands?|minimal|simple|light(er)?|cheap(er)?|budget)\b/.test(t) ? 'strands' : /\b(full|cloud|ceiling of flowers|flower ceiling)\b/.test(t) ? 'cloud' : null, key: /\bmore\b.*\b(flowers?|strands?|hanging)\b/.test(t) ? 'more' : /\b(fewer|less)\b.*\b(flowers?|strands?|hanging)\b/.test(t) ? 'fewer' : /\b(no|without)\s+flowers?\b/.test(t) ? 'noflowers' : /\b(no|without)\s+lights?\b/.test(t) ? 'nolights' : null })];
   }
   // questions
   if (/^(how many|count|what is the number of|total)\b/.test(t)) return [A('count', { target: target || (/\bseats?\b/.test(t) ? 'seats' : /\bguests?\b/.test(t) ? 'guests' : 'all') })];

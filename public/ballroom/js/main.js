@@ -540,7 +540,7 @@ const PLATFORM_STYLES = [['carpet', 'Carpet'], ['white', 'White'], ['mirror', 'M
 const MODEL_FIELDS = {
   kosha: [F.num('w', 'Width', 3, 14, 0.25), F.num('d', 'Depth', 2.5, 6, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('backdrop', 'Backdrop', [['flowers', 'Flower wall'], ['arch', 'Flower arch'], ['screen', 'LED screen'], ['none', 'None']]), F.flowers(), F.pick('sofa', 'Sofa', KOSHA_SOFAS), F.sw('carpet', 'Platform', ['#e9e1d2', '#f3efe7', '#d9c7a3', '#e9c4c0', '#6d1b2b', '#1e2a52', '#145a43', '#1b1a19'])],
   dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
-  dancetruss: [F.num('w', 'Width', 4, 18, 0.5), F.num('d', 'Depth', 4, 18, 0.5), F.num('h', 'Height', 3, 5.6, 0.1), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('flowers', 'Flowers above', ['none', ...Object.keys(FLOWER_SETS)]), F.chips('drape', 'Tower drapes', ['none', 'white', 'ivory', 'champagne', 'blush', 'lightblue', 'blue', 'navy']), F.chips('lights', 'Lights', ['on', 'off']), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
+  dancetruss: [F.num('w', 'Width', 4, 18, 0.5), F.num('d', 'Depth', 4, 18, 0.5), F.num('h', 'Height', 3, 5.6, 0.1), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('style', 'Flower design', [['strands', 'Hanging strands (lighter, costs less)'], ['cloud', 'Full flower ceiling']]), F.chips('hang', 'Hanging strands', [[1, 'Some'], [2, 'More'], [3, 'Lots']]), F.chips('flowers', 'Flowers above', ['none', ...Object.keys(FLOWER_SETS)]), F.chips('drape', 'Tower drapes', ['none', 'white', 'ivory', 'champagne', 'blush', 'lightblue', 'blue', 'navy']), F.chips('lights', 'Lights', [['on', 'Full rig'], ['few', 'Four lights'], ['off', 'None']]), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   runway: [F.num('w', 'Width', 1, 4, 0.1), F.num('d', 'Length', 2, 22, 0.5), F.num('h', 'Height', 0.1, 0.8, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   arch: [F.num('w', 'Width', 1.8, 5, 0.1), F.num('h', 'Height', 2.2, 4.5, 0.1), F.flowers()],
@@ -1172,7 +1172,7 @@ function survey() {
   const fl = sec('Stage, dance floor & runway');
   for (const o of objs) {
     const m = o.o.model, w = o.o.w || 0, d = o.o.d || 0;
-    if (m === 'dancetruss') { const hd = o.o.lights === 'off' ? 0 : 2 * (Math.max(2, Math.round(w / 2.2)) + Math.max(2, Math.round(d / 2.2))); fl(`Truss canopy over the dance floor ${r2(w)} × ${r2(d)} m, ${r2(o.o.h || 4.4)} m high`, r2(2 * (w + d) + w + d + 4 * (o.o.h || 4.4)), 'm of truss', `${hd} moving-head lights${o.o.flowers && o.o.flowers !== 'none' ? `, ${o.o.flowers} flower ceiling about ${r2(w * 0.6)} × ${r2(d * 0.6)} m` : ''}`); }
+    if (m === 'dancetruss') { const hd = o.o.lights === 'off' ? 0 : o.o.lights === 'few' ? 4 : 2 * (Math.max(2, Math.round(w / 2.2)) + Math.max(2, Math.round(d / 2.2))); fl(`Truss canopy over the dance floor ${r2(w)} × ${r2(d)} m, ${r2(o.o.h || 4.4)} m high`, r2(2 * (w + d) + w + d + 4 * (o.o.h || 4.4)), 'm of truss', `${hd} moving-head lights${o.o.flowers && o.o.flowers !== 'none' ? (o.o.style || 'cloud') === 'cloud' ? `, ${nice(o.o.flowers)} flower ceiling about ${r2(w * 0.6)} × ${r2(d * 0.6)} m` : `, about ${Math.round(w * d * 0.95 * (0.45 + (o.o.hang || 1) * 0.55) * 2 / 3)} hanging ${nice(o.o.flowers)} flower strands and ${Math.round(w * d * 0.95 * (0.45 + (o.o.hang || 1) * 0.55) / 3)} fairy-light strings` : ''}`); }
     if (m === 'dancefloor') fl(`Dance floor ${r2(w)} × ${r2(d)} m (${nice(o.o.style || 'whitegloss')})`, r2(w * d), 'm²');
     if (m === 'runway') fl(`Zaffeh runway ${r2(w)} m wide`, r2(d), 'm long', `${r2(w * d)} m²`);
     if (m === 'riser') fl(`Riser ${r2(w)} × ${r2(d)} m`, r2(w * d), 'm²');
@@ -1688,14 +1688,17 @@ function runAction(a) {
       if (!df) { relayout({ dance: 8 }); df = objsOf('dance')[0]; made = 'Added a dance floor. '; }
       if (!df) return 'There is no room for a dance floor here.';
       const fset = a.color ? (FLOWER_SETS[a.color] ? a.color : FLOWER_OF[a.color] || 'white') : null;
-      const o = { w: (a.width || df.o.w) + (a.width ? 0 : 1), d: (a.height || a.width || df.o.d) + (a.height || a.width ? 0 : 1) };
+      const had = objsOf('truss')[0];
+      const o = a.width || !had ? { w: (a.width || df.o.w) + (a.width ? 0 : 1), d: (a.height || a.width || df.o.d) + (a.height || a.width ? 0 : 1) } : {};
       if (a.number) o.h = a.number; if (fset) o.flowers = fset; if (a.style === 'black' || a.style === 'silver') o.finish = a.style;
       if (a.key === 'noflowers') o.flowers = 'none'; if (a.key === 'nolights') o.lights = 'off';
+      if (a.value === 'strands' || a.value === 'cloud') o.style = a.value;
+      if (a.key === 'more') o.hang = Math.min(3, (objsOf('truss')[0]?.o.hang || 1) + 1); if (a.key === 'fewer') o.hang = Math.max(1, (objsOf('truss')[0]?.o.hang || 1) - 1);
       const old = objsOf('truss');
-      if (old.length) { editor.update(old.map((x) => x.d.id), o); return `${made}Updated the truss canopy: ${old[0].o.w} × ${old[0].o.d} m, ${r2(old[0].o.h)} m high.`; }
+      if (old.length) { editor.update(old.map((x) => x.d.id), o); return `${made}Updated the truss canopy: ${old[0].o.w} × ${old[0].o.d} m, ${r2(old[0].o.h)} m high, ${old[0].o.flowers === 'none' ? 'no flowers' : `${nice(old[0].o.flowers)} ${(old[0].o.style || 'cloud') === 'cloud' ? 'flower ceiling' : 'hanging strands'}`}.`; }
       editor.addItems([{ id: uid(), ref: 'd-dancetruss', o, x: df.d.x, z: df.d.z, r: df.d.r || 0, y: 0 }]);
       const t2 = objsOf('truss')[0];
-      return `${made}Built a truss canopy around the dance floor: ${t2.o.w} × ${t2.o.d} m, ${r2(t2.o.h)} m high, with moving-head lights on the beams and a ${t2.o.flowers} flower ceiling with hanging strands and fairy lights. Click it to change the flowers, drapes or light colour.`;
+      return `${made}Built a truss canopy around the dance floor: ${t2.o.w} × ${t2.o.d} m, ${r2(t2.o.h)} m high, with ${t2.o.lights === 'few' ? 'four' : 'moving-head'} lights on the beams and ${(t2.o.style || 'cloud') === 'cloud' ? `a ${nice(t2.o.flowers)} flower ceiling with hanging strands` : `hanging strands of ${nice(t2.o.flowers)} flowers`} and fairy lights. Click it to change the flowers, drapes or light colour.`;
     }
     case 'add_tables': {
       const src = allDining()[0]; if (!src) return relayout({});

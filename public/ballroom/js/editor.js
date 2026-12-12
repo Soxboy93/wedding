@@ -183,7 +183,7 @@ export class Editor {
     if (o.model === 'dancefloor' && o.monogram && String(o.monogram).trim()) {
       const size = Math.min(o.w || 8, o.d || 8) * 0.42;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: monogramTexture(o.monogram), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      m.userData.ownMap = true; m.rotation.x = -Math.PI / 2; m.position.y = 0.034; m.renderOrder = 2;
+      m.userData.ownMap = true; m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI; m.position.y = 0.034; m.renderOrder = 2; // reads the right way up for guests looking towards the stage
       obj.extra.add(m);
     }
     if (o.model === 'dancetruss' && o.lights !== 'off') {
