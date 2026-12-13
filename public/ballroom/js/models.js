@@ -928,6 +928,48 @@ function customBuild(p, o) {
   });
 }
 
+// ---------------------------------------------------------------- sound and moving lights
+// Speakers: a small box on a tripod, a slim column on its own bass box (fills and delays), or the main stack:
+// a short line array standing on two subwoofers. All face +z.
+function speakerBuild(p, o) {
+  const blk = finish('black'), gr = ['matte', '#2a2a2d'];
+  if (o.type === 'array') {
+    for (const y of [0, 0.57]) { p.add(block(1.1, 0.55, 0.78, 0, y, 0, 0.02), blk); p.add(block(1.0, 0.45, 0.02, 0, y + 0.05, 0.385), gr); }
+    p.add(block(0.5, 0.06, 0.5, 0, 1.12, 0), blk);
+    let y = 1.2, z = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = (3 - i) * 0.09; // the top box looks furthest, the lowest tips down to the near tables
+      p.add(T(box(0.78, 0.29, 0.44, 0.015), 0, y + 0.15, z, -a + 0.14), blk);
+      p.add(T(box(0.7, 0.23, 0.02), 0, y + 0.15 + Math.sin(a - 0.14) * 0.22, z + 0.225, -a + 0.14), gr);
+      y += 0.3; z += (1.5 - i) * 0.03;
+    }
+  } else if (o.type === 'column') {
+    p.add(block(0.46, 0.52, 0.5, 0, 0, 0, 0.02), blk); p.add(block(0.38, 0.4, 0.02, 0, 0.06, 0.245), gr);
+    p.add(post(0.018, 0.5, 0, 0.52, 0), blk);
+    p.add(block(0.13, 1.05, 0.15, 0, 1.0, 0, 0.015), blk); p.add(block(0.09, 0.98, 0.012, 0, 1.035, 0.073), gr);
+  } else {
+    for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3; p.add(rod([0, 1.2, 0], [Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4], 0.012), blk); }
+    p.add(post(0.02, 0.6, 0, 1.2, 0), blk); p.add(block(0.35, 0.55, 0.3, 0, 1.7, 0, 0.02), blk); p.add(block(0.29, 0.47, 0.012, 0, 1.74, 0.15), gr);
+  }
+}
+// A moving-head light on a short truss totem. headAim gives where its lens is and which way it points.
+export function headAim(o) {
+  const h = o.h || 2, t = (o.tilt ?? 40) * PI / 180;
+  return { from: [0, h + 0.3, 0], dir: [0, Math.cos(t), Math.sin(t)] };
+}
+function movingHeadBuild(p, o) {
+  const h = o.h || 2, al = finish(o.finish === 'black' ? 'black' : 'silver'), blk = finish('black'), s = 0.145;
+  p.add(block(0.6, 0.025, 0.6, 0, 0, 0), blk);
+  for (const [a, b] of [[-s, -s], [s, -s], [s, s], [-s, s]]) p.add(post(0.022, h, a, 0, b, 8), al);
+  for (let y = 0; y < h - 0.25; y += 0.5) for (const [a0, b0, a1, b1] of [[-s, -s, s, -s], [s, -s, s, s], [s, s, -s, s], [-s, s, -s, -s]]) p.add(rod([a0, y, b0], [a1, Math.min(h, y + 0.5), b1], 0.01, 6), al);
+  p.add(block(0.4, 0.025, 0.4, 0, h, 0), blk);
+  p.add(block(0.3, 0.1, 0.3, 0, h + 0.025, 0, 0.02), blk);
+  for (const x of [-0.16, 0.16]) p.add(block(0.035, 0.3, 0.1, x, h + 0.12, 0, 0.01), blk);
+  const { from, dir } = headAim(o), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir));
+  const body = cyl(0.12, 0.105, 0.34, 18); body.applyQuaternion(q); body.translate(...from); p.add(body, blk);
+  const lens = cyl(0.1, 0.1, 0.014, 18); lens.translate(0, 0.175, 0); lens.applyQuaternion(q); lens.translate(...from); p.add(lens, 'led');
+}
+
 // ---------------------------------------------------------------- dance-floor truss canopy
 // A box-truss frame that stands around the dance floor: four towers, a ring of beams and a cross on top,
 // moving-head lights on the beams, and a cloud of flowers with hanging strands and fairy lights over the middle.
@@ -1151,7 +1193,8 @@ function decorBuild(p, o) {
       }
       break;
     }
-    case 'speaker': for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3; p.add(rod([0, 1.2, 0], [Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4], 0.012), finish('black')); } p.add(post(0.02, 0.6, 0, 1.2, 0), finish('black')); p.add(block(0.35, 0.55, 0.3, 0, 1.7, 0, 0.02), finish('black')); break;
+    case 'speaker': speakerBuild(p, o); break;
+    case 'movinghead': movingHeadBuild(p, o); break;
     case 'uplight': p.add(block(0.22, 0.12, 0.22, 0, 0, 0, 0.02), finish('black')); p.add(T(cyl(0.07, 0.07, 0.01, 20), 0, 0.125, 0), 'led'); break;
     case 'candles': for (let i = 0; i < 7; i++) { const R = rng(i + 3), a = i * 2.3, r = i ? 0.15 + R() * 0.12 : 0, h = 0.15 + R() * 0.45; p.add(T(cyl(0.045, 0.045, h, 20), Math.sin(a) * r, h / 2, Math.cos(a) * r), 'wax'); p.add(T(sphere(0.01, 6, 6), Math.sin(a) * r, h + 0.015, Math.cos(a) * r, 0, 0, 0, 1, 2, 1), 'flame'); } break;
     case 'tree': {
@@ -1354,7 +1397,8 @@ export function compose(o) {
     case 'buffet': add('decor', { model: 'buffet', w: o.w, cloth: o.clothColor }); foot = { shape: 'rect', w: o.w, d: 0.9 }; break;
     case 'dj': add('decor', { model: 'dj', finish: o.finish }); foot = { shape: 'rect', w: 2.1, d: 0.8 }; break;
     case 'ledscreen': add('decor', { model: 'ledscreen', w: o.w, h: o.h, lift: o.lift, mount: o.mount, ceil: o.mount === 'hang' ? o.ceil : undefined }); foot = o.mount === 'truss' ? { shape: 'rect', w: o.w + 1.1, d: 0.7 } : o.mount === 'stand' ? { shape: 'rect', w: o.w + 0.1, d: 1.1, cz: -0.45 } : { shape: 'rect', w: o.w + 0.1, d: 0.3 }; break;
-    case 'speaker': add('decor', { model: 'speaker' }); foot = { shape: 'round', w: 0.8, d: 0.8 }; break;
+    case 'speaker': add('decor', { model: 'speaker', type: o.type }); foot = o.type === 'array' ? { shape: 'rect', w: 1.2, d: 0.9 } : o.type === 'column' ? { shape: 'rect', w: 0.55, d: 0.6 } : { shape: 'round', w: 0.8, d: 0.8 }; top = o.type === 'array' ? 2.4 : 2.05; break;
+    case 'movinghead': add('decor', { model: 'movinghead', h: o.h, tilt: o.tilt, finish: o.finish }); foot = { shape: 'rect', w: 0.65, d: 0.65 }; top = (o.h || 2) + 0.5; break;
     case 'uplight': add('decor', { model: 'uplight' }); foot = { shape: 'rect', w: 0.3, d: 0.3 }; break;
     case 'candles': add('decor', { model: 'candles' }); foot = { shape: 'round', w: 0.6, d: 0.6 }; break;
     case 'tree': add('decor', { model: 'tree' }); foot = { shape: 'round', w: 1.0, d: 1.0 }; break;

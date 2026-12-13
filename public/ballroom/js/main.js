@@ -28,7 +28,7 @@ const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
 const MQ = matchMedia('(max-width: 900px), (max-height: 520px)');
 const isMobile = () => MQ.matches;
 const TOUCH = (navigator.maxTouchPoints || 0) > 0;
-const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', uplight: '☼', drape: '⫴', drapecol: '❘', ceildrape: '⌒', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
+const DECOR_ICON = { kosha: '♛', dancefloor: '◇', runway: '┃', riser: '▭', arch: '∩', column: '❘', flowerwall: '✿', cake: '♨', sweetheart: '♡', buffet: '▤', dj: '♫', ledscreen: '▣', speaker: '◉', movinghead: '✦', uplight: '☼', drape: '⫴', drapecol: '❘', ceildrape: '⌒', candles: '🕯', tree: '❦', easel: '✎', table: '▭' };
 
 function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -561,6 +561,8 @@ const MODEL_FIELDS = {
   buffet: [F.num('w', 'Length', 2, 14, 0.5), F.sw('clothColor', 'Linen', LINENS)],
   ledscreen: [F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 1, 8, 0.5), F.num('lift', 'Bottom edge above floor', 0, 4, 0.1), F.chips('mount', 'Stands on', [['stand', 'Floor stand'], ['truss', 'Truss goal-post'], ['hang', 'Hung from ceiling'], ['wall', 'Wall / stage']]), F.text('text', 'Text on screen')],
   uplight: [F.color('color', 'Light colour')],
+  speaker: [F.chips('type', 'Speaker', [['stand', 'Box on stand'], ['column', 'Column (fill)'], ['array', 'Main stack with subwoofers']])],
+  movinghead: [F.num('h', 'Totem height', 1, 3, 0.5), F.num('tilt', 'Beam tilt from straight up', 0, 75, 5, '°'), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   easel: [F.text('text', 'Sign text'), F.chips('finish', 'Easel', ['gold', 'white', 'black', 'walnut'])],
   dj: [F.chips('finish', 'Booth', ['white', 'black', 'gold', 'mirror'])],
   chair: [F.chips('frame', 'Frame', FRAMES), F.sw('seat', 'Seat', [...PALETTE, 'clear', 'stripe', 'natural'])],
@@ -695,7 +697,7 @@ function renderOverview(el) {
     <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Quantities</button><button class="b" data-act="gallery">Gallery</button></div>
     <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
-    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-drape', 'd-drapetie', 'd-drapecurve', 'd-drapecol', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
+    <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-pa', 'd-colspeaker', 'd-movinghead', 'd-drape', 'd-drapetie', 'd-drapecurve', 'd-drapecol', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
     <h3>Ask the hotel</h3>
     <p style="font-size:12px">Room sizes are measured from the hotel's CAD plan. The ceiling height is a guess (${current.room.ceiling} m) — confirm it with Grand Hyatt and set it in ⚙ Settings.</p>
   </div>`;
@@ -1202,9 +1204,13 @@ function survey() {
   const li = sec('Lighting & sound');
   li('Uplights', count((o) => o.o.model === 'uplight'), 'lights');
   li('DJ booth', count((o) => o.o.model === 'dj'), 'booth');
-  li('Speakers on stands', count((o) => o.o.model === 'speaker'), 'speakers');
+  li('Main speaker stacks (line array, 4 boxes each)', count((o) => o.o.model === 'speaker' && o.o.type === 'array'), 'stacks');
+  li('Subwoofers (under the main stacks)', 2 * count((o) => o.o.model === 'speaker' && o.o.type === 'array'), 'subwoofers');
+  li('Column speakers (fills and delays)', count((o) => o.o.model === 'speaker' && o.o.type === 'column'), 'speakers');
+  li('Speakers on stands', count((o) => o.o.model === 'speaker' && !['array', 'column'].includes(o.o.type)), 'speakers');
+  li('Moving-head lights on truss totems', count((o) => o.o.model === 'movinghead'), 'lights');
   const other = sec('Other decor');
-  const known = new Set(['dancetruss', 'dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
+  const known = new Set(['dancetruss', 'dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'movinghead', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
   const od = new Map();
   for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = nameOf(o) + (o.o.model === 'custom' ? ' (made to order)' : ''); od.set(k, (od.get(k) || 0) + 1); }
   for (const o of objs) if (o.o.model === 'table' && !o.o.dining && !(o.o.stools > 0)) { const k = (byId[o.d.ref] || { name: 'Table' }).name; od.set(k, (od.get(k) || 0) + 1); }
@@ -1414,7 +1420,7 @@ const MODELS_OF = {
   screens: (o) => o.o.model === 'ledscreen', uplights: (o) => o.o.model === 'uplight', dance: (o) => o.o.model === 'dancefloor', truss: (o) => o.o.model === 'dancetruss', kosha: (o) => o.o.model === 'kosha',
   runway: (o) => o.o.model === 'runway', columns: (o) => o.o.model === 'column', cake: (o) => o.o.model === 'cake', dj: (o) => o.o.model === 'dj', buffet: (o) => o.o.model === 'buffet',
   easel: (o) => o.o.model === 'easel', arch: (o) => o.o.model === 'arch', flowerwall: (o) => o.o.model === 'flowerwall', trees: (o) => o.o.model === 'tree', candles: (o) => o.o.model === 'candles',
-  speakers: (o) => o.o.model === 'speaker', custom: (o) => o.o.model === 'custom', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
+  speakers: (o) => o.o.model === 'speaker', movingheads: (o) => o.o.model === 'movinghead', custom: (o) => o.o.model === 'custom', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
 };
 const TARGET_NAME = { tables: 'dining tables', high: 'high tables', walldrape: 'wall drapes', ceildrape: 'ceiling drapes', dance: 'dance floor', screens: 'screens', all: 'pieces' };
 const tname = (t) => TARGET_NAME[t] || t;
@@ -1700,6 +1706,31 @@ function runAction(a) {
       const t2 = objsOf('truss')[0];
       return `${made}Built a truss canopy around the dance floor: ${t2.o.w} × ${t2.o.d} m, ${r2(t2.o.h)} m high, with ${t2.o.lights === 'few' ? 'four' : 'moving-head'} lights on the beams and ${(t2.o.style || 'cloud') === 'cloud' ? `a ${nice(t2.o.flowers)} flower ceiling with hanging strands` : `hanging strands of ${nice(t2.o.flowers)} flowers`} and fairy lights. Click it to change the flowers, drapes or light colour.`;
     }
+    case 'sound': { // a sound system laid out to cover the whole room: main stacks by the stage, fills for the wings, delays for the back
+      const b = viewer.room.bounds, df = objsOf('dance')[0], scr = objsOf('screens')[0], c = df ? df.d.x : (b.x0 + b.x1) / 2, half = (b.x1 - b.x0) / 2, zf = -Z0 - 0.75;
+      const mx = Math.min(half - 1, Math.max(scr ? (scr.o.w || 5) / 2 + 1.3 : 0, df ? (df.o.w || 8) / 2 + 0.3 : 3));
+      const old = objsOf('speakers').map((o) => o.d.id), list = [];
+      const put = (ref, x, z, r) => list.push({ id: uid(), ref, o: {}, x, z, r, y: 0 });
+      for (const s of [-1, 1]) put('d-pa', c + s * mx, zf, Math.PI);
+      if (half > 9) for (const s of [-1, 1]) put('d-colspeaker', c + s * half * 0.72, zf + 0.1, Math.PI - s * 0.45);
+      if (-Z0 > 7) for (const s of [-1, 1]) put('d-colspeaker', c + s * Math.min(half * 0.67, half - 1.5), -1.6, Math.PI);
+      editor.addItems(list, old);
+      for (const d of list.slice(2)) findFree(editor.objs.get(d.id));
+      editor.select(list.map((d) => d.id)); editor.emit('change', {});
+      return `${old.length ? 'Replaced the speakers. ' : ''}Sound system for the whole room: 2 main stacks (line array on two subwoofers each) either side of the stage${list.length > 2 ? `, and ${list.length - 2} column speakers — ${half > 9 ? 'two angled out to the side wings' : ''}${half > 9 && -Z0 > 7 ? ' and ' : ''}${-Z0 > 7 ? 'two half-way down the room for the back tables' : ''}` : ''}. Ask the sound company to time-delay the back pair so the sound stays clear.`;
+    }
+    case 'movingheads': { // moving-head lights on truss totems around the room, all aimed over the dance floor
+      const b = viewer.room.bounds, df = objsOf('dance')[0], scr = objsOf('screens')[0], c = df ? df.d.x : (b.x0 + b.x1) / 2, cz = df ? df.d.z : 0, half = (b.x1 - b.x0) / 2;
+      const old = objsOf('movingheads').map((o) => o.d.id), list = [], col = a.color && /^#/.test(a.color) ? a.color : ({ white: '#ffffff', blue: '#8fb4ff', lightblue: '#8fb4ff', navy: '#8fb4ff', pink: '#ff9ec4', blush: '#ff9ec4', lilac: '#c9a0ff', purple: '#c9a0ff', gold: '#ffc85a' })[a.color];
+      const n = Math.max(2, Math.min(12, Math.round(a.number || 6)));
+      const spots = [[c - Math.min(half - 1, (scr ? (scr.o.w || 5) / 2 : 2.5) + 0.5), -Z0 - 0.5], [c + Math.min(half - 1, (scr ? (scr.o.w || 5) / 2 : 2.5) + 0.5), -Z0 - 0.5], [b.x0 + 0.9, Z0 + 0.9], [b.x1 - 0.9, Z0 + 0.9], [c - half * 0.72, -1.6], [c + half * 0.72, -1.6],
+        [c - half * 0.4, Z0 + 0.7], [c + half * 0.4, Z0 + 0.7], [b.x0 + 0.9, -Z0 - 0.9], [b.x1 - 0.9, -Z0 - 0.9], [b.x0 + 0.7, cz], [b.x1 - 0.7, cz]].slice(0, n);
+      for (const [x, z] of spots) list.push({ id: uid(), ref: 'd-movinghead', o: col ? { beam: col } : {}, x, z, r: 0, y: 0 });
+      editor.addItems(list, old);
+      for (const d of list) { const o = editor.objs.get(d.id); findFree(o); editor.update([d.id], {}, { r: Math.atan2(c - o.d.x, cz - o.d.z) }); }
+      editor.select(list.map((d) => d.id)); editor.emit('change', {});
+      return `${old.length ? 'Replaced the moving heads. ' : ''}Placed ${list.length} moving-head lights on truss totems — by the stage, in the back corners and along the sides — all aimed over the dance floor. Their beams show in Evening and Dance lighting. Click one to change the beam colour, tilt or height.`;
+    }
     case 'add_tables': {
       const src = allDining()[0]; if (!src) return relayout({});
       const n = Math.max(1, Math.min(40, Math.round(a.number || 1)));
@@ -1741,7 +1772,7 @@ async function runCommand(text) {
   const replies = [];
   let ai = null;
   // long or descriptive requests are for Claude when it is there: my own phrase list would only catch a word or two of them
-  if (server.on && server.ai && actions.length && !failed.length && !actions.some((x) => x.type === 'truss') && (text.split(/\s+/).length > 12 || /\b(like|style|theme|inspired|similar|vibe|feel|look|idea|suggest|design)\b/i.test(text))) actions[0].weak = true;
+  if (server.on && server.ai && actions.length && !failed.length && !actions.some((x) => ['truss', 'sound', 'movingheads'].includes(x.type)) && (text.split(/\s+/).length > 12 || /\b(like|style|theme|inspired|similar|vibe|feel|look|idea|suggest|design)\b/i.test(text))) actions[0].weak = true;
   for (const x of actions) if (x.weak && x.type === 'remove' && byName(x.value).length) x.weak = false; // a piece that is in the room by that name: no need to ask
   // anything I did not fully understand myself, and any "add …" I could only guess at, goes to Claude when it is there
   if ((failed.length || actions.some((x) => x.weak)) && server.on && server.ai) {

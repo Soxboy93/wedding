@@ -34,7 +34,7 @@ export const TARGETS = [
   ['columns', /\b(flower\s*)?columns?\b/],
   ['cake', /\bcake\b/], ['dj', /\bdj\b/], ['buffet', /\bbuffet\b/], ['easel', /\b(easel|welcome\s*sign|sign)\b/],
   ['arch', /\barch(es)?\b/], ['flowerwall', /\bflower\s*walls?\b/], ['trees', /\btrees?\b/], ['candles', /\bcandles?\b/],
-  ['speakers', /\bspeakers?\b/], ['sofas', /\b(sofas?|couch(es)?|lounge)\b/],
+  ['movingheads', /\bmoving\s*-?\s*heads?\b/], ['speakers', /\bspeakers?\b/], ['sofas', /\b(sofas?|couch(es)?|lounge)\b/],
   ['all', /\b(everything|every\s*thing|all\s*(the\s*)?(items|pieces|furniture|things)|the\s*whole\s*room)\b/],
 ];
 export function targetIn(t) { for (const [k, re] of TARGETS) if (re.test(t)) return k; return null; }
@@ -71,6 +71,15 @@ export function parseClause(raw) {
   if (/^(help|commands|what can (you|i) (do|say|type)|examples?)$/.test(t)) return [A('help')];
   const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
   const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
+  // a sound system for the whole room, and moving-head lights on totems
+  {
+    const snd = /\b(speakers?|sound\s*system|pa\s*system|line\s*arrays?|subwoofers?|subs)\b/.test(t), mh = /\bmoving\s*-?\s*heads?(\s*-?\s*lights?)?\b|\bbeam\s*lights?\b/.test(t);
+    if ((snd || mh) && !/\btruss/.test(t) && !/\b(how many|count)\b/.test(t)) {
+      if (rm) return [...(snd ? [A('remove', { target: 'speakers' })] : []), ...(mh ? [A('remove', { target: 'movingheads' })] : [])];
+      const nm = t.match(/\b(\d+)\s+(?:moving|beam)/);
+      if (mh || /\b(fill|cover|whole|entire|all|room|hall|system|everywhere|proper|good|big|line)\b/.test(t)) return [...(snd ? [A('sound')] : []), ...(mh ? [A('movingheads', { number: nm ? +nm[1] : null, color: color || null })] : [])];
+    }
+  }
   // a frame of truss with lights and flowers around the dance floor
   if (/\btruss(es|ing)?\b|\bcanopy\b.*\bdance|\bflowers?\b.*\b(above|over)\b.*\bdance|\b(flowers?|strands?)\s+hanging\b|\bhanging\s+(flowers?|strands?)\b/.test(t) && !/\bscreen/.test(t)) {
     if (rm) return [A('remove', { target: 'truss' })];

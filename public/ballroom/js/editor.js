@@ -5,7 +5,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { byId, ITEMS } from './catalog.js';
-import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize, trussHeads } from './models.js';
+import { compose, DINING_DEFAULTS, STOOL_DEFAULT, defaultSeats, tableSize, trussHeads, headAim } from './models.js';
 import { textTexture, washTexture, glowTexture, screenTexture, monogramTexture } from './textures.js';
 import { X0, Z0, W, D, STAGE, SECTIONS, DOORS } from './room.js';
 
@@ -198,6 +198,16 @@ export class Editor {
         const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: glowTexture(0.9, 0.15), color: col, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
         pool.rotation.x = -Math.PI / 2; pool.position.set(to.x, 0.045, to.z); pool.userData.moodGlow = true; pool.visible = !!show; obj.extra.add(pool);
       }
+    }
+    if (o.model === 'movinghead') {
+      // one beam up across the room, stopping at the ceiling (evening and dance lighting only)
+      const col = new THREE.Color(o.beam || '#ffe2b0'), show = this.v.mood && this.v.mood !== 'bright';
+      const { from, dir } = headAim(o), f = new THREE.Vector3(...from), dv = new THREE.Vector3(...dir);
+      const L = Math.max(1, ((this.v.room.H || 6) - 0.05 - f.y) / Math.max(0.2, dv.y));
+      const g = new THREE.CylinderGeometry(0.5, 0.08, L, 20, 1, true); g.translate(0, L / 2, 0);
+      const cone = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.055, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }));
+      cone.position.copy(f).addScaledVector(dv, 0.18); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv);
+      cone.userData.moodGlow = true; cone.visible = !!show; cone.renderOrder = 4; obj.extra.add(cone);
     }
     if (o.model === 'ledscreen') {
       const w = o.w || 5, h = o.h || 3, lift = o.lift ?? 0.6;
