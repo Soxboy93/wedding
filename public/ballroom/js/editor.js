@@ -462,7 +462,7 @@ export class Editor {
     const stageOk = p.section === 'all' || p.section === 'jasmine' || (STAGE.x0 > b.x0 && STAGE.x1 < b.x1);
     const stageOn = stageOk && this.v.room.cfg.stage !== false;
     const stageW = STAGE.x1 - STAGE.x0, stageCx = (STAGE.x0 + STAGE.x1) / 2;
-    const useHotelStage = p.kosha === 'stage' && stageOk;
+    const useHotelStage = p.kosha === 'stage' && stageOn; // no stage in the room: the kosha stands against the wall instead
     const bareStage = p.kosha === 'none' && stageOn; // no kosha: the hotel's stage stays free (the DJ goes on it)
     const kw = Math.min(9, span * 0.6), kd = 4;
     let kz = -Z0 - kd / 2 - (useHotelStage ? 0 : 0.6);

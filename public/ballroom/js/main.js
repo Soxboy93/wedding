@@ -67,7 +67,7 @@ window.ballroom = { viewer, editor, run: (a) => runAction(a) };
 
 // ---------------------------------------------------------------- storage: this device + the planner server
 const LS_DESIGNS = 'ballroom:designs', LS_CUR = 'ballroom:current';
-const ROOM_DEFAULTS = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: true, curtains: 'open' };
+const ROOM_DEFAULTS = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: false, curtains: 'open' };
 let designs = {};
 try { designs = JSON.parse(store.get(LS_DESIGNS) || '{}') || {}; } catch { designs = {}; }
 let current = null;
@@ -988,7 +988,7 @@ function layoutForm(p) {
     <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
     <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Both sides of the dance floor, by the stage'], ['both', 'Both ends of the room, half at each end'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>
     <h3 class="full" style="margin:6px 0 0">Stage &amp; dance floor</h3>
-    <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', "On the hotel's stage"], ['wall', 'Against the south wall']], p.kosha)}</label>
+    <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', 'On the stage (when one is added in Room settings)'], ['wall', 'Against the south wall']], p.kosha)}</label>
     <label><span>Kosha sofa</span>${pic('sofa', KOSHA_SOFAS, p.sofa)}</label>
     <label><span>Dance floor</span>${sel('dance', [[0, 'None'], [6, '6 × 6 m'], [8, '8 × 8 m'], [10, '10 × 10 m'], [12, '12 × 12 m']], p.dance)}</label>
     <label><span>Dance floor finish</span>${sel('floor', ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
@@ -1317,11 +1317,11 @@ function openSettings() {
     <label><span>Ceiling height — <b id="ceilV">${R.ceiling} m</b> <i>(please confirm with the hotel)</i></span><input type="range" name="ceiling" min="4" max="9" step="0.25" value="${R.ceiling}"></label>
     <label><span>Carpet</span><select class="in" name="carpet">${Object.entries(CARPETS).map(([k, c]) => `<option value="${k}" ${R.carpet === k ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <label><span>Wall fabric</span><div style="display:flex;gap:6px;align-items:center">${['#bdbec0', '#d9d9d7', '#d8cbb5', '#e9e2d6', '#c9b79c', '#6e6257'].map((c) => `<button type="button" class="sw ${R.wall === c ? 'on' : ''}" data-wall="${c}" style="background:${c}"></button>`).join('')}<input type="color" name="wall" value="${R.wall}" style="width:32px;height:28px;border:0;background:none;padding:0"></div></label>
-    <label class="check"><input type="checkbox" name="stage" ${R.stage ? 'checked' : ''}> Show the hotel's built-in stage</label>
+    <label class="check"><input type="checkbox" name="stage" ${R.stage ? 'checked' : ''}> Add a stage on the south wall (10.4 × 4.2 m, 60 cm high — the ballroom has none built in)</label>
     <label class="check"><input type="checkbox" name="curtains" ${R.curtains === 'closed' ? 'checked' : ''}> Close the window curtains</label>
     <label><span>Picture quality</span><select class="in" name="quality">${[['high', 'High (best looking)'], ['medium', 'Medium'], ['low', 'Low (older laptops & phones)']].map(([v, l]) => `<option value="${v}" ${viewer.quality === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <div style="display:grid;gap:8px;align-content:start;padding-top:18px"><label class="check"><input type="checkbox" name="labels" ${editor.labels ? 'checked' : ''}> Show table numbers</label><label class="check"><input type="checkbox" name="snap" ${editor.snapOn ? 'checked' : ''}> Snap and line up while dragging (hold Alt to move freely)</label></div>
-    <p class="full muted" style="font-size:12px">Room size ${'39.8 × 22.4 m'} (Iris 13.2 m, Jasmine 13.2 m, Orchid 13.4 m wide), doors, windows and stage are measured from the hotel's CAD layout of 28 Sep 2022.</p>
+    <p class="full muted" style="font-size:12px">Room size ${'39.8 × 22.4 m'} (Iris 13.2 m, Jasmine 13.2 m, Orchid 13.4 m wide), doors and windows are measured from the hotel's CAD layout of 28 Sep 2022.</p>
   </form>`);
   const f = $('#sf', sheet);
   f.addEventListener('input', (e) => { if (e.target.name === 'ceiling') $('#ceilV', sheet).textContent = e.target.value + ' m'; });

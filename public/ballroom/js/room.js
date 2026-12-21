@@ -1,6 +1,6 @@
 // The Grand Ballroom, level B, Grand Hyatt Amman — built from the hotel's CAD layout (28.09.2022):
 // 39.82 m x 22.35 m inside, split by two movable partitions into Iris (west), Jasmine and Orchid (east).
-// Foyer doors on the north wall, terrace doors and glazing on the west, a built-in stage on the south wall.
+// Foyer doors on the north wall, terrace doors and glazing on the west, an optional stage on the south wall (the hotel has none built in).
 // The ceiling height is not on the drawings; it defaults to 6 m and can be changed in Settings.
 // Finishes follow the hotel's venue photos: blue wave carpet, dove-grey panelled walls, a white tray ceiling
 // with cove lighting and one modern crystal fixture on a mirror plate in each section.
@@ -45,7 +45,7 @@ export class Ballroom {
     this.scene = scene;
     this.group = new THREE.Group(); this.group.name = 'ballroom';
     scene.add(this.group);
-    this.cfg = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: true, curtains: 'open' };
+    this.cfg = { section: 'all', ceiling: 6, carpet: 'hyatt', wall: '#bdbec0', stage: false, curtains: 'open' };
     this.lights = [];
   }
   build(cfg = {}) {
@@ -65,7 +65,7 @@ export class Ballroom {
     this.group.traverse((o) => { if (o.isMesh && !o.userData.noShadow) { o.receiveShadow = true; } });
   }
   setConfig(cfg) {
-    const rebuild = ['ceiling', 'carpet', 'wall'].some((k) => k in cfg && cfg[k] !== this.cfg[k]);
+    const rebuild = ['ceiling', 'carpet', 'wall', 'stage'].some((k) => k in cfg && cfg[k] !== this.cfg[k]);
     Object.assign(this.cfg, cfg);
     if (rebuild) this.build();
     else { this.buildPartitions(this.H); if (this.stage) this.stage.visible = this.cfg.stage; this.updateCurtains(); }
@@ -210,7 +210,7 @@ export class Ballroom {
     const S = (a) => W - a;
     this.buildWall(W, H, [
       ...SOUTH_SINGLE.map((a) => sgl(S(a))), dbl(S(SOUTH_SERVICE), 2.4),
-      { type: 'cut', a: S(STAGE.x1 - X0), b: S(STAGE.x0 - X0), h: 4.2 },
+      ...(this.cfg.stage ? [{ type: 'cut', a: S(STAGE.x1 - X0), b: S(STAGE.x0 - X0), h: 4.2 }] : []), // no stage: the wall runs straight through
     ], (g) => { g.position.set(-X0, 0, -Z0); g.rotation.y = Math.PI; g.userData.south = true; });
     // West wall (terrace): from south to north, room side +x.
     const Wz = (a) => D - a;
