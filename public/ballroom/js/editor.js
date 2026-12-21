@@ -211,7 +211,7 @@ export class Editor {
     }
     if (o.model === 'ledscreen') {
       const w = o.w || 5, h = o.h || 3, lift = o.lift ?? 0.6;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTexture(o.text ?? 'Yazan & Jude', w, h), toneMapped: false }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: screenTexture(o.text ?? 'Yazan & Jude', w, h, o.art), toneMapped: false }));
       m.userData.ownMap = true; m.position.set(0, lift + h / 2, 0.04);
       obj.extra.add(m);
     } else if (o.model === 'easel' && (o.text ?? 'Yazan & Jude')) {

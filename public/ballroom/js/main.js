@@ -523,7 +523,7 @@ const DRAPE_STYLES = [['straight', 'Straight'], ['swag', 'Swags on top'], ['tieb
 const screenInfo = (o) => { const w = o.w || 5, h = o.h || 3, cols = Math.max(1, Math.round(w / 0.5)), rows = Math.max(1, Math.round(h / 0.5)); return { w, h, cols, rows, panels: cols * rows, area: r2(w * h), top: (o.lift ?? 0.6) + h }; };
 const modelFields = (o) => { const f = MODEL_FIELDS[o.model]; return typeof f === 'function' ? f(o) : f || []; };
 const LINENS = ['white', 'ivory', 'cream', 'champagne', 'blush', 'pink', 'rose', 'lilac', 'burgundy', 'sage', 'emerald', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver'];
-const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', led: 'LED starlit', wood: 'Parquet' };
+const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', print: 'Printed (blue watercolour)', led: 'LED starlit', wood: 'Parquet' };
 const nice = (v) => NICE[v] || String(v).charAt(0).toUpperCase() + String(v).slice(1);
 const hexOf = (v) => (COLORS[v] || v);
 
@@ -539,7 +539,7 @@ const F = {
 const PLATFORM_STYLES = [['carpet', 'Carpet'], ['white', 'White'], ['mirror', 'Mirror'], ['gloss', 'Black gloss']];
 const MODEL_FIELDS = {
   kosha: [F.num('w', 'Width', 3, 14, 0.25), F.num('d', 'Depth', 2.5, 6, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('backdrop', 'Backdrop', [['flowers', 'Flower wall'], ['arch', 'Flower arch'], ['screen', 'LED screen'], ['none', 'None']]), F.flowers(), F.pick('sofa', 'Sofa', KOSHA_SOFAS), F.sw('carpet', 'Platform', ['#e9e1d2', '#f3efe7', '#d9c7a3', '#e9c4c0', '#6d1b2b', '#1e2a52', '#145a43', '#1b1a19'])],
-  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
+  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
   dancetruss: [F.num('w', 'Width', 4, 18, 0.5), F.num('d', 'Depth', 4, 18, 0.5), F.num('h', 'Height', 3, 5.6, 0.1), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('style', 'Flower design', [['strands', 'Hanging strands (lighter, costs less)'], ['cloud', 'Full flower ceiling']]), F.chips('hang', 'Hanging strands', [[1, 'Some'], [2, 'More'], [3, 'Lots']]), F.chips('flowers', 'Flowers above', ['none', ...Object.keys(FLOWER_SETS)]), F.chips('drape', 'Tower drapes', ['none', 'white', 'ivory', 'champagne', 'blush', 'lightblue', 'blue', 'navy']), F.chips('lights', 'Lights', [['on', 'Full rig'], ['few', 'Four lights'], ['off', 'None']]), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   runway: [F.num('w', 'Width', 1, 4, 0.1), F.num('d', 'Length', 2, 22, 0.5), F.num('h', 'Height', 0.1, 0.8, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
@@ -559,8 +559,9 @@ const MODEL_FIELDS = {
   cake: [F.chips('tiers', 'Tiers', [[3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]), F.flowers(), F.sw('clothColor', 'Table cloth', LINENS)],
   sweetheart: [F.flowers(), F.pick('chair', 'Chairs', CHAIRS), F.sw('clothColor', 'Table cloth', LINENS)],
   buffet: [F.num('w', 'Length', 2, 14, 0.5), F.sw('clothColor', 'Linen', LINENS)],
-  ledscreen: [F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 1, 8, 0.5), F.num('lift', 'Bottom edge above floor', 0, 4, 0.1), F.chips('mount', 'Stands on', [['stand', 'Floor stand'], ['truss', 'Truss goal-post'], ['hang', 'Hung from ceiling'], ['wall', 'Wall / stage']]), F.text('text', 'Text on screen')],
+  ledscreen: [F.num('w', 'Width', 1, 24, 0.5), F.num('h', 'Height', 1, 8, 0.5), F.num('lift', 'Bottom edge above floor', 0, 4, 0.1), F.chips('mount', 'Stands on', [['stand', 'Floor stand'], ['truss', 'Truss goal-post'], ['hang', 'Hung from ceiling'], ['wall', 'Wall / stage']]), F.text('text', 'Text on screen'), F.chips('art', 'Artwork', [['', 'None'], ['leaves', 'Blue leaves']])],
   uplight: [F.color('color', 'Light colour')],
+  candlewall: [F.num('w', 'Width', 1, 6, 0.2), F.num('h', 'Height', 2, 5.5, 0.25), F.flowers()],
   speaker: [F.chips('type', 'Speaker', [['stand', 'Box on stand'], ['column', 'Column (fill)'], ['array', 'Main stack with subwoofers']])],
   movinghead: [F.num('h', 'Totem height', 1, 3, 0.5), F.num('tilt', 'Beam tilt from straight up', 0, 75, 5, '°'), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   easel: [F.text('text', 'Sign text'), F.chips('finish', 'Easel', ['gold', 'white', 'black', 'walnut'])],
@@ -1210,7 +1211,7 @@ function survey() {
   li('Speakers on stands', count((o) => o.o.model === 'speaker' && !['array', 'column'].includes(o.o.type)), 'speakers');
   li('Moving-head lights on truss totems', count((o) => o.o.model === 'movinghead'), 'lights');
   const other = sec('Other decor');
-  const known = new Set(['dancetruss', 'dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'movinghead', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
+  const known = new Set(['dancetruss', 'dancefloor', 'runway', 'riser', 'kosha', 'drape', 'drapecol', 'ceildrape', 'ledscreen', 'uplight', 'dj', 'speaker', 'movinghead', 'candlewall', 'chair', 'sofa', 'pouf', 'majlis', 'table', 'stool']);
   const od = new Map();
   for (const o of objs) if (!o.o.dining && !known.has(o.o.model)) { const k = nameOf(o) + (o.o.model === 'custom' ? ' (made to order)' : ''); od.set(k, (od.get(k) || 0) + 1); }
   for (const o of objs) if (o.o.model === 'table' && !o.o.dining && !(o.o.stools > 0)) { const k = (byId[o.d.ref] || { name: 'Table' }).name; od.set(k, (od.get(k) || 0) + 1); }
@@ -1640,7 +1641,7 @@ function runAction(a) {
     }
     case 'dance': {
       const df = objsOf('dance')[0];
-      const style = ['whitegloss', 'marble', 'blackgloss', 'checker', 'led', 'wood'].includes(a.style) ? a.style : undefined;
+      const style = ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood'].includes(a.style) ? a.style : undefined;
       if (!df) return relayout({ dance: a.width || 8, ...(style ? { floor: style } : {}) });
       const patch = {}; if (a.width) patch.w = a.width; if (a.height || a.width) patch.d = a.height || a.width; if (style) patch.style = style;
       if (a.value != null && a.key === 'monogram') patch.monogram = a.value;

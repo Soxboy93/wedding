@@ -95,6 +95,16 @@ function tableBuild(p, o) {
   const th = glass ? 0.02 : o.h > 0.9 ? 0.035 : 0.045;
   const ty = h - th;
   // top
+  if (o.hole) { // a ring table: the middle is open so a tree can stand in it
+    const sh = ellipseShape(w / 2, d / 2), hr = Math.min(o.hole, w - 0.7) / 2, hp = new THREE.Path(); hp.absellipse(0, 0, hr, hr, 0, 2 * PI, true); sh.holes.push(hp);
+    p.add(prism(sh, 0.06, h - 0.06, 0.006, 48), TOP);
+    const rin = new THREE.Shape(); rin.absellipse(0, 0, hr + 0.012, hr + 0.012, 0, 2 * PI, false); const rh = new THREE.Path(); rh.absellipse(0, 0, hr - 0.004, hr - 0.004, 0, 2 * PI, true); rin.holes.push(rh);
+    p.add(prism(rin, 0.1, h - 0.1, 0, 48), finish('black'));
+    if (o.noBase) return;
+    const lr = (w / 2 + hr) / 2 + 0.05;
+    for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * 2 * PI; p.add(T(lathe(PROFILES.turned, 0.05, h - 0.06, 16), Math.sin(a) * lr, 0, Math.cos(a) * lr), F); }
+    return;
+  }
   if (!o.noTop) {
     p.add(prism(topShape(o.shape, w, d), th, ty, glass ? 0.004 : 0.008), TOP);
     if (o.top === 'mirror' && o.finish !== 'mirror') p.add(prism(topShape(o.shape, w + 0.03, d + 0.03), 0.012, ty - 0.01, 0.003), F);
@@ -595,7 +605,7 @@ function chargerBuild(p, o) {
   for (let j = 1; j < rings; j++) for (let i = 0; i < n; i++) { const a = 1 + (j - 1) * n + i, b = 1 + (j - 1) * n + ((i + 1) % n), c = a + n, d = b + n; idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   const col = s.color || 'gold';
-  const M = ['gold', 'silver', 'champagne', 'mirror'].includes(col) ? finish(col) : col === 'clear' ? ['glass', null] : col === 'pearl' ? finish('pearl') : col === 'natural' ? finish('rattan') : ['white', 'ivory', 'black'].includes(col) || style === 'china' ? ['ceramic', col === 'black' ? '#151515' : col === 'blue' ? '#e8eef7' : COLORS[col] || '#f6f2ea'] : ['tintglass', COLORS[col] || col];
+  const M = ['gold', 'silver', 'champagne', 'mirror'].includes(col) ? finish(col) : col === 'clear' ? ['glass', null] : col === 'pearl' ? finish('pearl') : col === 'natural' ? finish('rattan') : ['white', 'ivory', 'black'].includes(col) || style === 'china' ? ['ceramic', col === 'black' ? '#151515' : col === 'blue' ? '#e8eef7' : COLORS[col] || '#f6f2ea'] : ['blue', 'navy'].includes(col) && style !== 'china' ? ['ceramic', col === 'navy' ? '#16245c' : '#1f3f9c'] : ['tintglass', COLORS[col] || col];
   p.add(g, M);
   if (s.rim) p.add(T(torus(R * 0.98, 0.003, 4, 64), 0, 0.012, 0, PI / 2), finish(s.rim));
   if (style === 'china') p.add(T(torus(R * 0.8, 0.012, 3, 48), 0, 0.009, 0, PI / 2, 0, 0, 1, 1, 0.2), ['ceramic', '#2f4f8a']);
@@ -651,6 +661,13 @@ function centerpieceBuild(p, o) {
       p.add(T(lathe([[0, 0], [1, 0], [1, 0.02], [0.18, 0.08], [0.12, 0.5], [0.18, 0.92], [0.9, 0.98], [0.9, 1], [0, 1]], 0.16, 0.75, 24), 0, 0, 0), finish(o.stand || 'gold'));
       bouquet(p, set, 90, 0.32, 0.26, 0.32, 0, 0.82, 0, 5, true, false);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; p.add(tube([[Math.sin(a) * 0.2, 0.8, Math.cos(a) * 0.2], [Math.sin(a) * 0.38, 0.62, Math.cos(a) * 0.38], [Math.sin(a) * 0.42, 0.45, Math.cos(a) * 0.42]], 0.008, 8, 4), 'leaf'); }
+      break;
+    }
+    case 'lamp': { // a small cordless table lamp
+      const M = finish(o.stand || 'gold');
+      p.add(T(cyl(0.07, 0.08, 0.015, 24), 0, 0.0075, 0), M); p.add(T(cyl(0.012, 0.012, 0.2, 10), 0, 0.115, 0), M);
+      p.add(T(cyl(0.07, 0.11, 0.13, 24, true), 0, 0.27, 0), 'led'); p.add(T(cyl(0.07, 0.07, 0.004, 24), 0, 0.336, 0), M);
+      bouquet(p, set, 14, 0.2, 0.04, 0.2, 0, 0, 0, 6);
       break;
     }
     case 'candles': {
@@ -952,6 +969,29 @@ function speakerBuild(p, o) {
     p.add(post(0.02, 0.6, 0, 1.2, 0), blk); p.add(block(0.35, 0.55, 0.3, 0, 1.7, 0, 0.02), blk); p.add(block(0.29, 0.47, 0.012, 0, 1.74, 0.15), gr);
   }
 }
+// The architectural backdrop piece: an open black frame of shelves filled with candles in glass, greenery at its foot.
+function candleWallBuild(p, o) {
+  const w = o.w || 2.4, h = o.h || 4, dp = 0.5, blk = finish('black'), R = rng(Math.round(w * 10 + h));
+  const cols = Math.max(2, Math.round(w / 0.8)), rows = Math.max(3, Math.round(h / 0.75));
+  for (let i = 0; i <= cols; i++) for (const z of [-dp / 2, dp / 2]) p.add(post(0.016, h, -w / 2 + (w * i) / cols, 0, z, 6), blk);
+  for (let j = 0; j <= rows; j++) {
+    const y = (h * j) / rows;
+    for (const z of [-dp / 2, dp / 2]) p.add(rod([-w / 2, y, z], [w / 2, y, z], 0.014, 6), blk);
+    for (let i = 0; i <= cols; i++) { const x = -w / 2 + (w * i) / cols; p.add(rod([x, y, -dp / 2], [x, y, dp / 2], 0.012, 6), blk); }
+    if (j === rows) break;
+    if (j) p.add(block(w - 0.02, 0.012, dp - 0.02, 0, y, 0), ['glass', null]);
+    for (let i = 0; i < cols; i++) {
+      const cx = -w / 2 + (w * (i + 0.5)) / cols, n = 2 + Math.floor(R() * 3);
+      for (let k = 0; k < n; k++) {
+        const x = cx + (R() - 0.5) * (w / cols - 0.24), z = (R() - 0.5) * (dp - 0.2), ch = 0.16 + R() * 0.3;
+        p.add(T(cyl(0.055, 0.055, ch, 16, true), x, y + 0.012 + ch / 2, z), ['glass', null]);
+        p.add(T(cyl(0.034, 0.034, ch * 0.55, 12), x, y + 0.012 + ch * 0.275, z), 'wax');
+        p.add(T(sphere(0.011, 6, 6), x, y + 0.012 + ch * 0.55 + 0.016, z, 0, 0, 0, 1, 2, 1), 'flame');
+      }
+    }
+  }
+  bouquet(p, o.flower || 'bluewhite', Math.round(26 * w), w * 0.5, 0.16, 0.3, 0, 0.05, dp / 2 + 0.12, 8);
+}
 // A moving-head light on a short truss totem. headAim gives where its lens is and which way it points.
 export function headAim(o) {
   const h = o.h || 2, t = (o.tilt ?? 40) * PI / 180;
@@ -1194,10 +1234,18 @@ function decorBuild(p, o) {
       break;
     }
     case 'speaker': speakerBuild(p, o); break;
+    case 'candlewall': candleWallBuild(p, o); break;
     case 'movinghead': movingHeadBuild(p, o); break;
     case 'uplight': p.add(block(0.22, 0.12, 0.22, 0, 0, 0, 0.02), finish('black')); p.add(T(cyl(0.07, 0.07, 0.01, 20), 0, 0.125, 0), 'led'); break;
     case 'candles': for (let i = 0; i < 7; i++) { const R = rng(i + 3), a = i * 2.3, r = i ? 0.15 + R() * 0.12 : 0, h = 0.15 + R() * 0.45; p.add(T(cyl(0.045, 0.045, h, 20), Math.sin(a) * r, h / 2, Math.cos(a) * r), 'wax'); p.add(T(sphere(0.01, 6, 6), Math.sin(a) * r, h + 0.015, Math.cos(a) * r, 0, 0, 0, 1, 2, 1), 'flame'); } break;
-    case 'tree': {
+    case 'tree': if (o.big) { // an olive tree standing through the opening of a ring table
+      p.add(T(lathe([[0, 0], [0.75, 0], [1, 0.85], [1.05, 0.9], [1.05, 1], [0, 1]], 0.26, 0.5, 24), 0, 0, 0), finish('white'));
+      p.add(tube([[0, 0.45, 0], [0.06, 1.0, 0.03], [-0.05, 1.5, 0.0], [0.03, 1.95, 0.04]], 0.055, 16, 8), 'bark');
+      const R = rng(31);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + R(); p.add(tube([[0.02, 1.8, 0.03], [Math.sin(a) * 0.35, 2.15, Math.cos(a) * 0.35], [Math.sin(a) * 0.75, 2.45 + R() * 0.2, Math.cos(a) * 0.75]], 0.022, 10, 6), 'bark'); }
+      for (let i = 0; i < 64; i++) { const a = R() * 2 * PI, r = Math.sqrt(R()) * 1.05, y = 2.15 + R() * 0.95 - r * 0.25; const g = flat(new THREE.IcosahedronGeometry(0.17 + R() * 0.12, 0)); p.add(T(g, Math.sin(a) * r, y, Math.cos(a) * r, R(), R(), R(), 1, 0.7, 1), 'foliage'); }
+      break;
+    } else {
       p.add(T(lathe([[0, 0], [0.75, 0], [1, 0.85], [1.05, 0.9], [1.05, 1], [0, 1]], 0.32, 0.55, 28), 0, 0, 0), 'terracotta');
       p.add(tube([[0, 0.5, 0], [0.05, 1.0, 0.02], [-0.04, 1.4, 0.0], [0.02, 1.7, 0.03]], 0.045, 16, 8), 'bark');
       const R = rng(12);
@@ -1312,7 +1360,7 @@ export function compose(o) {
       foot = { shape: isRound(o.shape) ? 'round' : 'rect', w, d }; top = h;
       const dressed = o.dining || o.cloth && o.cloth !== 'none';
       const floor = o.cloth === 'floor';
-      const t = { shape: o.shape, base: o.base, finish: o.finish, top: o.top, h: o.h, w: o.w, d: o.d };
+      const t = { shape: o.shape, base: o.base, finish: o.finish, top: o.top, h: o.h, w: o.w, d: o.d, hole: o.hole };
       if (floor) t.noBase = true;
       add('table', t);
       if (dressed && o.cloth && o.cloth !== 'none') add('cloth', { shape: o.shape, w, d, h, style: o.cloth, color: o.clothColor || 'ivory' });
@@ -1324,7 +1372,7 @@ export function compose(o) {
         const cOpts = ch ? { ...ch.opts } : { style: 'louis', frame: 'gold', seat: 'white' };
         const yTop = h + (o.cloth && o.cloth !== 'none' ? 0.008 : 0);
         for (const [x, z, a] of spots) {
-          add('chair', { style: cOpts.style, frame: cOpts.frame, seat: cOpts.seat, back: cOpts.back, ...(cOpts.model === 'stool' ? { stool: 1 } : {}) }, M4(x, 0, z, a));
+          add('chair', { style: cOpts.style, frame: cOpts.frame, seat: o.chairSeat || cOpts.seat, back: cOpts.back, ...(cOpts.model === 'stool' ? { stool: 1 } : {}) }, M4(x, 0, z, a));
           if (h < 0.9 && o.charger !== 'none') {
             const inward = 0.3 + 0.2; // from chair spot to place setting
             const px = x + Math.sin(a) * inward, pz = z + Math.cos(a) * inward;
@@ -1334,16 +1382,21 @@ export function compose(o) {
         }
         if (o.centerpiece && o.centerpiece !== 'none') {
           const cp = { style: o.centerpiece, flower: o.flower || 'white', stand: o.stand || (o.cutlery === 'silver' ? 'silver' : 'gold') };
-          if (isRound(o.shape) && w < 2.6 || o.shape === 'square') add('centerpiece', cp, M4(0, yTop, 0));
+          if (o.hole) { // the signature tree in the opening, candles and small flowers round the ring
+            add('decor', { model: 'tree', big: 1 });
+            const rr = o.hole / 2 + 0.17;
+            for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; add('centerpiece', i % 2 ? { ...cp, style: 'lamp' } : { ...cp, style: cp.style === 'high' ? 'candles' : cp.style }, M4(Math.sin(a) * rr, yTop, Math.cos(a) * rr, a, 0.62)); }
+          } else if (isRound(o.shape) && w < 2.6 || o.shape === 'square') add('centerpiece', cp, M4(0, yTop, 0));
           else { const k = Math.max(1, Math.round(w / 1.3)); for (let i = 0; i < k; i++) add('centerpiece', cp, M4(-w / 2 + w * (i + 0.5) / k, yTop, o.shape === 'half' ? d * 0.25 : 0)); }
         }
         foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
       } else if (o.stools > 0) {
         // a high table that carries its own bar stools (a friends' area, a bar corner)
         const st = (byId[o.stool] && byId[o.stool].opts.model === 'stool' ? byId[o.stool] : byId[STOOL_DEFAULT]).opts;
-        for (const [x, z, a] of seatSpots(o, Math.min(12, Math.round(o.stools)))) add('chair', { style: st.style, frame: st.frame, seat: st.seat, stool: 1 }, M4(x, 0, z, a));
+        for (const [x, z, a] of seatSpots(o, Math.min(12, Math.round(o.stools)))) add('chair', { style: st.style, frame: st.frame, seat: o.stoolSeat || st.seat, stool: 1 }, M4(x, 0, z, a));
         foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
       }
+      if (!o.dining && o.centerpiece && o.centerpiece !== 'none') add('centerpiece', { style: o.centerpiece, flower: o.flower || 'white', stand: 'gold' }, M4(0, h, 0, 0, h > 0.9 ? 0.7 : 0.9)); // a lamp, candles or flowers on a coffee or high table
       break;
     }
     case 'chair': add('chair', { style: o.style, frame: o.frame, seat: o.seat, back: o.back }); foot = { shape: 'rect', w: 0.5, d: 0.5 }; break;
@@ -1401,6 +1454,7 @@ export function compose(o) {
     case 'movinghead': add('decor', { model: 'movinghead', h: o.h, tilt: o.tilt, finish: o.finish }); foot = { shape: 'rect', w: 0.65, d: 0.65 }; top = (o.h || 2) + 0.5; break;
     case 'uplight': add('decor', { model: 'uplight' }); foot = { shape: 'rect', w: 0.3, d: 0.3 }; break;
     case 'candles': add('decor', { model: 'candles' }); foot = { shape: 'round', w: 0.6, d: 0.6 }; break;
+    case 'candlewall': add('decor', { model: 'candlewall', w: o.w, h: o.h, flower: o.flower }); foot = { shape: 'rect', w: (o.w || 2.4) + 0.1, d: 0.7 }; top = o.h || 4; break;
     case 'tree': add('decor', { model: 'tree' }); foot = { shape: 'round', w: 1.0, d: 1.0 }; break;
     case 'easel': add('decor', { model: 'easel', finish: o.finish }); foot = { shape: 'rect', w: 0.8, d: 0.7 }; break;
     case 'heater': add('decor', { model: 'heater', style: o.style }); foot = { shape: 'round', w: 0.7, d: 0.7 }; break;

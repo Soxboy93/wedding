@@ -314,6 +314,10 @@ export function floorTiles(style) {
       for (let i = 0; i < 26; i++) { x.strokeStyle = `rgba(150,145,138,${0.08 + R() * 0.16})`; x.lineWidth = 0.6 + R() * 2.2; x.beginPath(); let px = R() * S, py = R() * S; x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (R() - 0.5) * 150; py += (R() - 0.3) * 110; x.lineTo(px, py); } x.stroke(); }
       x.strokeStyle = '#c9a55a'; x.lineWidth = 4;
       for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * 256, 0); x.lineTo(i * 256, S); x.stroke(); x.beginPath(); x.moveTo(0, i * 256); x.lineTo(S, i * 256); x.stroke(); }
+    } else if (style === 'print') { // a printed floor: pale blue watercolour wash with a navy and gold border line
+      const g = x.createRadialGradient(S / 2, S / 2, 20, S / 2, S / 2, S * 0.75); g.addColorStop(0, '#fbfcff'); g.addColorStop(0.6, '#e3ecfa'); g.addColorStop(1, '#bcd0f0'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+      const R = rng(19);
+      for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${70 + R() * 60},${110 + R() * 60},${200 + R() * 40},${0.03 + R() * 0.05})`; x.beginPath(); x.ellipse(R() * S, R() * S, 30 + R() * 90, 20 + R() * 60, R() * 3, 0, 7); x.fill(); }
     } else if (style === 'wood') {
       return woodTexture('#9a6e46', 4);
     } else {
@@ -333,12 +337,24 @@ export function textTexture(text, { w = 512, h = 128, color = '#2a2a2a', bg = nu
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 // What an LED wall of w × h metres shows: the couple's names on a deep warm glow, with the seams of its 0.5 m cabinets.
-export function screenTexture(text, w, h) {
+export function screenTexture(text, w, h, art) {
   const px = 1024, cw = px, ch = Math.max(128, Math.min(2048, Math.round(px * h / w)));
   const [c, x] = canvas(cw, ch);
   const g = x.createRadialGradient(cw / 2, ch / 2, 10, cw / 2, ch / 2, Math.max(cw, ch) * 0.7);
   g.addColorStop(0, '#3a2a1c'); g.addColorStop(1, '#120d0a');
   x.fillStyle = g; x.fillRect(0, 0, cw, ch);
+  if (art === 'leaves') { // soft blue watercolour leaves on a pale ground
+    const bg = x.createLinearGradient(0, 0, cw, ch); bg.addColorStop(0, '#eef4fc'); bg.addColorStop(1, '#cfe0f6'); x.fillStyle = bg; x.fillRect(0, 0, cw, ch);
+    const R = rng(7 + Math.round(w * 3 + h)), tones = ['#2c4f96', '#3f6fc4', '#6f9be0', '#9dbcec', '#1d3470'];
+    for (let s2 = 0; s2 < 5; s2++) {
+      let px = cw * (0.15 + R() * 0.7), py = ch * (1.02 - s2 * 0.04); const lean = (R() - 0.5) * 0.5, len = ch * (0.55 + R() * 0.45), n = 9 + Math.floor(R() * 5);
+      x.strokeStyle = tones[4]; x.globalAlpha = 0.55; x.lineWidth = cw / 190; x.beginPath(); x.moveTo(px, py);
+      const pts = []; for (let i = 1; i <= n; i++) { const t2 = i / n; pts.push([px + Math.sin(t2 * 2.2 + lean * 4) * cw * 0.1 + lean * len * t2 * 0.5, py - len * t2]); }
+      for (const q of pts) x.lineTo(q[0], q[1]); x.stroke();
+      pts.forEach((q, i) => { for (const sd of [-1, 1]) { const L = cw * (0.2 - 0.1 * (i / n)) * (0.8 + R() * 0.5), a2 = sd * (0.9 + R() * 0.4) - 0.25; x.save(); x.translate(q[0], q[1]); x.rotate(a2); x.globalAlpha = 0.5 + R() * 0.35; x.fillStyle = tones[Math.floor(R() * 4)]; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(L * 0.28, -L * 0.5, 0, -L); x.quadraticCurveTo(-L * 0.28, -L * 0.5, 0, 0); x.fill(); x.restore(); } });
+    }
+    x.globalAlpha = 1;
+  }
   if (text) {
     const size = Math.min(ch * 0.32, cw * 1.6 / Math.max(6, text.length));
     x.fillStyle = '#f5e6c8'; x.font = `italic 600 ${Math.round(size)}px "Cormorant Garamond", Georgia, serif`;

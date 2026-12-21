@@ -190,6 +190,8 @@ export const DECOR = [
   { id: 'd-screen', name: 'LED screen', opts: { model: 'ledscreen', w: 5, h: 3, lift: 0.6, mount: 'stand' } },
   { id: 'd-screentruss', name: 'LED screen on truss (goal-post)', opts: { model: 'ledscreen', w: 8, h: 4, lift: 1.0, mount: 'truss' } },
   { id: 'd-screenhang', name: 'LED screen hung from the ceiling', opts: { model: 'ledscreen', w: 4, h: 2.5, lift: 2.2, mount: 'hang' } },
+  { id: 'd-candlewall', name: 'Candle shelf backdrop (black frame)', opts: { model: 'candlewall', w: 2.4, h: 4, flower: 'bluewhite' } },
+  { id: 'd-ledleaf', name: 'LED panel with blue leaf artwork', opts: { model: 'ledscreen', w: 2, h: 4, lift: 0, mount: 'wall', art: 'leaves', text: '' } },
   { id: 'd-speaker', name: 'Speaker on stand', opts: { model: 'speaker' } },
   { id: 'd-pa', name: 'Main speaker stack (line array on subwoofers)', opts: { model: 'speaker', type: 'array' } },
   { id: 'd-colspeaker', name: 'Column speaker (fills the sides and back)', opts: { model: 'speaker', type: 'column' } },
@@ -201,6 +203,8 @@ export const DECOR = [
   { id: 'd-photobooth', name: 'Photo-booth backdrop', opts: { model: 'flowerwall', w: 3, h: 2.6, flower: 'pink' } },
   { id: 'd-gift', name: 'Gift / guest-book table', opts: { model: 'table', shape: 'rect', base: 'block', finish: 'white', top: 'white', w: 1.8, d: 0.6, cloth: 'floor', clothColor: 'ivory' } },
 ];
+// Pieces from the planner's proposal that the We Plan catalog does not carry.
+ITEMS.push({ id: 'x-donut', cat: 'dining', page: null, photo: 'piece-donut.jpg', name: 'Donut table with olive tree · white', opts: { model: 'table', shape: 'round', base: 'turned', finish: 'white', top: 'white', w: 2, d: 2, hole: 0.8 } });
 for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: `piece-${d.id.slice(2)}.jpg` }); // rendered from the 3D models
 
 export const byId = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
