@@ -1821,11 +1821,21 @@ $('#cmd').addEventListener('click', (e) => {
 $('#cmdForm').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#cmdIn'); const v = i.value; i.value = ''; runCommand(v); });
 
 // ---------------------------------------------------------------- start
+// The standalone build can carry a design. Each new one opens once; a copy edited here is kept beside it.
+function takeShipped() {
+  const s = window.BALLROOM_DESIGN, KEY = 'ballroom:shipped';
+  if (!OFFLINE || !s || store.get(KEY) === String(s.updatedAt)) return;
+  const mine = designs[s.id];
+  if (mine && mine.updatedAt !== s.updatedAt) { const id = uid(); designs[id] = { ...mine, id, name: `${mine.name} (my earlier copy)` }; }
+  designs[s.id] = structuredClone(s);
+  writeLocal(); store.set(LS_CUR, s.id); store.set(KEY, s.updatedAt);
+}
 async function boot() {
   renderCats(); renderCards();
   if (OFFLINE || location.protocol === 'file:') $('#backLink').hidden = true;
   await Promise.race([document.fonts ? document.fonts.ready : null, new Promise((r) => setTimeout(r, 1500))]);
   await connect();
+  takeShipped();
   const curId = store.get(LS_CUR);
   const d = designs[curId] || Object.values(designs).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   if (d) openDesign(d, { intro: true });

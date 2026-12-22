@@ -14,6 +14,9 @@ const APP = path.join(ROOT, 'public', 'ballroom');
 const THREE_DIR = path.join(ROOT, 'public', 'vendor', 'three');
 const OUT = path.join(ROOT, 'dist', 'ballroom-designer.html');
 
+// the design the standalone builds open with
+const DESIGN = JSON.stringify(JSON.parse(fs.readFileSync(path.join(__dirname, 'designs', 'current.json'), 'utf8'))).replace(/</g, '\\u003c');
+
 const threePlugin = {
   name: 'three',
   setup(b) {
@@ -39,7 +42,7 @@ const threePlugin = {
     .replace('<link rel="stylesheet" href="ballroom.css">', () => `<style>${css}</style>`)
     .replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '')
     .replace('<script type="module" src="js/main.js"></script>', () =>
-      `<script>window.BALLROOM_STANDALONE=true;window.BALLROOM_PHOTOS=${JSON.stringify(photos)};</script>\n<script type="module">${code}</script>`);
+      `<script>window.BALLROOM_STANDALONE=true;window.BALLROOM_DESIGN=${DESIGN};window.BALLROOM_PHOTOS=${JSON.stringify(photos)};</script>\n<script type="module">${code}</script>`);
   if (process.argv.includes('--site')) {
     const dir = path.join(ROOT, 'dist', 'ballroom-site');
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -55,7 +58,7 @@ const threePlugin = {
       .replace('<link rel="stylesheet" href="ballroom.css">', () => `<style>${css}</style>`)
       .replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '')
       .replace('</title>', '</title>\n<meta name="claude:search" content="A 3D ballroom wedding designer: a realistic model of a hotel ballroom where you place and dress dining tables, chairs, a kosha stage, dance floor and decor from a furniture catalog. Walk through the room, switch lighting moods, plan seating and print an order list. Similar to an event floor-plan or banquet layout tool.">')
-      .replace('<script type="module" src="js/main.js"></script>', () => `<script>window.BALLROOM_STANDALONE=true;</script>\n${tags.join('\n')}\n<script type="module" src="app.js"></script>`);
+      .replace('<script type="module" src="js/main.js"></script>', () => `<script>window.BALLROOM_STANDALONE=true;window.BALLROOM_DESIGN=${DESIGN};</script>\n${tags.join('\n')}\n<script type="module" src="app.js"></script>`);
     fs.writeFileSync(path.join(dir, 'index.html'), page);
     console.log(`dist/ballroom-site: index.html, app.js (${(js.outputFiles[0].text.length / 1024).toFixed(0)} KB), ${Object.keys(photos).length} photos`);
   }
