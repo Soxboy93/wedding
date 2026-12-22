@@ -201,7 +201,7 @@ The fixed actions (leave unused fields null and parts empty):
 - screen_size {width, height, number: bottom edge height, style: mount} changes the existing screens. screen_move {place} moves the existing screen.
 - guests {number}: rebuilds the layout for that many guests. relayout {number: guests or null}: rebuilds with the current settings.
 - seats {number}: seats at every dining table.
-- tables_set {key, value} on every dining table: cloth none|short|floor; clothColor, runnerColor, napkin, flower (colour words); runner none|satin; centerpiece none|low|high|candles|candelabra; cutlery gold|silver|black|champagne|copper.
+- tables_set {key, value} on every dining table: cloth none|short|floor; clothColor, runnerColor, napkin, flower (colour words); runner none|satin; centerpiece none|low|high|candles|candelabra|garland; cutlery gold|silver|black|champagne|copper.
 - chairs {value: words describing the chair, color} / stools {value, color}: changes every dining chair or bar stool to the closest catalog one. tables {value: words, e.g. "round mirror"}: changes the dining table style.
 - dance {width, height (depth), style: whitegloss|blackgloss|checker|led|wood}: changes the dance floor (adds one if there is none).
 - dance also takes style marble (white marble with gold inlay) and {key: "monogram", value: initials such as "Y & J"} for a gold monogram in the middle.

@@ -539,7 +539,7 @@ const F = {
 const PLATFORM_STYLES = [['carpet', 'Carpet'], ['white', 'White'], ['mirror', 'Mirror'], ['gloss', 'Black gloss']];
 const MODEL_FIELDS = {
   kosha: [F.num('w', 'Width', 3, 14, 0.25), F.num('d', 'Depth', 2.5, 6, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('backdrop', 'Backdrop', [['flowers', 'Flower wall'], ['arch', 'Flower arch'], ['screen', 'LED screen'], ['none', 'None']]), F.flowers(), F.pick('sofa', 'Sofa', KOSHA_SOFAS), F.sw('carpet', 'Platform', ['#e9e1d2', '#f3efe7', '#d9c7a3', '#e9c4c0', '#6d1b2b', '#1e2a52', '#145a43', '#1b1a19'])],
-  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.chips('style', 'Floor', ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
+  dancefloor: [F.num('w', 'Width', 3, 16, 0.5), F.num('d', 'Depth', 3, 16, 0.5), F.num('h', 'Height (0.45 = level with the catwalk)', 0.03, 1, 0.01), F.chips('style', 'Floor', ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood']), F.text('monogram', 'Monogram in the middle')],
   dancetruss: [F.num('w', 'Width', 4, 18, 0.5), F.num('d', 'Depth', 4, 18, 0.5), F.num('h', 'Height', 3, 5.6, 0.1), F.chips('finish', 'Truss', ['silver', 'black']), F.chips('style', 'Flower design', [['strands', 'Hanging strands (lighter, costs less)'], ['cloud', 'Full flower ceiling']]), F.chips('hang', 'Hanging strands', [[1, 'Some'], [2, 'More'], [3, 'Lots']]), F.chips('flowers', 'Flowers above', ['none', ...Object.keys(FLOWER_SETS)]), F.chips('drape', 'Tower drapes', ['none', 'white', 'ivory', 'champagne', 'blush', 'lightblue', 'blue', 'navy']), F.chips('lights', 'Lights', [['on', 'Full rig'], ['few', 'Four lights'], ['off', 'None']]), F.chips('beam', 'Light colour', [['#ffe2b0', 'Warm'], ['#ffffff', 'White'], ['#8fb4ff', 'Blue'], ['#ff9ec4', 'Pink'], ['#c9a0ff', 'Lilac'], ['#ffc85a', 'Gold']])],
   runway: [F.num('w', 'Width', 1, 4, 0.1), F.num('d', 'Length', 2, 22, 0.5), F.num('h', 'Height', 0.1, 0.8, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
   riser: [F.num('w', 'Width', 1, 14, 0.25), F.num('d', 'Depth', 1, 8, 0.25), F.num('h', 'Height', 0.1, 1.2, 0.05), F.chips('style', 'Top', PLATFORM_STYLES)],
@@ -579,7 +579,7 @@ const DRESSING = (o) => [
   ...(o.runner && o.runner !== 'none' ? [F.sw('runnerColor', 'Runner colour', LINENS)] : []),
   F.pick('charger', 'Show plate', CHARGERS, true),
   F.pick('glass', 'Glasses', GLASSES, true),
-  F.chips('centerpiece', 'Centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall stand'], ['candles', 'Candles'], ['candelabra', 'Candelabra']]),
+  F.chips('centerpiece', 'Centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall stand'], ['candles', 'Candles'], ['candelabra', 'Candelabra'], ['garland', 'Flower garland']]),
   F.flowers(),
   F.sw('napkin', 'Napkins', LINENS),
   F.chips('cutlery', 'Cutlery', ['gold', 'silver', 'black', 'champagne', 'copper']),
@@ -977,7 +977,7 @@ function layoutForm(p) {
     <label><span>Glasses</span>${pic('glass', GLASSES, p.glass, true)}</label>
     <label><span>Table cloth</span>${sel('cloth', [['none', 'None (show the table)'], ['short', 'Short'], ['floor', 'Floor length']], p.cloth)}</label>
     <label><span>Cloth colour</span>${sel('clothColor', LINENS.map((c) => [c, nice(c)]), p.clothColor)}</label>
-    <label><span>Centerpiece</span>${sel('centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra']], p.centerpiece)}</label>
+    <label><span>Centerpiece</span>${sel('centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra'], ['garland', 'Flower garland']], p.centerpiece)}</label>
     <label><span>Flowers</span>${sel('flower', Object.keys(FLOWER_SETS).map((c) => [c, nice(c)]), p.flower)}</label>
     <label><span>Runner</span>${sel('runner', [['none', 'None'], ['satin', 'Satin runner']], p.runner)}</label>
     <label><span>Space between tables</span>${sel('aisle', [[0.5, 'Tight (1.0 m)'], [0.7, 'Standard (1.2 m)'], [1.0, 'Roomy (1.5 m)'], [1.4, 'Generous (1.9 m)']], p.aisle)}</label>
@@ -1176,7 +1176,7 @@ function survey() {
   for (const o of objs) {
     const m = o.o.model, w = o.o.w || 0, d = o.o.d || 0;
     if (m === 'dancetruss') { const hd = o.o.lights === 'off' ? 0 : o.o.lights === 'few' ? 4 : 2 * (Math.max(2, Math.round(w / 2.2)) + Math.max(2, Math.round(d / 2.2))); fl(`Truss canopy over the dance floor ${r2(w)} × ${r2(d)} m, ${r2(o.o.h || 4.4)} m high`, r2(2 * (w + d) + w + d + 4 * (o.o.h || 4.4)), 'm of truss', `${hd} moving-head lights${o.o.flowers && o.o.flowers !== 'none' ? (o.o.style || 'cloud') === 'cloud' ? `, ${nice(o.o.flowers)} flower ceiling about ${r2(w * 0.6)} × ${r2(d * 0.6)} m` : `, about ${Math.round(w * d * 0.95 * (0.45 + (o.o.hang || 1) * 0.55) * 2 / 3)} hanging ${nice(o.o.flowers)} flower strands and ${Math.round(w * d * 0.95 * (0.45 + (o.o.hang || 1) * 0.55) / 3)} fairy-light strings` : ''}`); }
-    if (m === 'dancefloor') fl(`Dance floor ${r2(w)} × ${r2(d)} m (${nice(o.o.style || 'whitegloss')})`, r2(w * d), 'm²');
+    if (m === 'dancefloor') fl(`Dance floor ${r2(w)} × ${r2(d)} m${o.o.h > 0.1 ? `, raised ${r2(o.o.h * 100)} cm` : ''} (${nice(o.o.style || 'whitegloss')})`, r2(w * d), 'm²');
     if (m === 'runway') fl(`Zaffeh runway ${r2(w)} m wide`, r2(d), 'm long', `${r2(w * d)} m²`);
     if (m === 'riser') fl(`Riser ${r2(w)} × ${r2(d)} m`, r2(w * d), 'm²');
     if (m === 'kosha') fl(`Kosha ${r2(w)} × ${r2(d)} m`, 1, 'kosha', `backdrop: ${o.o.backdrop || 'flowers'}`);

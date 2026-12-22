@@ -689,6 +689,17 @@ function centerpieceBuild(p, o) {
       bouquet(p, set, 30, 0.22, 0.08, 0.22, 0, 0.02, 0, 4);
       break;
     }
+    case 'garland': { // one 1.3 m length of a flower garland with candles in glass, laid end to end down a long table
+      const L = o.len || 1.3;
+      for (let i = 0; i < 5; i++) bouquet(p, set, 26, L * 0.13, 0.1, 0.15, L * ((i + 0.5) / 5 - 0.5), 0.01, Math.sin(i * 2.1) * 0.03, 11 + i);
+      for (const [x, z, h] of [[-0.42, 0.2, 0.26], [-0.12, -0.21, 0.32], [0.16, 0.21, 0.22], [0.44, -0.2, 0.28]]) {
+        const X = x * L / 1.3;
+        p.add(T(cyl(0.045, 0.045, h, 20, true), X, h / 2, z), ['glass', null]);
+        p.add(T(cyl(0.028, 0.028, h * 0.55, 16), X, h * 0.275, z), 'wax');
+        p.add(T(sphere(0.008, 6, 6), X, h * 0.55 + 0.012, z, 0, 0, 0, 1, 2, 1), 'flame');
+      }
+      break;
+    }
     default: { // low
       p.add(T(lathe([[0, 0], [0.6, 0], [0.7, 0.1], [1, 0.7], [1, 1], [0.92, 1], [0, 0.4]], 0.14, 0.1, 24), 0, 0, 0), finish(o.stand || 'gold'));
       bouquet(p, set, 46, 0.3, 0.18, 0.3, 0, 0.08, 0, 3);
@@ -1137,7 +1148,20 @@ function decorBuild(p, o) {
       }
       break;
     }
-    case 'dancefloor': p.add(block(o.w, 0.03, o.d, 0, 0, 0), ['tiles:' + (o.style || 'whitegloss'), null]); p.add(block(o.w + 0.06, 0.015, 0.03, 0, 0, o.d / 2 + 0.015), finish('silver')); p.add(block(o.w + 0.06, 0.015, 0.03, 0, 0, -o.d / 2 - 0.015), finish('silver')); p.add(block(0.03, 0.015, o.d, o.w / 2 + 0.015, 0, 0), finish('silver')); p.add(block(0.03, 0.015, o.d, -o.w / 2 - 0.015, 0, 0), finish('silver')); break;
+    case 'dancefloor': {
+      const { w, d } = o, h = Math.max(0.03, o.h || 0.03), S = finish('silver');
+      if (h > 0.1) { // a raised floor: white skirt, a line of light under the edge, steps at both sides
+        p.add(block(w, h - 0.03, d, 0, 0, 0), finish('white'));
+        for (const s of [-1, 1]) {
+          p.add(block(w, 0.03, 0.02, 0, h - 0.08, s * (d / 2 + 0.005)), 'led'); p.add(block(0.02, 0.03, d, s * (w / 2 + 0.005), h - 0.08, 0), 'led');
+          const n = Math.max(1, Math.ceil(h / 0.17) - 1), sw = Math.min(2.4, d * 0.4);
+          for (let i = 1; i <= n; i++) { const sh = h * (n + 1 - i) / (n + 1), x = s * (w / 2 + 0.3 * (i - 0.5)); p.add(block(0.3, sh, sw, x, 0, 0), finish('white')); p.add(block(0.015, 0.02, sw, s * (w / 2 + 0.3 * i), sh - 0.035, 0), 'led'); }
+        }
+      }
+      p.add(block(w, 0.03, d, 0, h - 0.03, 0), ['tiles:' + (o.style || 'whitegloss'), null]);
+      for (const s of [-1, 1]) { p.add(block(w + 0.06, 0.015, 0.03, 0, h - 0.03, s * (d / 2 + 0.015)), S); p.add(block(0.03, 0.015, d, s * (w / 2 + 0.015), h - 0.03, 0), S); }
+      break;
+    }
     case 'arch': {
       const { w = 3.2, h = 3.2 } = o, r = w / 2;
       const M = finish(o.frame || 'gold');
@@ -1387,7 +1411,11 @@ export function compose(o) {
             const rr = o.hole / 2 + 0.17;
             for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; add('centerpiece', i % 2 ? { ...cp, style: 'lamp' } : { ...cp, style: cp.style === 'high' ? 'candles' : cp.style }, M4(Math.sin(a) * rr, yTop, Math.cos(a) * rr, a, 0.62)); }
           } else if (isRound(o.shape) && w < 2.6 || o.shape === 'square') add('centerpiece', cp, M4(0, yTop, 0));
-          else { const k = Math.max(1, Math.round(w / 1.3)); for (let i = 0; i < k; i++) add('centerpiece', cp, M4(-w / 2 + w * (i + 0.5) / k, yTop, o.shape === 'half' ? d * 0.25 : 0)); }
+          else if (cp.style === 'garland') { // flowers the whole length, with tall arrangements rising out of them
+            const L = w - 0.5, k = Math.max(1, Math.round(L / 1.3)), tall = Math.max(1, Math.round(w / 2));
+            for (let i = 0; i < k; i++) add('centerpiece', { ...cp, len: +(L / k).toFixed(3) }, M4(-L / 2 + L * (i + 0.5) / k, yTop, 0));
+            for (let i = 0; i < tall; i++) add('centerpiece', { ...cp, style: 'high' }, M4(-w / 2 + w * (i + 0.5) / tall, yTop, 0));
+          } else { const k = Math.max(1, Math.round(w / 1.3)); for (let i = 0; i < k; i++) add('centerpiece', cp, M4(-w / 2 + w * (i + 0.5) / k, yTop, o.shape === 'half' ? d * 0.25 : 0)); }
         }
         foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
       } else if (o.stools > 0) {
@@ -1425,7 +1453,7 @@ export function compose(o) {
       foot = { shape: 'rect', w, d: d + 0.64 , cz: 0.32 }; top = h;
       break;
     }
-    case 'dancefloor': add('decor', { model: 'dancefloor', w: o.w, d: o.d, style: o.style }); foot = { shape: 'rect', w: o.w, d: o.d }; top = 0.03; break;
+    case 'dancefloor': add('decor', { model: 'dancefloor', w: o.w, d: o.d, h: o.h, style: o.style }); foot = { shape: 'rect', w: o.w, d: o.d }; top = Math.max(0.03, o.h || 0.03); break;
     case 'runway': add('decor', { model: 'runway', w: o.w, d: o.d, h: o.h, style: o.style }); foot = { shape: 'rect', w: o.w, d: o.d }; top = o.h; break;
     case 'riser': add('decor', { model: 'riser', w: o.w, d: o.d, h: o.h, style: o.style }); foot = { shape: 'rect', w: o.w, d: o.d + 0.64, cz: 0.32 }; top = o.h; break;
     case 'arch': add('decor', { model: 'arch', w: o.w, h: o.h, flower: o.flower, frame: o.frame }); foot = { shape: 'rect', w: o.w + 0.5, d: 0.6 }; break;

@@ -178,7 +178,7 @@ export function parseClause(raw) {
   if (target === 'centerpieces' || /\b(flowers?|florals?|bouquets?)\b/.test(t)) {
     const out = [];
     if (rm || /\b(no|without)\b/.test(t)) return [A('tables_set', { key: 'centerpiece', value: 'none' })];
-    const cp = /\bcandelabr/.test(t) ? 'candelabra' : /\bcandles?\b/.test(t) ? 'candles' : /\b(tall|high|stand)\b/.test(t) ? 'high' : /\b(low|short|small)\b/.test(t) ? 'low' : null;
+    const cp = /\bgarlands?\b/.test(t) ? 'garland' : /\bcandelabr/.test(t) ? 'candelabra' : /\bcandles?\b/.test(t) ? 'candles' : /\b(tall|high|stand)\b/.test(t) ? 'high' : /\b(low|short|small)\b/.test(t) ? 'low' : null;
     if (cp) out.push(A('tables_set', { key: 'centerpiece', value: cp }));
     if (color) out.push(A('tables_set', { key: 'flower', value: color }));
     return out.length ? out : null;

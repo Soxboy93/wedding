@@ -183,7 +183,7 @@ export class Editor {
     if (o.model === 'dancefloor' && o.monogram && String(o.monogram).trim()) {
       const size = Math.min(o.w || 8, o.d || 8) * 0.42;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: monogramTexture(o.monogram), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      m.userData.ownMap = true; m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI; m.position.y = 0.034; m.renderOrder = 2; // reads the right way up for guests looking towards the stage
+      m.userData.ownMap = true; m.rotation.x = -Math.PI / 2; m.rotation.z = Math.PI; m.position.y = Math.max(0.03, o.h || 0.03) + 0.004; m.renderOrder = 2; // reads the right way up for guests looking towards the stage
       obj.extra.add(m);
     }
     if (o.model === 'dancetruss' && o.lights !== 'off') {
@@ -414,7 +414,7 @@ export class Editor {
     for (const o of this.objs.values()) if (o.o.dining) {
       if (o.o.cloth && o.o.cloth !== 'none') { const k = `${o.o.cloth === 'floor' ? 'Floor-length' : 'Short'} ${o.o.shape} cloth, ${o.o.clothColor}`; lines.cloths.set(k, (lines.cloths.get(k) || 0) + 1); }
       if (o.o.runner && o.o.runner !== 'none') { const k = `Runner, ${o.o.runnerColor}`; lines.runners.set(k, (lines.runners.get(k) || 0) + 1); }
-      if (o.o.centerpiece && o.o.centerpiece !== 'none') { const [w] = tableSize(o.o); const k = `${{ low: 'Low flower', high: 'Tall flower stand', candles: 'Candles & flowers', candelabra: 'Candelabra' }[o.o.centerpiece]} centerpiece, ${o.o.flower} flowers`; const n = o.o.shape === 'round' && w < 2.6 || o.o.shape === 'square' ? 1 : Math.max(1, Math.round(w / 1.3)); lines.centerpieces.set(k, (lines.centerpieces.get(k) || 0) + n); }
+      if (o.o.centerpiece && o.o.centerpiece !== 'none') { const [w] = tableSize(o.o); const k = `${{ low: 'Low flower', high: 'Tall flower stand', candles: 'Candles & flowers', candelabra: 'Candelabra', lamp: 'Table lamp & flowers', garland: 'Flower garland' }[o.o.centerpiece]} centerpiece, ${o.o.flower} flowers`; const n = o.o.shape === 'round' && w < 2.6 || o.o.shape === 'square' ? 1 : Math.max(1, Math.round(w / 1.3)); lines.centerpieces.set(k, (lines.centerpieces.get(k) || 0) + n); if (o.o.centerpiece === 'garland' && w >= 2.6) { const t = `Tall flower stand centerpiece, ${o.o.flower} flowers`; lines.centerpieces.set(t, (lines.centerpieces.get(t) || 0) + Math.max(1, Math.round(w / 2))); } }
     }
     return lines;
   }

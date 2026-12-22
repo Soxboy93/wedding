@@ -4,7 +4,7 @@ import { ITEMS, CATEGORIES } from './catalog.js';
 import { FLOWER_SETS } from './textures.js';
 import { store } from './store.js';
 
-export const LOOK_STYLES = [['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra']];
+export const LOOK_STYLES = [['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra'], ['garland', 'Flower garland']];
 const TABS = [
   { id: 'tables', name: 'Tables', cats: ['dining', 'cocktail', 'coffee'], ideas: 'tables' },
   { id: 'chairs', name: 'Chairs', cats: ['chairs', 'stools'], ideas: 'chairs' },
