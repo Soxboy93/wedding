@@ -87,7 +87,7 @@ function make(key) {
     case 'led': return std({ color: '#000', emissive: '#fff', emissiveIntensity: 2.5, toneMapped: true });
     case 'screen': return std({ color: '#050507', roughness: 0.2, emissive: '#fff', emissiveIntensity: 0.9 });
     case 'fondant': return phys({ color: '#fbf8f1', roughness: 0.55, sheen: 0.4 });
-    case 'terracotta': return std({ color: '#b46a45', roughness: 0.85 });
+    case 'terracotta': return std({ color: '#8f5a41', roughness: 0.9 });
     case 'foliage': return std({ color: '#fff', vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
     case 'bark': return std({ color: '#6a5a48', roughness: 0.95 });
     case 'rubber': return std({ color: '#111', roughness: 0.9 });

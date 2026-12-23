@@ -9,10 +9,18 @@ const crypto = require('crypto');
 const seed = require('./seed');
 const { extractMenu, compareMenus, designerCommand, setCatalog, setKey, checkKey } = require('./analysis');
 // The designer's furniture catalog (a browser module) as a short text list, so the command box's AI can pick pieces from it.
-import('data:text/javascript;base64,' + fs.readFileSync(path.join(__dirname, 'public', 'ballroom', 'js', 'catalog.js')).toString('base64')).then((m) => {
+const moduleUrl = (file) => 'data:text/javascript;base64,' + Buffer.from(fs.readFileSync(path.join(__dirname, 'public', 'ballroom', 'js', file), 'utf8')
+  .replace(/(from\s+)'\.\/([\w-]+\.js)'/g, (_, from, sub) => `${from}'${moduleUrl(sub)}'`)).toString('base64');
+import(moduleUrl('catalog.js')).then((m) => {
+  // same name in several colours or sizes: listed once, so the text sent with each request stays short
   const cats = new Map();
-  for (const it of m.ITEMS) { if (['plates', 'glass'].includes(it.cat)) continue; if (!cats.has(it.cat)) cats.set(it.cat, []); cats.get(it.cat).push(`${it.id} ${it.name}`); }
-  setCatalog([...cats].map(([c, list]) => `[${(m.CATEGORIES.find((x) => x.id === c) || { name: c }).name}]\n${list.join('\n')}`).join('\n'));
+  for (const it of m.ITEMS) {
+    if (['plates', 'glass'].includes(it.cat)) continue;
+    if (!cats.has(it.cat)) cats.set(it.cat, new Map());
+    const key = it.name.toLowerCase().replace(/\s+/g, ' ').trim(), c = cats.get(it.cat); if (!c.has(key)) c.set(key, `${it.id} ${it.name}`);
+  }
+  setCatalog([...cats].map(([c, list]) => `[${(m.CATEGORIES.find((x) => x.id === c) || { name: c }).name}]\n${[...list.values()].join('\n')}`).join('\n'));
+  console.log(`catalog for the designer AI: ${m.ITEMS.length} pieces`);
 }).catch((e) => console.error('catalog for the designer AI:', e && e.message));
 
 const PORT = Number(process.env.PORT || 8790);
