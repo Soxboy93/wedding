@@ -69,6 +69,14 @@ export function parseClause(raw) {
   if (/^(undo|go back|revert|undo (that|it|the last( change)?))$/.test(t)) return [A('undo')];
   if (/^redo( (that|it))?$/.test(t)) return [A('redo')];
   if (/^(help|commands|what can (you|i) (do|say|type)|examples?)$/.test(t)) return [A('help')];
+  // the planner's tools
+  if (/^(please )?(fix|correct|repair|improve) (the |my |this )?(plan|layout|spacing|walkways?|problems?|issues?)$/.test(t)) return [A('fixplan')];
+  if (/\b(plan check|check (the |my |this )?(plan|layout|design|room)|is (the|my|this) (plan|layout) (ok|good|right))\b/.test(t)) return [A('open', { value: 'check' })];
+  if (/\b(walk ?ways?|aisle widths?)\b/.test(t) && !/\b(add|remove|carpet)\b/.test(t)) return [A('open', { value: 'walkways' })];
+  if (/\b(running order|timeline|time ?table|schedule)\b/.test(t)) return [A('open', { value: 'times' })];
+  if (/\b(play|show|start|see|run)\b.*\b(evening|wedding night|show mode|guests|people|zaffeh?|first dance moment)\b/.test(t) && !/\b(light|lighting|table)/.test(t)) return [A('open', { value: 'evening' })];
+  if (/\b(planner|hotel|supplier) pack\b/.test(t)) return [A('open', { value: 'pack' })];
+  { const m = /\b(?:view|see|look|sit)\b.*\b(?:from|at)\b.*\btable (\d{1,3})\b/.exec(t); if (m) return [A('sit', { number: +m[1] })]; }
   const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
   const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
   // "candles on all tables" dresses the tables; it is not one more table
@@ -278,5 +286,6 @@ export const EXAMPLES = [
   'remove all tables', 'remove the stools and high tables', 'apply full blue draping', 'drape the walls in white with tie-backs', 'ceiling drapes canopy in navy',
   'make the drapes champagne', 'no draping', 'add an 8 by 4 m screen behind the dance floor', 'add screens on both sides 4 x 2.5', 'make the screen 10 by 5',
   'remove screens', '350 guests', '10 seats per table', 'floor length white table cloths', 'blue flowers', 'tall centerpieces', 'gold chairs',
+  'check my plan', 'fix the plan', 'play the evening', 'view from table 5', 'show walkways', 'planner pack',
   'black dance floor 10 m', 'uplights blue', 'dance lighting', 'plan view', 'how many chairs', 'open quantities', 'undo',
 ];

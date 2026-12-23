@@ -89,6 +89,7 @@ function make(key) {
     case 'fondant': return phys({ color: '#fbf8f1', roughness: 0.55, sheen: 0.4 });
     case 'terracotta': return std({ color: '#8f5a41', roughness: 0.9 });
     case 'foliage': return std({ color: '#fff', vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
+    case 'people': return std({ color: '#fff', vertexColors: true, roughness: 0.78 });
     case 'bark': return std({ color: '#6a5a48', roughness: 0.95 });
     case 'rubber': return std({ color: '#111', roughness: 0.9 });
     case 'plastic': return std({ color: '#fff', roughness: 0.45 });

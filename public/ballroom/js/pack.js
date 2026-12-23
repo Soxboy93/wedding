@@ -1,0 +1,51 @@
+// The planner pack: one document to hand to the hotel, the suppliers and the setup crew.
+import { outline } from './check.js';
+import { tableSize } from './models.js';
+
+const f = (n) => Math.round(n * 1000) / 1000, m1 = (n) => (Math.round(n * 10) / 10).toString(), m2 = (n) => (Math.round(n * 100) / 100).toString();
+const PLAIN = new Set(['dancefloor', 'runway', 'riser', 'kosha', 'ceildrape', 'dancetruss', 'uplight', 'drape', 'chandelier', 'flowercloud', 'hoop', 'greenery', 'lanternsky', 'mirrorball', 'petals', 'lowfog', 'fairycurtain', 'parlight', 'chair', 'stool']);
+
+// A measured floor plan: table numbers, chairs, sizes and a key for everything else.
+export function planDrawing(P, env, seats, esc) {
+  const { x0, x1 } = env.b, z0 = env.z0, W = x1 - x0, D = -2 * z0, out = [], key = new Map(), T = (x, z, s, t, extra = '') => out.push(`<text x="${f(x)}" y="${f(z)}" font-size="${s}" text-anchor="middle" dominant-baseline="central" ${extra}>${t}</text>`);
+  const poly = (pts, fill, extra = '') => out.push(`<polygon points="${pts.map(([x, z]) => `${f(x)},${f(z)}`).join(' ')}" fill="${fill}" ${extra}/>`);
+  const dim = (ax, az, bx, bz, t, off = 0) => { const v = Math.abs(ax - bx) < 0.01, tick = (x, z) => `<line x1="${f(x - 0.18)}" y1="${f(z + 0.18)}" x2="${f(x + 0.18)}" y2="${f(z - 0.18)}"/>`; out.push(`<g stroke="#7b7166" stroke-width=".04"><line x1="${f(ax)}" y1="${f(az)}" x2="${f(bx)}" y2="${f(bz)}"/>${tick(ax, az)}${tick(bx, bz)}</g>`); const mx = (ax + bx) / 2, mz = (az + bz) / 2; T(v ? mx - 0.42 + off : mx, v ? mz : mz - 0.42 + off, 0.55, t, `fill="#5d554c" ${v ? `transform="rotate(-90 ${f(mx - 0.42 + off)} ${f(mz)})"` : ''}`); };
+  out.push(`<rect x="${f(x0)}" y="${f(z0)}" width="${f(W)}" height="${f(D)}" fill="#fffdf9" stroke="#241f1a" stroke-width=".16"/>`);
+  for (let x = Math.ceil(x0 / 5) * 5; x < x1; x += 5) out.push(`<line x1="${x}" y1="${f(z0)}" x2="${x}" y2="${f(-z0)}" stroke="#efe7da" stroke-width=".04"/>`);
+  for (let z = Math.ceil(z0 / 5) * 5; z < -z0; z += 5) out.push(`<line x1="${f(x0)}" y1="${z}" x2="${f(x1)}" y2="${z}" stroke="#efe7da" stroke-width=".04"/>`);
+  for (const d of env.doors) if (d.x > x0 - 0.3 && d.x < x1 + 0.3) { const w = d.w / 2; out.push(d.nx ? `<path d="M${f(d.x)} ${f(d.z - w)}V${f(d.z + w)}" stroke="#fff" stroke-width=".3"/><path d="M${f(d.x)} ${f(d.z - w)}h${d.nx * 0.9}M${f(d.x)} ${f(d.z + w)}h${d.nx * 0.9}" stroke="#241f1a" stroke-width=".07"/>` : `<path d="M${f(d.x - w)} ${f(d.z)}H${f(d.x + w)}" stroke="#fff" stroke-width=".3"/><path d="M${f(d.x - w)} ${f(d.z)}v${d.nz * 0.9}M${f(d.x + w)} ${f(d.z)}v${d.nz * 0.9}" stroke="#241f1a" stroke-width=".07"/>`); }
+  const flat = P.filter((p) => ['dancefloor', 'runway', 'riser', 'kosha'].includes(p.o.model));
+  for (const p of flat.sort((a, b) => b.foot.w * b.foot.d - a.foot.w * a.foot.d)) poly(outline(p), p.o.model === 'dancefloor' ? '#f3e9d2' : '#eadfc8', 'stroke="#b8913f" stroke-width=".06"');
+  for (const p of P) if (p.o.model === 'drape') poly(outline({ ...p, foot: { ...p.foot, d: 0.14 } }), '#3c5488');
+  for (const s of seats) out.push(`<rect x="-.2" y="-.2" width=".4" height=".4" rx=".1" transform="translate(${f(s.x)} ${f(s.z)}) rotate(${f((-s.a * 180) / Math.PI)})" fill="${s.stool ? '#1f3566' : '#fff'}" stroke="#8a6f45" stroke-width=".04"/>`);
+  for (const p of P) if (p.table) { const [w, d] = tableSize(p.o); poly(outline({ ...p, foot: { shape: p.o.shape === 'round' ? 'round' : p.foot.shape, w, d } }), p.n != null ? '#e8d9b8' : '#cfd8e6', 'stroke="#6b5a3c" stroke-width=".05"'); if (p.n != null) T(p.x, p.z, 0.72, p.n, 'font-weight="700" fill="#241f1a"'); }
+  for (const p of P) { if (p.table || PLAIN.has(p.o.model) || !p.foot) continue; if (!key.has(p.name)) key.set(p.name, { k: String.fromCharCode(65 + (key.size % 26)) + (key.size > 25 ? '2' : ''), n: 0 }); const e = key.get(p.name); e.n++; poly(outline(p), '#d9c0b4', 'stroke="#8f5a41" stroke-width=".04"'); T(p.x, p.z, 0.46, e.k, 'font-weight="600" fill="#4a2a1c" stroke="#fffdf9" stroke-width=".14" paint-order="stroke"'); }
+  const dance = P.find((p) => p.o.model === 'dancefloor'), run = P.find((p) => p.o.model === 'runway'), tip = (p, t) => { const o = outline(p), v = (Math.max(...o.map((q) => q[1])) - Math.min(...o.map((q) => q[1]))) > (Math.max(...o.map((q) => q[0])) - Math.min(...o.map((q) => q[0]))) * 1.4; T(p.x, p.z, 0.46, t, `fill="#6b5a3c" ${v ? `transform="rotate(-90 ${f(p.x)} ${f(p.z)})"` : ''}`); };
+  if (dance) tip(dance, `Dance floor ${m1(dance.o.w)} × ${m1(dance.o.d)} m${dance.top > 0.15 ? `, ${Math.round(dance.top * 100)} cm high` : ''}`);
+  if (run) tip(run, `Catwalk ${m1(run.o.w)} × ${m1(run.o.d)} m`);
+  dim(x0, z0 - 0.9, x1, z0 - 0.9, `${m2(W)} m`); dim(x0 - 0.9, z0, x0 - 0.9, -z0, `${m2(D)} m`);
+  if (dance) { const o = outline(dance), a = Math.min(...o.map((q) => q[0])), b = Math.max(...o.map((q) => q[0])), c = Math.max(...o.map((q) => q[1])), y = -z0 + 0.7; dim(x0, y, a, y, `${m2(a - x0)} m`, 0.95); dim(a, y, b, y, `${m2(b - a)} m`, 0.95); dim(b, y, x1, y, `${m2(x1 - b)} m`, 0.95); if (-z0 - c > 0.3) dim(x1 + 0.7, c, x1 + 0.7, -z0, `${m2(-z0 - c)} m`, 1); dim(x1 + 0.7, z0, x1 + 0.7, c, `${m2(c - z0)} m`, 1); }
+  T((x0 + x1) / 2, z0 - 2.05, 0.6, 'FOYER / ENTRANCE SIDE', 'fill="#8a6f45" letter-spacing=".12"');
+  const svg = `<svg viewBox="${f(x0 - 2)} ${f(z0 - 2.6)} ${f(W + 4.2)} ${f(D + 4.6)}" style="width:100%;height:auto" font-family="Inter, Arial, sans-serif" role="img" aria-label="Floor plan with measurements">${out.join('')}</svg>`;
+  return svg + `<p class="pk-key"><b>Key:</b> number = dining table${P.some((p) => p.table && p.n == null) ? ' · blue = stool table' : ''}${P.some((p) => p.o.model === 'drape') ? ' · blue line = drapes' : ''}${[...key].map(([n, e]) => ` · <b>${e.k}</b> ${esc(n)}${e.n > 1 ? ` ×${e.n}` : ''}`).join('')}. Light grid: 5 m.</p>`;
+}
+export const PACK_CSS = `
+.pack h2{font:600 26px "Cormorant Garamond",Georgia,serif;margin:0 0 4px}.pack h3{font:600 20px "Cormorant Garamond",Georgia,serif;margin:26px 0 6px}
+.pack p{margin:6px 0}.pack table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}.pack td,.pack th{border-bottom:1px solid #eee4d4;padding:5px 6px;text-align:left;vertical-align:top}
+.pack th{font-size:11px;color:#7b7166;font-weight:600}.pack td.n{text-align:right;font-weight:600;white-space:nowrap}.pack .pk-facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin:10px 0 14px}.pack .pk-facts b{display:block;font-size:20px;font-weight:600}
+.pack .pk-facts span{font-size:12px;color:#7b7166}.pack .pk-key{font-size:11.5px;color:#5d554c;line-height:1.7}.pack img.pk-pic{width:100%;border-radius:10px;display:block}.pack table.pk-q{table-layout:fixed}.pack .pk-q td:nth-child(2){width:27%}.pack .pk-q td:last-child{width:20%}.pack .pk-lv{white-space:nowrap;font-weight:600}
+@media print{.pack section{break-inside:avoid}.pack h3{break-after:avoid}.pack .pk-plan{break-before:page}@page{size:A4 landscape;margin:12mm}.pack img.pk-pic{height:128mm;object-fit:cover}.pack .pk-plan svg{height:150mm!important}.pack h3{margin-top:14px}}`;
+
+export function packHtml({ name, room, P, env, check, evening, survey, order, seats, guestsAt, picture, esc }) {
+  const tables = P.filter((p) => p.table && p.n != null).sort((a, b) => a.n - b.n), high = P.filter((p) => p.table && p.n == null), LV = { fix: ['To fix', '#a33a2b'], look: ['Look at', '#8a6414'], tip: ['Note', '#5d554c'] };
+  const named = tables.some((p) => guestsAt(p.id)), issues = check.findings.filter((x) => x.level !== 'good');
+  return `<div class="pack"><h2>${esc(name)}</h2><p style="color:#7b7166">${esc(room)}, Grand Hyatt Amman · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+  <div class="pk-facts"><div><b>${env.guests || check.seats}</b><span>guests</span></div><div><b>${tables.length}</b><span>dining tables</span></div>${high.length ? `<div><b>${high.length}</b><span>stool tables</span></div>` : ''}<div><b>${check.seats}</b><span>seats</span></div><div><b>${check.score}/100</b><span>plan check</span></div></div>
+  ${picture ? `<img class="pk-pic" src="${picture}" alt="Picture of the design">` : ''}
+  <section class="pk-plan"><h3>Floor plan</h3>${planDrawing(P, env, seats, esc)}</section>
+  <section><h3>Running order</h3><table><thead><tr><th style="width:70px">Time</th><th style="width:200px">Moment</th><th>What happens</th></tr></thead><tbody>${evening.map((m) => `<tr><td><b>${esc(m.time)}</b></td><td>${esc(m.name)}</td><td>${esc(m.text)}</td></tr>`).join('')}</tbody></table></section>
+  ${issues.length ? `<section><h3>To agree with the hotel and suppliers</h3><table><tbody>${issues.map((x) => `<tr><td class="pk-lv" style="color:${LV[x.level][1]};width:70px">${LV[x.level][0]}</td><td><b>${esc(x.title)}</b><br>${esc(x.text)}</td></tr>`).join('')}</tbody></table></section>` : ''}
+  <section><h3>Tables</h3><table><thead><tr><th style="width:60px">Table</th><th>Type</th><th style="width:60px">Seats</th>${named ? '<th>Guests</th>' : ''}</tr></thead><tbody>${tables.map((p) => { const [w, d] = tableSize(p.o); return `<tr><td><b>${p.n}</b></td><td>${esc(p.name)}, ${p.o.shape === 'round' ? `Ø ${m2(w)} m` : `${m2(w)} × ${m2(d)} m`}</td><td>${p.seats}</td>${named ? `<td>${esc(guestsAt(p.id) || '')}</td>` : ''}</tr>`; }).join('')}${high.length ? `<tr><td></td><td>${high.length} stool tables in the friends’ area</td><td>${high.reduce((a, p) => a + p.seats, 0)}</td>${named ? '<td></td>' : ''}</tr>` : ''}</tbody></table></section>
+  <section><h3>Quantities</h3>${survey.map((g) => `<table class="pk-q"><colgroup><col><col style="width:27%"><col style="width:20%"></colgroup><thead><tr><th colspan="3">${esc(g.title)}</th></tr></thead><tbody>${g.rows.map((r) => `<tr><td>${esc(r.label)}</td><td style="color:#7b7166">${esc(r.note)}</td><td class="n">${r.qty} ${esc(r.unit)}</td></tr>`).join('')}</tbody></table>`).join('')}</section>
+  <section><h3>Orders by supplier</h3>${order.map((g) => `<table class="pk-q"><colgroup><col><col style="width:27%"><col style="width:20%"></colgroup><thead><tr><th colspan="3">${esc(g.name)}</th></tr></thead><tbody>${g.rows.map((r) => `<tr><td>${esc(r.name)}</td><td style="color:#7b7166">${esc(r.where)}</td><td class="n">${r.n}</td></tr>`).join('')}</tbody></table>`).join('')}</section></div>`;
+}

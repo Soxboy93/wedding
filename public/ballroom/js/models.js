@@ -10,6 +10,7 @@ import { chairBuild, sofaBuild, poufBuild, SOFA_FOOT } from './seating.js';
 import { tableBase, donutBase, shapeOf, arcOf, barBuild, BAR_FOOT, chargerBuild, glassBuild } from './tables.js';
 import { rng, rose, bouquet, flowerPanel, oliveTree, trail, pot, hurricane } from './flora.js';
 import { extraDecor, DECOR_FOOT } from './decor2.js';
+import { guestBuild } from './people.js';
 
 const PI = Math.PI;
 const protoCache = new Map();
@@ -1179,5 +1180,5 @@ export function compose(o) {
 
 const BUILD = {
   table: tableBuild, cloth: clothBuild, runner: runnerBuild, chair: chairBuild, sofa: (p, o) => sofaBuild(p, o, tableBuild), pouf: poufBuild, bar: barBuild,
-  charger: chargerBuild, glass: glassBuild, centerpiece: centerpieceBuild, decor: decorBuild,
+  charger: chargerBuild, glass: glassBuild, centerpiece: centerpieceBuild, decor: decorBuild, guest: guestBuild,
 };

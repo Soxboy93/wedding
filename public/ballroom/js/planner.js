@@ -129,7 +129,7 @@ function build(p, env) {
   // --- the way in: a catwalk that stops at the dance floor, or a clear aisle
   let rw = null;
   if (p.runway) {
-    const w = 2.2, z0 = N + 0.9, z1 = df ? df.z - df.d / 2 : front - 2, len = Math.max(2, z1 - z0);
+    const w = 2.2, z0 = N + 1.5, z1 = df ? df.z - df.d / 2 : front - 2, len = Math.max(2, z1 - z0);
     rw = { z0, z1, w };
     push('d-runway', ax, z0 + len / 2, 0, { w, d: len, h: p.raised ? RAISED : 0.3, style: p.runwayStyle || 'mirror' });
     block(ax, (N + z1) / 2, w, z1 - N, 0.9, 'walk');

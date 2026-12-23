@@ -205,7 +205,7 @@ export class Parts {
     const key = mat + '|' + (color || '');
     if (!this.groups.has(key)) this.groups.set(key, { mat, color, list: [] });
     const g = norm(geom);
-    if (mat === 'flower' || mat === 'foliage') {
+    if (mat === 'flower' || mat === 'foliage' || mat === 'people') {
       const c = new THREE.Color(vcolor || (mat === 'foliage' ? '#66774a' : '#ffffff')), n = g.attributes.position.count, a = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
       if (geom.userData.shade) { const s = geom.userData.shade; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] *= s[i * 3 + k]; }

@@ -12,6 +12,7 @@ import { defaultSeats, tableSize, STOOL_DEFAULT, compose } from './models.js';
 import { store, FRAMED } from './store.js';
 import { createGallery } from './gallery.js';
 import { parse, EXAMPLES } from './commands.js';
+import { setupPro } from './pro.js';
 
 // ---------------------------------------------------------------- small helpers
 const $ = (s, el = document) => el.querySelector(s);
@@ -71,7 +72,8 @@ modal.addEventListener('click', (e) => { if (e.target === modal || e.target.clos
 // ---------------------------------------------------------------- the 3D view and the editor
 const viewer = new Viewer($('#view'));
 const editor = new Editor(viewer);
-window.ballroom = { viewer, editor, run: (a) => runAction(a) };
+window.ballroom = { viewer, editor, run: (a) => runAction(a), get pro() { return pro; } };
+let pro = null; // the planner's tools (pro.js), set up once everything they use exists
 
 // ---------------------------------------------------------------- storage: this device + the planner server
 const LS_DESIGNS = 'ballroom:designs', LS_CUR = 'ballroom:current';
@@ -161,6 +163,7 @@ function blankDesign(name) {
 }
 function openDesign(d, { intro = false } = {}) {
   saveNow();
+  if (pro) pro.reset();
   current = d;
   // designs made before the room was matched to the hotel's photos move to the real carpet and wall colour
   if (!d.roomV) { if (d.room && d.room.carpet === 'royal') delete d.room.carpet; if (d.room && d.room.wall === '#d8cbb5') delete d.room.wall; d.roomV = 2; }
@@ -213,6 +216,7 @@ function setMood(m, save = true) {
   if (current && current.mood !== m) { current.mood = m; if (save) scheduleSave(); }
 }
 function setView(v) {
+  if (pro) pro.onView(v);
   viewer.setView(v);
   $$('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
   $('#walkpad').hidden = v !== 'walk';
@@ -495,7 +499,7 @@ window.addEventListener('keydown', (e) => {
   const typing = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
   if (gallery.isOpen()) { if (gallery.key(e)) e.preventDefault(); return; }
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
-  if (k === 'escape') { if (!modal.hidden) closeModal(); else if (viewer.walk.on) setView('orbit'); else editor.select([]); return; }
+  if (k === 'escape') { if (!modal.hidden) closeModal(); else if (pro.mode()) pro.close(); else if (viewer.walk.on) setView('orbit'); else editor.select([]); return; }
   if (typing || !modal.hidden) return;
   if (viewer.walk.on && !mod && WALK_KEYS.has(k)) { viewer.walk.keys.add(k); e.preventDefault(); return; }
   const ids = [...editor.sel];
@@ -706,7 +710,7 @@ function renderProps() {
     h += `<div class="btns"><button class="b gold" data-act2="dress-all">Use this setting on all ${allDining().length} tables</button></div>`;
   }
   if (phone) h += pos;
-  h += `<h3>${multi ? 'Selection' : 'Item'}</h3><div class="btns"><button class="b" data-act2="focus">Look at it</button>${multi ? '' : '<button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button><button class="b" data-act2="same">Select all like this</button>'}<button class="b" data-act2="dup">Duplicate</button><button class="b danger" data-act2="del">Delete</button></div>`;
+  h += `<h3>${multi ? 'Selection' : 'Item'}</h3><div class="btns"><button class="b" data-act2="focus">Look at it</button>${!multi && (o.dining || o.model === 'table' && o.stools > 0) ? '<button class="b" data-act2="sit">View from this table</button>' : ''}${multi ? '' : '<button class="b" data-act2="rot-">⟲ 15°</button><button class="b" data-act2="rot+">⟳ 15°</button><button class="b" data-act2="same">Select all like this</button>'}<button class="b" data-act2="dup">Duplicate</button><button class="b danger" data-act2="del">Delete</button></div>`;
   h += TOUCH ? `<p class="muted" style="font-size:12px;margin-top:14px">Drag the selected piece to move it. Hold a finger on any piece to pick it up straight away.</p>`
     : `<p class="muted" style="font-size:12px;margin-top:14px">Drag to move · <span class="kbd">Q</span>/<span class="kbd">E</span> rotate · arrows nudge · <span class="kbd">Del</span> remove · Shift-click to select more</p>`;
   el.innerHTML = h;
@@ -729,6 +733,7 @@ function renderOverview(el) {
       <li><b>Walk</b> lets you see the room the way your guests will.</li>
     </ul>
     <div class="btns"><button class="b gold" data-act="layout">✦ Auto layout</button><button class="b" data-act="seating">Seating plan</button><button class="b" data-act="quantities">Quantities</button><button class="b" data-act="gallery">Gallery</button></div>
+    <h3>Plan like a professional</h3><div class="btns"><button class="b gold" data-act="check">✓ Check my plan</button><button class="b" data-act="evening">▶ Play the evening</button><button class="b" data-act="walkways">Walkways</button><button class="b" data-act="order2">Running order</button><button class="b" data-act="pack">Planner pack</button></div>
     <h3>Select several</h3><div class="btns"><button class="b" data-act="selmode">Pick pieces…</button><button class="b" data-act2="sel-dining">All dining tables</button><button class="b" data-act2="sel-high">All high tables</button></div>
     <h3>Add quickly</h3>
     <div class="btns">${['d-kosha', 'd-dance', 'd-runway', 'd-sweetheart', 'd-cake', 'd-flowerwall', 'd-arch', 'd-buffet', 'd-dj', 'd-screen', 'd-uplight', 'd-pa', 'd-colspeaker', 'd-movinghead', 'd-drape', 'd-drapetie', 'd-drapecurve', 'd-drapecol', 'd-ceildrape', 'd-canopy', 'd-tree'].map((r) => `<button class="b" data-add="${r}">${esc(byId[r].name.replace(/ \(.*\)/, ''))}</button>`).join('')}</div>
@@ -765,6 +770,7 @@ $('#props').addEventListener('click', (e) => {
   else if (a === 'rot-') editor.rotate(ids, Math.PI / 12);
   else if (a === 'rot+') editor.rotate(ids, -Math.PI / 12);
   else if (a === 'focus') focusSelection();
+  else if (a === 'sit') { if (isMobile()) setSheet(null); pro.sit(ids[0]); }
   else if (a === 'seats-auto') setOpt('seats', undefined);
   else if (a === 'swap') openPicker('__ref');
   else if (a === 'dress-all') {
@@ -898,7 +904,7 @@ document.addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a !== 'undo' && a !== 'redo' && !modal.hidden && !b.closest('.sheet')) return;
   if (a !== 'undo' && a !== 'redo' && a !== 'selmode' && isMobile()) setSheet(null);
-  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), selmode: () => setMulti(!multiPick), layout: openLayout, seating: openSeating, quantities: () => openQuantities(), photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp }[a] || (() => {}))();
+  ({ undo: () => editor.undo(), redo: () => editor.redo(), gallery: () => openGallery(), selmode: () => { closeModal(); setMulti(!multiPick); }, layout: openLayout, seating: openSeating, quantities: () => openQuantities(), photo: openPhoto, designs: openDesigns, settings: openSettings, help: openHelp, check: () => pro.openCheck(), evening: () => pro.openEvening(), pack: () => pro.openPack(), walkways: () => pro.showMap(), order2: () => pro.editTimes(), more: openMore }[a] || (() => {}))();
 });
 $('#shot').addEventListener('change', (e) => { if (e.target.value) viewer.frame(e.target.value); setView('orbit'); e.target.value = ''; });
 $('#designName').addEventListener('change', (e) => { current.name = e.target.value.trim() || 'Untitled design'; scheduleSave(); renderProps(); });
@@ -990,8 +996,12 @@ function openMore() {
     <label class="name-edit"><span>Design name</span><input class="in" id="mName" value="${esc(current.name)}" maxlength="80" enterkeyhint="done"></label>
     <div class="menu">
       ${item('layout', '✦ Auto layout', 'Fill the room for your guest count')}
+      ${item('check', '✓ Plan check', 'Walkways, doors, seats and view, with fixes')}
+      ${item('evening', '▶ The evening', 'Play the wedding with lights and guests')}
       ${item('seating', 'Seating plan', 'Put your guests at tables')}
+      ${isMobile() ? '' : item('gallery', 'Gallery', 'Every catalog photo and ideas to save') + item('selmode', 'Select several', 'Click pieces or drag a box. Shift-click also works')}
       ${item('quantities', 'Quantities', 'Quantity survey and order list')}
+      ${item('pack', 'Planner pack', 'Floor plan, running order and lists to hand over')}
       ${item('photo', 'Photo', 'Save a picture of this view')}
       ${item('designs', 'Designs', 'Versions, copies, import and export')}
       ${item('settings', 'Room & display', 'Sections, ceiling, carpet, quality')}
@@ -1147,7 +1157,7 @@ function openLayout() {
     setMood(current.mood || 'reception', false);
     renderProps();
     viewer.frame('overview');
-    toast(`${r.tables} tables${r.friendTables ? ` and ${r.friendTables} high tables with stools` : ''} placed: ${r.seatsTotal} seats${r.seatsTotal < q.guests ? ` — ${q.guests - r.seatsTotal} guests would not fit` : ''}${r.unseated ? `. ${r.unseated} seated guests need a new table` : ''}`, 5000);
+    toast(`${r.tables} tables${r.friendTables ? ` and ${r.friendTables} high tables with stools` : ''} placed: ${r.seatsTotal} seats${r.seatsTotal < q.guests ? ` — ${q.guests - r.seatsTotal} guests would not fit` : ''}${r.unseated ? `. ${r.unseated} seated guests need a new table` : ''}. Plan check: ${pro.check().score} of 100`, 6000);
   });
 }
 
@@ -1634,10 +1644,12 @@ function runAction(a) {
     case 'redo': editor.redo(); return 'Redone.';
     case 'count': return countReply(t || 'all');
     case 'open': {
-      const f = { quantities: () => openQuantities('survey'), order: () => openQuantities('order'), gallery: () => openGallery(), seating: openSeating, layout: openLayout }[a.value];
+      const f = { quantities: () => openQuantities('survey'), order: () => openQuantities('order'), gallery: () => openGallery(), seating: openSeating, layout: openLayout, check: () => pro.openCheck(), evening: () => pro.openEvening(), walkways: () => pro.showMap(), pack: () => pro.openPack(), times: () => pro.editTimes() }[a.value];
       if (f) { setTimeout(f, 50); return 'Opening it.'; }
       return null;
     }
+    case 'fixplan': { const r = pro.fix(undefined, true); return r ? `${r.said} Plan check: ${r.from} before, ${r.to} now.` : 'I found nothing I can improve without removing something. Open the plan check to see the details.'; }
+    case 'sit': { const o = allDining().find((x) => x.d.n === a.number) || (a.number ? null : allDining()[0]); if (!o) return a.number ? `There is no table ${a.number}.` : null; setTimeout(() => { setCmd(false); pro.sit(o.d.id); }, 50); return `The view from table ${o.d.n ?? ''}.`; }
     case 'view': {
       if (['top', 'orbit', 'walk'].includes(a.value)) { setView(a.value); return { top: 'Floor plan view.', orbit: '3D view.', walk: 'Walk-through view.' }[a.value]; }
       setView('orbit'); viewer.frame(a.value === 'entrance' ? 'entrance' : 'overview'); return 'Camera moved.';
@@ -1944,6 +1956,12 @@ function takeShipped() {
   designs[s.id] = structuredClone(s);
   writeLocal(); store.set(LS_CUR, s.id); store.set(KEY, s.updatedAt);
 }
+pro = setupPro({
+  viewer, editor, esc, toast, openModal, closeModal, setView, focusPoint, focusSelection, nameOf, survey, download, fileName, FRAMED,
+  current: () => current, save: () => { scheduleSave(); }, guests: () => Math.max(guestTotal(), current?.layout?.guests || 0), where: (it) => (isRental(it) ? `${spot(it)}, ${it.id}` : 'venue / decorator'),
+  guestsAt: (id) => { const d = editor.objs.get(id)?.d, L = guestList(); return (d?.g || []).map((g) => L.find((x) => x.id === g)).filter(Boolean).map((g) => g.name + (g.n > 1 ? ` ×${g.n}` : '')).join(', '); },
+  picture: () => { const L = []; viewer.extras.traverse((o) => { if (o.userData.label && o.visible) { o.visible = false; L.push(o); } }); guides.visible = false; try { return viewer.photo(1.5, 12); } finally { L.forEach((o) => (o.visible = true)); guides.visible = true; viewer.invalidate(2); } },
+});
 async function boot() {
   renderCats(); renderCards();
   if (OFFLINE || location.protocol === 'file:') $('#backLink').hidden = true;

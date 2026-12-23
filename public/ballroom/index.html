@@ -39,15 +39,13 @@
       <div class="seg" role="group" aria-label="Lighting">
         <button data-mood="bright" title="House lights">Bright</button><button data-mood="reception" class="on" title="Evening reception">Evening</button><button data-mood="dance" title="First dance">Dance</button>
       </div>
-      <button class="btn" data-act="selmode" title="Select several pieces: click them, or drag a box around them (Shift+click also works)">Select several</button>
-      <button class="btn" data-act="gallery">Gallery</button>
+      <button class="btn wide3" data-act="gallery">Gallery</button>
       <button class="btn" data-act="layout">✦ Auto layout</button>
-      <button class="btn" data-act="seating">Seating</button>
-      <button class="btn" data-act="quantities">Quantities</button>
-      <button class="btn" data-act="photo">Photo</button>
-      <button class="btn" data-act="designs">Designs</button>
-      <button class="btn icon" data-act="settings" title="Room & display settings">⚙</button>
-      <button class="btn icon" data-act="help" title="How to use">?</button>
+      <button class="btn" data-act="check" title="Measure walkways, doors, seats and the view, and fix what can be fixed">✓ Plan check</button>
+      <button class="btn" data-act="evening" title="Play the wedding moment by moment, with lights and guests">▶ The evening</button>
+      <button class="btn wide2" data-act="seating">Seating</button>
+      <button class="btn wide2" data-act="quantities">Quantities</button>
+      <button class="btn" data-act="more" title="Photo, planner pack, designs, room settings and help">More</button>
     </div>
   </header>
   <aside id="catalog" aria-label="Furniture catalog">
@@ -77,6 +75,7 @@
     </section>
     <div id="marquee" hidden></div>
     <div id="status"></div>
+    <section id="show" hidden aria-label="Planner view"></section>
     <div id="selbar" hidden>
       <span class="nm" id="selName"></span>
       <button data-sel="rot-" aria-label="Turn left">⟲</button>
