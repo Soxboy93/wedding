@@ -22,7 +22,14 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const deg = (r) => Math.round((((r || 0) * 180) / Math.PI % 360 + 360) % 360);
 const STOOLS = ITEMS.filter((x) => x.cat === 'stools');
 const COCKTAILS = ITEMS.filter((x) => x.cat === 'cocktail');
-const photoUrl = (it) => (it && it.photo ? (window.BALLROOM_PHOTOS && window.BALLROOM_PHOTOS[it.photo]) || `photos/${it.photo}` : null);
+// In the one-page copies the photos come in packs after the room is on screen; until its pack is here a photo is a blank with its name.
+const BLANK = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='3'/%3E#";
+const photoUrl = (it) => (it && it.photo ? (window.BALLROOM_PHOTOS && window.BALLROOM_PHOTOS[it.photo]) || (window.BALLROOM_PACKS ? BLANK + it.photo : `photos/${it.photo}`) : null);
+if (window.BALLROOM_PACKS) {
+  const swap = (img) => { if (img.src && img.src.startsWith(BLANK)) { const u = (window.BALLROOM_PHOTOS || {})[img.src.slice(BLANK.length)]; if (u) img.src = u; } };
+  addEventListener('ballroom-photos', () => document.querySelectorAll('img').forEach(swap));
+  document.addEventListener('load', (e) => { if (e.target.tagName === 'IMG') swap(e.target); }, true);
+}
 const catOf = (it) => CATEGORIES.find((c) => c.id === it.cat);
 const OFFLINE = location.protocol === 'file:' || !!window.BALLROOM_STANDALONE;
 // Phone layout: bottom navigation, slide-up panels and touch controls.

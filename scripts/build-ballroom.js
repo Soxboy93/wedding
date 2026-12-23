@@ -4,7 +4,7 @@
 //
 //   npm i --no-save esbuild
 //   node scripts/build-ballroom.js            -> dist/ballroom-designer.html
-//   node scripts/build-ballroom.js --site     -> dist/ballroom-site/ (index.html, app.js and the photos in four scripts)
+//   node scripts/build-ballroom.js --site     -> dist/ballroom-site/ (index.html, app.js and the photos in packs)
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
@@ -33,7 +33,7 @@ const threePlugin = {
   const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const photos = {};
   for (const f of fs.readdirSync(path.join(APP, 'photos')).sort()) {
-    photos[f] = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(APP, 'photos', f)).toString('base64');
+    photos[f] = `data:image/${f.endsWith('.webp') ? 'webp' : 'jpeg'};base64,` + fs.readFileSync(path.join(APP, 'photos', f)).toString('base64');
   }
   let html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(APP, 'ballroom.css'), 'utf8');
@@ -46,19 +46,19 @@ const threePlugin = {
   if (process.argv.includes('--site')) {
     const dir = path.join(ROOT, 'dist', 'ballroom-site');
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-    const names = Object.keys(photos), parts = 4, tags = [];
-    for (let i = 0; i < parts; i++) {
-      const chunk = Object.fromEntries(names.filter((_, k) => k % parts === i).map((n) => [n, photos[n]]));
-      fs.writeFileSync(path.join(dir, `photos-${i + 1}.js`), `Object.assign(window.BALLROOM_PHOTOS = window.BALLROOM_PHOTOS || {}, ${JSON.stringify(chunk)});\n`);
-      tags.push(`<script src="photos-${i + 1}.js"></script>`);
-    }
+    // packs of about 3 MB, the catalog that opens first at the front; the page fetches them one after the other once the room is up
+    const names = Object.keys(photos).sort((a, b) => (b.startsWith('p') - a.startsWith('p')) || (a < b ? -1 : 1)), packs = [[]];
+    let size = 0;
+    for (const n of names) { if (size > 3e6) { packs.push([]); size = 0; } packs[packs.length - 1].push(n); size += photos[n].length; }
+    packs.forEach((p, i) => fs.writeFileSync(path.join(dir, `photos-${i + 1}.js`), `Object.assign(window.BALLROOM_PHOTOS = window.BALLROOM_PHOTOS || {}, ${JSON.stringify(Object.fromEntries(p.map((n) => [n, photos[n]])))});dispatchEvent(new Event('ballroom-photos'));\n`));
+    const loader = `(function () { var i = 0; function next() { if (++i > ${packs.length}) return; var s = document.createElement('script'); s.src = 'photos-' + i + '.js'; s.onload = s.onerror = next; document.body.appendChild(s); } addEventListener('load', function () { setTimeout(next, 50); }); })();`;
     fs.writeFileSync(path.join(dir, 'app.js'), js.outputFiles[0].text);
     let page = fs.readFileSync(path.join(APP, 'index.html'), 'utf8')
       .replace(/<link rel="icon"[^>]*>\n?/, '')
       .replace('<link rel="stylesheet" href="ballroom.css">', () => `<style>${css}</style>`)
       .replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '')
       .replace('</title>', '</title>\n<meta name="claude:search" content="A 3D ballroom wedding designer: a realistic model of a hotel ballroom where you place and dress dining tables, chairs, a kosha stage, dance floor and decor from a furniture catalog. Walk through the room, switch lighting moods, plan seating and print an order list. Similar to an event floor-plan or banquet layout tool.">')
-      .replace('<script type="module" src="js/main.js"></script>', () => `<script>window.BALLROOM_STANDALONE=true;window.BALLROOM_DESIGN=${DESIGN};</script>\n${tags.join('\n')}\n<script type="module" src="app.js"></script>`);
+      .replace('<script type="module" src="js/main.js"></script>', () => `<script>window.BALLROOM_STANDALONE=true;window.BALLROOM_DESIGN=${DESIGN};window.BALLROOM_PACKS=true;${loader}</script>\n<script type="module" src="app.js"></script>`);
     fs.writeFileSync(path.join(dir, 'index.html'), page);
     console.log(`dist/ballroom-site: index.html, app.js (${(js.outputFiles[0].text.length / 1024).toFixed(0)} KB), ${Object.keys(photos).length} photos`);
   }
