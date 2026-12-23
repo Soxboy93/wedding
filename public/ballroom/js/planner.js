@@ -316,9 +316,9 @@ function build(p, env) {
   const high = []; let friendSeats = 0;
   if (needF) {
     const fref = byId[p.friendsTable] && byId[p.friendsTable].opts.model === 'table' ? p.friendsTable : 'p27-05', [w, d] = tableSize(byId[fref].opts);
-    const E = { west: (x) => x - b.x0, east: (x) => b.x1 - x, both: (x) => Math.min(x - b.x0, b.x1 - x) }[p.friendsAt];
+    const E = { west: (x) => x - b.x0, east: (x) => b.x1 - x, both: (x) => Math.min(x - b.x0, b.x1 - x), back: (x, z) => 3 * (z - Z0) + 0.12 * Math.abs(x - ax) }[p.friendsAt];
     const one = p.friendsAt === 'west' || p.friendsAt === 'east';
-    const q = place({ ref: fref, need: needF, w, d, reach: 0.58, round: true, gap: 0.6, pair: !one, wide: 0.2, pad: 0.6, high: true, score: E ? (x, z) => E(x) + 0.15 * Math.abs(z) : (x, z) => toFloor(x, z) + 0.35 * Math.max(0, fz - (df ? df.d / 2 : 0) - z) });
+    const q = place({ ref: fref, need: needF, w, d, reach: 0.58, round: true, gap: 0.6, pair: !one, wide: 0.2, pad: 0.6, high: true, score: E ? (x, z) => E(x, z) + (p.friendsAt === 'back' ? 0 : 0.15 * Math.abs(z)) : (x, z) => toFloor(x, z) + 0.35 * Math.max(0, fz - (df ? df.d / 2 : 0) - z) });
     let left = friends;
     for (const [x, z] of q.spots) { const k = Math.max(0, Math.min(per, left)); left -= k; friendSeats += k; high.push({ ref: fref, x, z, o: k ? { stools: k, stool: byId[p.friendsStool] ? p.friendsStool : STOOL_DEFAULT } : {} }); }
   }
