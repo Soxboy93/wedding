@@ -152,7 +152,7 @@ const DEFAULT_LAYOUT = {
   section: 'all', guests: 300, style: 'same', theme: '', from: '', table: 'p05-01', table2: 'p11-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
   charger: 'p62-01', glass: 'p66-01', centerpiece: 'mix', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 8, floor: 'whitegloss', raised: true, focal: 'candles', above: 'none',
   family: 18, // one long table per family, each on its side of the dance floor
-  friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'back', // the friends' area: high tables with bar stools
+  friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 5, friendsAt: 'both', // the friends' area: high tables with bar stools
   runway: true, columns: true, buffet: false, dessert: false, bar: false, coffee: false, kids: false, photo: false, gift: true, seatchart: false, cake: true, dj: true, band: false, sound: true, show: true,
   uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7, adapt: true,
 };
@@ -1046,7 +1046,7 @@ function layoutForm(p) {
       <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>
       <label><span>High table</span>${pic('friendsTable', COCKTAILS, p.friendsTable)}</label>
       <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
-      <label class="full"><span>Where</span>${sel('friendsAt', [['back', 'At the back, on both sides'], ['dance', 'Around the dance floor'], ['both', 'Both ends of the room, half at each end'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>`)}
+      <label class="full"><span>Where</span>${sel('friendsAt', [['both', 'At the back on both sides: the two far ends of the room'], ['back', 'Along the entrance wall'], ['dance', 'Around the dance floor'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>`)}
     ${fold('Dance floor &amp; catwalk', 'size, backdrop, what hangs above', `
       <label><span>Dance floor</span>${sel('dance', [[0, 'None'], ...[5, 6, 7, 8, 9, 10, 12].map((n) => [n, `${n} × ${n} m`])], p.dance)}</label>
       <label><span>Finish</span>${sel('floor', ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
