@@ -71,6 +71,18 @@ export function parseClause(raw) {
   if (/^(help|commands|what can (you|i) (do|say|type)|examples?)$/.test(t)) return [A('help')];
   const target = targetIn(t), color = colorIn(t), dims = dimsIn(t);
   const rm = REMOVE.test(t) || /\b(remove|delete|get rid of|take (out|away)|clear)\b/.test(t);
+  // "candles on all tables" dresses the tables; it is not one more table
+  if (!rm && /\bon (all |every |each |the )*(dining |guest )?tables?\b/.test(t) && /\b(candles?|candelabras?|garlands?)\b/.test(t)) return [A('tables_set', { key: 'centerpiece', value: /candelabra/.test(t) ? 'candelabra' : /garland/.test(t) ? 'garland' : 'candles' })];
+  // one of the pieces known by name
+  if (!rm && ADDV.test(t) && !/\b(on|to|for) (all |every |each |the )*(dining )?tables?\b|\bcent(er|re) ?pieces?\b|\btruss/.test(t)) {
+    const known = PIECES.find(([, re]) => re.test(t));
+    if (known) {
+      const place = /\bbehind (the )?dance ?floor\b/.test(t) ? 'dance_behind' : /\b(next to|near|beside|by)\s+(the\s+)?dance ?floor\b/.test(t) ? 'dance_edge' : /\b(both|either|each) sides?\b.*\bdance ?floor\b/.test(t) ? 'dance_sides' : /\bdance ?floor\b/.test(t) ? 'dance'
+        : /\b(both|either|each) sides?\b.*\b(entrance|doors?)\b/.test(t) ? 'entrance_sides' : /\b(entrance|doors?|foyer)\b/.test(t) ? 'entrance' : /\bcorners\b/.test(t) ? 'corners' : /\bleft\b/.test(t) ? 'left' : /\bright\b/.test(t) ? 'right' : /\bback( wall)?\b/.test(t) ? 'back' : /\b(middle|cent(er|re))\b/.test(t) ? 'center' : HANGS.has(known[0]) ? 'dance' : null;
+      const n = /\b(\d{1,2})\s+(?!m\b|x\b)/.exec(t);
+      return [A('add_item', { ref: known[0], number: n ? +n[1] : /_sides$/.test(place || '') ? 2 : place === 'corners' ? 4 : 1, place, color: /\b(blue\s+and\s+white|white\s+and\s+blue)\b/.test(t) ? 'bluewhite' : color, width: dims.width })];
+    }
+  }
   // a sound system for the whole room, and moving-head lights on totems
   {
     const snd = /\b(speakers?|sound\s*system|pa\s*system|line\s*arrays?|subwoofers?|subs)\b/.test(t), mh = /\bmoving\s*-?\s*heads?(\s*-?\s*lights?)?\b|\bbeam\s*lights?\b/.test(t);
@@ -105,9 +117,11 @@ export function parseClause(raw) {
     if (/\b(evening|reception|dim|warm|soft|romantic)\b/.test(t)) return [A('mood', { value: 'reception' })];
   }
   // a fresh layout
-  if (/\b(auto ?-?layout|re-?layout|rebuild|redo the layout|re-?arrange|arrange the room|lay ?out the room)\b/.test(t)) {
+  const theme = (LOOKS.find(([, re]) => re.test(t)) || [])[0] || null, asLook = /\b(theme|look|style|mood ?board)\b/.test(t);
+  const plan = /\b(half ?-?moon|curved rows|semi ?-?circle|arcs?)\b/.test(t) ? 'arc' : /\b(long (and|&|\+) round|round (and|&|\+) long|mix(ed)? tables|mix of tables)\b/.test(t) ? 'mixed' : /\b(banquet|rows of long tables|all long tables|long tables only|only long tables)\b/.test(t) ? 'long' : null;
+  if (/\b(auto ?-?layout|re-?layout|rebuild|redo the layout|re-?arrange|arrange the room|lay ?out the room|new layout)\b/.test(t) || plan || (theme && asLook && !rm)) {
     const g = /(\d{2,4})\s*(guests|people|persons|pax)/.exec(t);
-    return [A('relayout', { number: g ? +g[1] : null })];
+    return [A('relayout', { number: g ? +g[1] : null, style: plan, key: theme })];
   }
   // seats per table
   let m = /(\d{1,2})\s*(seats?|chairs?|people|guests|persons)\s*(per|at each|on each|a|each|at every|around each|around every)\s*table/.exec(t) || /(seats?|chairs?|people) (per|at each|a) table\D{0,10}(\d{1,2})/.exec(t);
@@ -146,8 +160,10 @@ export function parseClause(raw) {
     if (resize || moving) return [A(moving ? 'screen_move' : 'screen_size', { width: dims.width, height: dims.height, number: lift ? +lift[1] : null, style: mount, place: moving ? place : null })];
     return [A('screen_add', { place, width: dims.width, height: dims.height, style: mount, number: lift ? +lift[1] : null })];
   }
+  // "add 2 poufs near the dance floor" is about the poufs
+  const elsewhere = ADDV.test(t) && /\w+\s+(on|near|beside|by|around|behind|next to|in the middle of)\s+(the\s+)?dance ?-?floor\b/.test(t);
   // dance floor
-  if (target === 'dance') {
+  if (target === 'dance' && !elsewhere) {
     if (rm) return [A('remove', { target: 'dance' })];
     const sq = /(\d{1,2}(?:\.\d+)?)\s*m?\b/.exec(t);
     const style = /\bblack\b/.test(t) ? 'blackgloss' : /\bwhite\b/.test(t) ? 'whitegloss' : /\bcheck/.test(t) ? 'checker' : /\bled|light ?up|starlit|starry\b/.test(t) ? 'led' : /\bwood|parquet\b/.test(t) ? 'wood' : null;
@@ -175,6 +191,7 @@ export function parseClause(raw) {
   }
   if (/\bnapkins?\b/.test(t) && color) return [A('tables_set', { key: 'napkin', value: color })];
   if (/\b(cutlery|silverware|flatware|forks|knives)\b/.test(t)) { const c = /\b(gold|silver|black|champagne|copper)\b/.exec(t); return c ? [A('tables_set', { key: 'cutlery', value: c[1] })] : null; }
+  if (rm && ['flowerwall', 'arch', 'trees', 'columns'].includes(target)) return [A('remove', { target })];
   if (target === 'centerpieces' || /\b(flowers?|florals?|bouquets?)\b/.test(t)) {
     const out = [];
     if (rm || /\b(no|without)\b/.test(t)) return [A('tables_set', { key: 'centerpiece', value: 'none' })];
@@ -197,7 +214,7 @@ export function parseClause(raw) {
   }
   // adding single things the auto layout knows how to place
   if (target && ADDV.test(t) && ['cake', 'dj', 'buffet', 'easel', 'columns', 'runway'].includes(target)) return [A('add_part', { target })];
-  if (target && ADDV.test(t) && target === 'tables') {
+  if (target && ADDV.test(t) && target === 'tables' && !/\b(coffee|side|end|console|cake|gift|serving|kids?|children'?s?)\s+tables?\b/.test(t)) {
     const n = /(\d{1,3})\s*(more\s*)?tables?/.exec(t);
     return [A('add_tables', { number: n ? +n[1] : 1 })];
   }
@@ -213,7 +230,7 @@ export function parseClause(raw) {
     let what = (add ? add[1] : t).replace(/^(a|an|the|some)\s+/, '').trim();
     const n = /^(\d{1,2})\s+/.exec(what); if (n) what = what.slice(n[0].length);
     const PL = [['stage_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+stage\b/], ['entrance_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+(entrance|doors?)\b/], ['dance_sides', /\b(on\s+)?(both|either|each)\s+sides?\s+of\s+the\s+dance\s*floor\b/],
-      ['stage', /\bon\s+(the\s+)?stage\b/], ['stage_left', /\b(next\s+to|near|beside|by|left\s+of)\s+the\s+stage\b/], ['dance', /\b(on|in\s+the\s+middle\s+of)\s+the\s+dance\s*floor\b/], ['dance_edge', /\b(next\s+to|near|beside|by)\s+the\s+dance\s*floor\b/],
+      ['stage', /\bon\s+(the\s+)?stage\b/], ['stage_left', /\b(next\s+to|near|beside|by|left\s+of)\s+the\s+stage\b/], ['dance', /\b(on|in\s+the\s+middle\s+of)\s+the\s+dance\s*floor\b/], ['dance_edge', /\b(next\s+to|near|beside|by|around)\s+the\s+dance\s*floor\b/], ['dance_behind', /\bbehind\s+the\s+dance\s*floor\b/],
       ['entrance', /\b(at|by|near|next\s+to|beside)\s+the\s+(entrance|doors?|foyer)\b/], ['corners', /\bin\s+(the|each|every|all)\s+(four\s+)?corners?\b/], ['kosha', /\b(next\s+to|near|beside|by)\s+the\s+kosha\b/], ['center', /\bin\s+the\s+(middle|cent(er|re))(\s+of\s+the\s+room)?\b/],
       ['left', /\b(on|along|against)\s+the\s+left(\s+(wall|side))?\b/], ['right', /\b(on|along|against)\s+the\s+right(\s+(wall|side))?\b/], ['back', /\b(on|along|against|at)\s+the\s+back(\s+wall)?\b/]];
     let place = null;
@@ -223,6 +240,19 @@ export function parseClause(raw) {
   return null;
 }
 
+// Pieces known by name, so "add a moon arch behind the dance floor" finds the arch and not the dance floor.
+const PIECES = [
+  ['d-flowerwall', /\bflower ?walls?\b|\bwall of flowers\b/], ['d-arch', /\bflower arch\b|\bfloral arch\b/], ['d-moon', /\bmoon( arch)?\b/], ['d-flowercloud', /\bflower clouds?\b|\bcloud of flowers\b/], ['d-hoop', /\bhoops?\b/], ['d-flowerlier', /\bflower chandeliers?\b/], ['d-chandelier', /\bchandeliers?\b/], ['d-lanternsky', /\b(paper|chinese) lanterns?\b|\blantern sky\b/], ['d-greenery', /\bhanging green(ery)?\b|\bgreenery\b/],
+  ['d-fairycurtain', /\bfairy( |-)?lights? curtains?\b|\bcurtain of (fairy )?lights\b|\blight curtains?\b/], ['d-mirrorball', /\b(mirror|disco) ?balls?\b/], ['d-lowfog', /\b(low |ground )?fog\b|\bdry ice\b|\bdancing on clouds\b/], ['d-coldspark', /\bcold ?-?sparks?\b|\bspark(ler)?s?( machines?)?\b|\bfireworks?\b/], ['d-bubbles', /\bbubbles?( machine)?\b/], ['d-followspot', /\bfollow ?-?spots?\b/], ['d-parlight', /\bpar( |-)?lights?\b|\bled pars?\b/],
+  ['d-neon', /\bneon\b/], ['d-letters', /\b(light ?-?up |giant |big |love )?letters\b/], ['d-seatchart', /\bseating (chart|board)\b|\bfind your seat\b/], ['d-mirrorsign', /\bmirror (welcome )?sign\b/],
+  ['d-band', /\b(live )?band\b/], ['d-piano', /\bpiano\b/], ['d-harp', /\bharp\b/], ['d-lectern', /\blectern\b|\bpodium\b/], ['d-micstand', /\bmic(rophone)?s?( stands?)?\b/], ['d-jib', /\b(camera )?crane\b|\bjib\b/], ['d-camera', /\bcameras?\b(?!.*\bbooth)/],
+  ['d-booth', /\bphoto ?-?booths?\b/], ['d-photobooth', /\bphoto (wall|corner|backdrop)\b/], ['d-dessert', /\b(dessert|sweets?|candy)( table| bar)?\b/], ['d-chocolate', /\bchocolate fountain\b/], ['d-champagne', /\b(glass|champagne) (tower|pyramid)\b/], ['d-coffee', /\b(arabic )?coffee( station| corner| bar)?\b(?! table)/], ['d-juice', /\bjuice( bar)?\b/], ['d-fruit', /\bfruits?\b/], ['d-icesculpt', /\bice sculptures?\b/], ['d-foodstation', /\b(live cooking|cooking|food|chef('s)?) (station|corner|table)\b/],
+  ['d-kids', /\b(kids?|children)('s|s)?( corner| table| area)?\b/], ['d-highchair', /\bhigh ?-?chairs?\b/], ['d-giftbox', /\b(gift|envelope|money) ?box(es)?\b/], ['d-gift', /\b(gift|guest ?book) table\b/], ['d-stanchions', /\brope( barriers?)?\b|\bstanchions?\b/], ['d-coatrack', /\bcoat ?racks?\b/], ['d-extinguisher', /\bfire extinguishers?\b/],
+  ['d-swing', /\bswing\b/], ['d-fountain', /\bwater fountain\b|\bfountain\b/], ['d-balloons', /\bballoons?\b/], ['d-gate', /\bflower gate\b|\bentrance gate\b/], ['d-hedge', /\bhedges?\b/], ['d-palms', /\bpalms?( trees?)?\b/], ['d-petals', /\bpetals?\b/], ['d-lanterns', /\blanterns?\b/], ['d-meadow', /\bmeadows?\b/], ['d-aisleflowers', /\baisle flowers?\b/], ['d-throne', /\bthrones?\b/], ['d-carpet', /\b(aisle|red|white) carpet\b/], ['d-candelabra', /\bfloor candelabras?\b/],
+];
+const HANGS = new Set(['d-flowercloud', 'd-hoop', 'd-flowerlier', 'd-chandelier', 'd-lanternsky', 'd-greenery', 'd-mirrorball', 'd-lowfog', 'd-petals']);
+// a whole look by name: "gold theme", "garden style"
+const LOOKS = [['blue', /\bblue\b|\bnavy\b/], ['blush', /\b(blush|rose|pink)\b/], ['emerald', /\b(emerald|green (and|&) gold)\b/], ['burgundy', /\b(burgundy|wine|red)\b/], ['black', /\b(black|black tie)\b/], ['garden', /\b(garden|rustic|natural|boho|wood(en)?)\b/], ['crystal', /\b(crystal|silver)\b/], ['lilac', /\b(lilac|purple|lavender)\b/], ['whitegold', /\b(white|gold|classic)\b/]];
 const VERB = /^(please\s+)?(remove|delete|clear|take out|take away|get rid of|hide|add|put|place|install|make|change|turn|use|apply|set|show|select)\b/;
 // A whole message: split on "and", commas, "then"; a part with no verb borrows the one before ("remove tables and chairs").
 export function parse(text) {

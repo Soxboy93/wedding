@@ -8,7 +8,7 @@ import { byId, COLORS } from './catalog.js';
 import { FLOWER_SETS } from './textures.js';
 import { chairBuild, sofaBuild, poufBuild, SOFA_FOOT } from './seating.js';
 import { tableBase, donutBase, shapeOf, arcOf, barBuild, BAR_FOOT, chargerBuild, glassBuild } from './tables.js';
-import { rng, rose, bouquet, oliveTree, trail, pot, hurricane } from './flora.js';
+import { rng, rose, bouquet, flowerPanel, oliveTree, trail, pot, hurricane } from './flora.js';
 import { extraDecor, DECOR_FOOT } from './decor2.js';
 
 const PI = Math.PI;
@@ -861,6 +861,7 @@ function decorBuild(p, o) {
       const { w = 4, h = 3 } = o;
       p.add(block(w + 0.1, h + 0.1, 0.12, 0, 0, 0), finish('white'));
       p.add(T(new THREE.PlaneGeometry(w, h), 0, h / 2 + 0.05, 0.065), ['fwall:' + (o.flower || 'white'), null]);
+      flowerPanel(p, o.flower || 'white', w, h, 0.05, 0.09);
       bouquet(p, o.flower || 'white', 40, w / 2, 0.25, 0.2, 0, 0.0, 0.2, 21, true, true);
       break;
     }

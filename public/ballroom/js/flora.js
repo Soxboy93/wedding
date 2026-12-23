@@ -74,6 +74,15 @@ export function bouquet(p, set, n, rx, ry, rz, cx, cy, cz, seed, leaves = true, 
     if (leaves && i % 2 === 0) for (let j = 0; j < 2; j++) { const b = a + (j - 0.5) * 1.3 + R(), L = 0.07 + R() * 0.06; p.add(aim(leaf(L), FW, Math.sin(b) * 0.9, 0.1 + 0.6 * (R() - 0.5), Math.cos(b) * 0.9, px + Math.sin(b) * s * 0.5, py - s * 0.45, pz + Math.cos(b) * s * 0.5), 'foliage', null, (i % 3 ? GREENS : EUC)[Math.floor(R() * 4)]); }
   }
 }
+// A flat wall of real blooms, packed so close that only a little green shows between them.
+export function flowerPanel(p, set, w, h, y0, z, seed = 31) {
+  const cols = FLOWER_SETS[set] || FLOWER_SETS.white, R = rng(seed), s0 = Math.min(0.1, Math.max(0.07, 0.05 + 0.0021 * w * h)), step = s0 * 1.62, nx = Math.max(2, Math.round(w / step)), ny = Math.max(2, Math.round(h / (step * 0.87)));
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = ((i + 0.5 + (j % 2 ? 0.25 : -0.25) + (R() - 0.5) * 0.35) / nx - 0.5) * w, y = y0 + ((j + 0.5 + (R() - 0.5) * 0.35) / ny) * h, t = R(), kind = t < 0.55 ? 'rose' : t < 0.78 ? 'peony' : 'puff', s = s0 * (0.82 + R() * 0.5);
+    p.add(aim(rose(s, kind, 1), UP, (R() - 0.5) * 0.7, (R() - 0.35) * 0.7, 1, x, y, z + R() * 0.05, R() * 6.3), 'flower', null, cols[Math.floor(R() * cols.length)]);
+    if ((i + j) % 3 === 0) { const b = R() * 6.3; p.add(aim(leaf(0.09 + R() * 0.05), FW, Math.cos(b), Math.sin(b), 0.75, x + Math.cos(b) * s * 0.7, y + Math.sin(b) * s * 0.7, z + 0.05), 'foliage', null, (i % 2 ? GREENS : EUC)[Math.floor(R() * 4)]); }
+  }
+}
 // A trailing stem of paired leaves through the given points.
 export function trail(p, pts, { every = 0.055, L = 0.07, euc = true, seed = 1, stem = 0.004 } = {}) {
   const c = new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))), len = c.getLength(), n = Math.max(3, Math.round(len / every)), R = rng(seed), P = new THREE.Vector3(), D = new THREE.Vector3();

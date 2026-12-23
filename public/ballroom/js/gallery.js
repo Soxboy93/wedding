@@ -1,6 +1,6 @@
 // The gallery: every table, chair, show plate and glass from the catalog as large photos, the centerpiece
 // and flower looks the designer can build in 3D, and inspiration photos from the web — with favourites.
-import { ITEMS, CATEGORIES } from './catalog.js';
+import { ITEMS, CATEGORIES, SUPPLIERS, sourceText, isRental } from './catalog.js';
 import { FLOWER_SETS } from './textures.js';
 import { store } from './store.js';
 
@@ -12,9 +12,13 @@ const TABS = [
   { id: 'flowers', name: 'Flowers', palettes: true, ideas: 'flowers' },
   { id: 'plates', name: 'Show plates', cats: ['plates'], ideas: 'plates' },
   { id: 'glasses', name: 'Glasses', cats: ['glass'], ideas: 'glasses' },
-  { id: 'lounge', name: 'Sofas & lounge', cats: ['lounge', 'pouf', 'bar', 'extras'] },
+  { id: 'lounge', name: 'Sofas & lounge', cats: ['lounge', 'pouf', 'bar'] },
   { id: 'stage', name: 'Stage & kosha', cats: ['decor'], ideas: 'stage' },
-  { id: 'draping', name: 'Draping', ideas: 'draping', byColor: true },
+  { id: 'decor', name: 'Flowers & signs', cats: ['flowers'] },
+  { id: 'food', name: 'Cake & food', cats: ['stations', 'service'] },
+  { id: 'light', name: 'Light & sound', cats: ['light'] },
+  { id: 'extras', name: 'Guests & kids', cats: ['extras'] },
+  { id: 'draping', name: 'Draping', cats: ['draping'], ideas: 'draping', byColor: true },
   { id: 'hyatt', name: 'Seen at the Hyatt', notes: true },
   { id: 'saved', name: '♥ Saved' },
 ];
@@ -48,10 +52,10 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
   let favs = new Set();
   try { favs = new Set(JSON.parse(store.get(LS_FAVS) || '[]')); } catch { /* start empty */ }
   let tab = TABS.some((t) => t.id === store.get(LS_TAB)) ? store.get(LS_TAB) : 'tables';
-  let filter = 'all', query = '', ideas = null, ideasState = 'idle', list = [], viewing = -1, built = false;
+  let filter = 'all', from = 'all', query = '', ideas = null, ideasState = 'idle', list = [], viewing = -1, built = false;
 
   // ---- entries
-  const itemEntry = (it) => ({ key: it.id, kind: 'item', item: it, group: it.cat, title: it.name, sub: it.page ? `We Plan catalog · page ${it.page}` : 'Venue piece', thumb: photoUrl(it), full: photoUrl(it), hay: `${it.name} ${it.id} ${catName(it.cat)} ${Object.values(it.opts).join(' ')}`.toLowerCase() });
+  const itemEntry = (it) => ({ key: it.id, kind: 'item', item: it, group: it.cat, title: it.name, sub: sourceText(it), thumb: photoUrl(it), full: photoUrl(it), hay: `${it.name} ${it.id} ${sourceText(it)} ${catName(it.cat)} ${Object.values(it.opts).join(' ')}`.toLowerCase() });
   const LOOKS = [];
   for (const [style, label] of LOOK_STYLES) for (const flower of Object.keys(FLOWER_SETS)) {
     const url = photoUrl({ photo: `look-${style}-${flower}.jpg` });
@@ -76,7 +80,7 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     const out = [];
     if (t.id === 'saved') {
       const all = [...favs].map(byKey).filter(Boolean);
-      for (const [g, name] of [['item', 'From the We Plan catalog'], ['look', 'Centerpiece looks'], ['idea', 'Ideas from the web']]) out.push({ id: g, name, list: all.filter((e) => e.kind === g) });
+      for (const [g, name] of [['item', 'From the catalogs'], ['look', 'Centerpiece looks'], ['idea', 'Ideas from the web']]) out.push({ id: g, name, list: all.filter((e) => e.kind === g) });
       return out;
     }
     for (const c of t.cats || []) out.push({ id: c, name: catName(c), list: ITEMS.filter((it) => it.cat === c).map((it) => ITEM_ENTRIES.get(it.id)) });
@@ -104,7 +108,9 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
   const tile = (e) => `<div class="g-tile ${e.kind}" role="button" tabindex="0" data-key="${esc(e.key)}">${e.thumb ? `<img loading="lazy" decoding="async" src="${esc(e.thumb)}" alt="${esc(e.title)}">` : '<span class="g-ph">❀</span>'}<button class="g-heart ${favs.has(e.key) ? 'on' : ''}" data-fav="${esc(e.key)}" aria-label="Save">♥</button><span class="g-cap">${e.kind === 'idea' ? '' : `<b>${esc(e.title)}</b>`}<small>${esc(e.sub)}</small></span></div>`;
   function render(keepScroll = false) {
     const t = TABS.find((x) => x.id === tab), words = query.trim().toLowerCase().split(/\s+/).filter(Boolean), ctx = context();
-    let secs = sections(t);
+    let secs = sections(t); const mixed = SUPPLIERS.filter((x) => secs.some((q) => q.list.some((e) => e.kind === 'item' && (e.item.supplier || 'venue') === x.id)));
+    if (!mixed.some((x) => x.id === from)) from = 'all';
+    if (from !== 'all') for (const q of secs) q.list = q.list.filter((e) => e.kind !== 'item' || (e.item.supplier || 'venue') === from);
     if (words.length) {
       // a search looks through the whole gallery, not just this tab
       const all = [...ITEM_ENTRIES.values(), ...LOOKS, ...(ideas || []).map(ideaEntry)].filter((e) => words.every((w) => e.hay.includes(w)));
@@ -114,7 +120,8 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     if (!words.length && !chips.some((s) => s.id === filter)) filter = 'all';
     const shown = words.length || filter === 'all' ? secs : secs.filter((s) => s.id === filter);
     el.querySelector('#gTabs').innerHTML = TABS.map((x) => `<button class="${x.id === tab && !words.length ? 'on' : ''}" data-tab="${x.id}">${esc(x.name)}${x.id === 'saved' && favs.size ? ` <small>${favs.size}</small>` : ''}</button>`).join('');
-    el.querySelector('#gFilters').innerHTML = words.length || chips.length < 2 ? '' : `<button class="chip ${filter === 'all' ? 'on' : ''}" data-filter="all">All</button>` + chips.map((s) => `<button class="chip ${filter === s.id ? 'on' : ''}" data-filter="${s.id}">${esc(s.chip || s.name)} <small>${s.list.length}</small></button>`).join('');
+    const froms = words.length || mixed.length < 2 ? '' : `<span class="g-from">${[{ id: 'all', name: 'All suppliers' }, ...mixed].map((x) => `<button class="chip ${x.id === from ? 'on' : ''}" data-from="${x.id}">${esc(x.name)}</button>`).join('')}</span>`;
+    el.querySelector('#gFilters').innerHTML = froms + (words.length || chips.length < 2 ? '' : `<button class="chip ${filter === 'all' ? 'on' : ''}" data-filter="all">All</button>` + chips.map((s) => `<button class="chip ${filter === s.id ? 'on' : ''}" data-filter="${s.id}">${esc(s.chip || s.name)} <small>${s.list.length}</small></button>`).join(''));
     list = shown.flatMap((s) => s.list);
     let h = '';
     if (t.palettes && !words.length && filter === 'all') {
@@ -161,7 +168,7 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     const e = list[viewing], view = el.querySelector('#gView'), d = e.idea;
     const acts = actionsFor(e);
     let meta = esc(e.sub);
-    if (e.kind === 'item' && e.item.page) meta = `We Plan catalog · page ${e.item.page} · ref ${esc(e.item.id)}`;
+    if (e.kind === 'item' && isRental(e.item)) meta = `${esc(sourceText(e.item))} · ref ${esc(e.item.id)}`;
     if (d) meta = `${d.title ? `“${esc(d.title)}” · ` : ''}photo${d.by ? ` by ${d.byUrl ? `<a href="${esc(d.byUrl)}" target="_blank" rel="noopener">${esc(d.by)}</a>` : esc(d.by)}` : ''} · ${d.licUrl ? `<a href="${esc(d.licUrl)}" target="_blank" rel="noopener">${esc(licName(d))}</a>` : esc(licName(d))}${d.src ? ` · <a href="${esc(d.src)}" target="_blank" rel="noopener">${esc(SOURCES[d.from] || d.from || 'source')} ↗</a>` : ''}`;
     view.innerHTML = `<div class="g-pic"><img src="${esc(e.full)}" alt="${esc(e.title)}">${list.length > 1 ? '<button class="g-nav prev" data-g="prev" aria-label="Previous">‹</button><button class="g-nav next" data-g="next" aria-label="Next">›</button>' : ''}<button class="g-x" data-g="back" aria-label="Close">×</button><span class="g-pos">${viewing + 1} / ${list.length}</span></div>
       <div class="g-info"><h2>${esc(e.title)}</h2><p class="g-meta">${meta}</p>
@@ -188,6 +195,7 @@ export function createGallery({ el, photoUrl, context, act, onFav, onClose, offl
     const doIt = t.closest('[data-do]'); if (doIt) { const e = list[viewing]; close(); return act(doIt.dataset.do, e); }
     const fl = t.closest('[data-flower]'); if (fl) { if (!context().tables) return; close(); return act('flower', { flower: fl.dataset.flower }); }
     const tb = t.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; store.set(LS_TAB, tab); filter = 'all'; query = ''; el.querySelector('#gSearch').value = ''; render(); tb.scrollIntoView?.({ inline: 'center', block: 'nearest' }); return; }
+    const fr = t.closest('[data-from]'); if (fr) { from = fr.dataset.from; return render(); }
     const f = t.closest('[data-filter]'); if (f) { filter = f.dataset.filter; return render(); }
     const tl = t.closest('.g-tile'); if (tl) { const i = list.findIndex((e) => e.key === tl.dataset.key); if (i >= 0) show(i); }
   }

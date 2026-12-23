@@ -4,7 +4,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { Viewer } from './scene.js';
 import { Editor, effective, isDining } from './editor.js';
-import { ITEMS, CATEGORIES, byId, CHAIRS, CHARGERS, GLASSES, KOSHA_SOFAS, COLORS, CUSTOM_REF, customSpec } from './catalog.js';
+import { THEMES, STYLES, themePicks, planSvg, stylesFor, scorePlan } from './planner.js';
+import { ITEMS, CATEGORIES, byId, CHAIRS, CHARGERS, GLASSES, KOSHA_SOFAS, COLORS, CUSTOM_REF, customSpec, SUPPLIERS, supplierOf, isRental, spot, sourceText, sizeText } from './catalog.js';
 import { SECTIONS, X0, Z0, STAGE } from './room.js';
 import { CARPETS, FLOWER_SETS } from './textures.js';
 import { defaultSeats, tableSize, STOOL_DEFAULT, compose } from './models.js';
@@ -73,6 +74,8 @@ try { designs = JSON.parse(store.get(LS_DESIGNS) || '{}') || {}; } catch { desig
 let current = null;
 const server = { on: false, user: null, ai: false };
 const planner = { guests: [], target: null, names: null };
+// the names Auto layout writes on the signs
+Object.defineProperty(editor, 'names', { get() { const both = planner.names || 'Yazan & Jude', [groom, bride] = both.split(/\s*&\s*/); return { both, groom, bride: bride || groom }; } });
 
 async function api(path, opts = {}) {
   const r = await fetch('../api/' + path, { credentials: 'same-origin', ...opts, headers: { 'x-requested-with': 'wedding', 'content-type': 'application/json', ...(opts.headers || {}) } });
@@ -139,10 +142,12 @@ function guestTotal() {
 
 // ---------------------------------------------------------------- designs
 const DEFAULT_LAYOUT = {
-  section: 'all', guests: 300, table: 'p05-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
-  charger: 'p62-01', glass: 'p66-01', centerpiece: 'high', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 7, floor: 'whitegloss',
-  friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
-  runway: true, columns: true, buffet: false, cake: true, dj: true, uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7,
+  section: 'all', guests: 300, style: 'same', theme: '', from: '', table: 'p05-01', table2: 'p11-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
+  charger: 'p62-01', glass: 'p66-01', centerpiece: 'mix', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 8, floor: 'whitegloss', raised: true, focal: 'candles', above: 'none',
+  family: 18, // one long table per family, each on its side of the dance floor
+  friends: 48, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
+  runway: true, columns: true, buffet: false, dessert: false, bar: false, coffee: false, kids: false, photo: false, gift: true, seatchart: false, cake: true, dj: true, band: false, sound: true, show: true,
+  uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7, adapt: true,
 };
 function blankDesign(name) {
   return { id: uid(), name: name || 'Our wedding', roomV: 2, room: { ...ROOM_DEFAULTS }, mood: 'reception', items: [], createdAt: Date.now(), updatedAt: Date.now() };
@@ -209,22 +214,25 @@ function setView(v) {
 }
 
 // ---------------------------------------------------------------- catalog
-let catSel = 'dining', query = '';
+let catSel = 'dining', query = '', supp = SUPPLIERS.some((x) => x.id === store.get('ballroom-supplier')) ? store.get('ballroom-supplier') : 'all';
+const ofSupp = (it) => supp === 'all' || (it.supplier || 'venue') === supp;
 const TAP = TOUCH ? 'Tap' : 'Click';
 function renderCats() {
   const counts = {};
-  for (const it of ITEMS) counts[it.cat] = (counts[it.cat] || 0) + 1;
-  $('#cats').innerHTML = CATEGORIES.map((c) => `<button data-cat="${c.id}" class="${c.id === catSel && !query ? 'on' : ''}">${esc(c.name)}<small>${counts[c.id] || 0}</small></button>`).join('');
+  for (const it of ITEMS) if (ofSupp(it)) counts[it.cat] = (counts[it.cat] || 0) + 1;
+  if (!counts[catSel]) catSel = (CATEGORIES.find((c) => counts[c.id]) || CATEGORIES[0]).id;
+  $('#supps').innerHTML = [{ id: 'all', name: 'All' }, ...SUPPLIERS].map((x) => `<button class="chip ${x.id === supp ? 'on' : ''}" data-supp="${x.id}">${esc(x.name)}<small>${x.id === 'all' ? ITEMS.length : ITEMS.filter((it) => (it.supplier || 'venue') === x.id).length}</small></button>`).join('');
+  $('#cats').innerHTML = CATEGORIES.filter((c) => counts[c.id]).map((c) => `<button data-cat="${c.id}" class="${c.id === catSel && !query ? 'on' : ''}">${esc(c.name)}<small>${counts[c.id] || 0}</small></button>`).join('');
 }
 function cardHtml(it) {
   const url = photoUrl(it);
-  const pic = url ? `<img loading="lazy" src="${url}" alt="">` : `<span class="ph">${DECOR_ICON[it.opts.model] || '❀'}</span>`;
-  return `<button class="card" draggable="true" data-ref="${it.id}" title="${esc(it.name)}">${pic}<span class="nm">${esc(it.name)}</span><span class="pg">${it.page ? `Catalog page ${it.page}` : 'Venue piece'}</span></button>`;
+  const pic = url ? `<img ${it.supplier === 'class' ? 'class="fit" ' : ''}loading="lazy" src="${url}" alt="">` : `<span class="ph">${DECOR_ICON[it.opts.model] || '❀'}</span>`;
+  return `<button class="card" draggable="true" data-ref="${it.id}" title="${esc(it.name)}">${pic}<span class="nm">${esc(it.name)}</span><span class="pg">${esc(sourceText(it))}${sizeText(it) ? ` · ${sizeText(it)}` : ''}</span></button>`;
 }
+const hay = (it) => it.hay || Object.defineProperty(it, 'hay', { value: `${it.name} ${it.id} ${it.no ? 'no ' + it.no : ''} ${supplierOf(it).name} ${catOf(it).name} ${Object.values(it.opts).join(' ')}`.toLowerCase() }).hay;
 function renderCards() {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = (it) => `${it.name} ${it.id} ${catOf(it).name} ${Object.values(it.opts).join(' ')}`.toLowerCase();
-  const list = words.length ? ITEMS.filter((it) => words.every((w) => hay(it).includes(w))) : ITEMS.filter((it) => it.cat === catSel);
+  const list = words.length ? ITEMS.filter((it) => ofSupp(it) && words.every((w) => hay(it).includes(w))) : ITEMS.filter((it) => it.cat === catSel && ofSupp(it));
   const c = CATEGORIES.find((x) => x.id === catSel);
   const hint = words.length ? `${list.length} matches.`
     : c.dressing ? `${TAP} to put this on the selected tables (or on every table if none is selected).`
@@ -239,6 +247,7 @@ $('#cats').addEventListener('click', (e) => {
   catSel = b.dataset.cat; query = ''; $('#search').value = '';
   renderCats(); renderCards(); $('#cards').scrollTop = 0;
 });
+$('#supps').addEventListener('click', (e) => { const b = e.target.closest('[data-supp]'); if (!b) return; supp = b.dataset.supp; store.set('ballroom-supplier', supp); renderCats(); renderCards(); $('#cards').scrollTop = 0; });
 $('#search').addEventListener('input', (e) => { query = e.target.value; renderCats(); renderCards(); });
 $('#cards').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ref]'); if (!b) return;
@@ -521,9 +530,26 @@ const PALETTE = ['white', 'ivory', 'cream', 'beige', 'champagne', 'taupe', 'blus
 const DRAPE_COLS = ['navy', 'blue', 'lightblue', 'teal', 'white', 'ivory', 'champagne', 'gold', 'blush', 'pink', 'lilac', 'purple', 'burgundy', 'red', 'emerald', 'sage', 'silver', 'black'];
 const DRAPE_STYLES = [['straight', 'Straight'], ['swag', 'Swags on top'], ['tieback', 'Tied back'], ['austrian', 'Austrian festoon'], ['crisscross', 'Criss-cross'], ['layered', 'Layered sheer'], ['waterfall', 'Waterfall'], ['curved', 'Curved backdrop']];
 const screenInfo = (o) => { const w = o.w || 5, h = o.h || 3, cols = Math.max(1, Math.round(w / 0.5)), rows = Math.max(1, Math.round(h / 0.5)); return { w, h, cols, rows, panels: cols * rows, area: r2(w * h), top: (o.lift ?? 0.6) + h }; };
-const modelFields = (o) => { const f = MODEL_FIELDS[o.model]; return typeof f === 'function' ? f(o) : f || []; };
+const modelFields = (o) => { const f = MODEL_FIELDS[o.model] || autoFields(o); return typeof f === 'function' ? f(o) : f; };
+// Pieces without a list of their own get the options their catalog entry has.
+const AUTO = new Map();
+function autoFields(o) {
+  if (!AUTO.has(o.model)) {
+    const keys = new Set(); for (const it of ITEMS) if (it.opts.model === o.model) for (const k of Object.keys(it.opts)) keys.add(k);
+    const has = (k) => keys.has(k), out = [];
+    if (has('text')) out.push(F.text('text', 'Words on it'));
+    if (o.model === 'chandelier') out.push(F.chips('style', 'Style', [['crystal', 'Crystal'], ['flowers', 'Flowers & globes']]));
+    if (has('w')) out.push(F.num('w', 'Width', 0.3, 20, 0.1)); if (has('d')) out.push(F.num('d', ['carpet', 'aisleflowers'].includes(o.model) ? 'Length' : 'Depth', 0.3, 20, 0.1));
+    if (has('h')) out.push(F.num('h', 'Height', 0.3, 5.5, 0.1)); if (has('drop')) out.push(F.num('drop', 'Hangs below the ceiling', 0.3, 4, 0.1)); if (has('lift')) out.push(F.num('lift', 'Above the floor', 0, 4, 0.1));
+    if (has('flower')) out.push({ ...F.flowers(), list: ['none', ...Object.keys(FLOWER_SETS)] });
+    if (has('color')) out.push(F.sw('color', 'Colour', PALETTE)); if (has('finish')) out.push(F.chips('finish', 'Finish', FINISHES));
+    if (has('petals')) out.push(F.chips('petals', 'Petals along the edges', [['on', 'On'], ['off', 'Off']])); if (has('lights')) out.push(F.chips('lights', 'Fairy lights', [['on', 'On'], ['off', 'Off']]));
+    AUTO.set(o.model, out);
+  }
+  return AUTO.get(o.model);
+}
 const LINENS = ['white', 'ivory', 'cream', 'champagne', 'blush', 'pink', 'rose', 'lilac', 'burgundy', 'sage', 'emerald', 'navy', 'grey', 'charcoal', 'black', 'gold', 'silver'];
-const NICE = { goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', print: 'Printed (blue watercolour)', led: 'LED starlit', wood: 'Parquet' };
+const NICE = { bluewhite: 'Blue & white', goldclear: 'Gold-tint clear', clear: 'Clear', smoke: 'Smoked', lightblue: 'Light blue', whitegloss: 'White gloss', blackgloss: 'Black gloss', checker: 'Checkerboard', print: 'Printed (blue watercolour)', led: 'LED starlit', wood: 'Parquet' };
 const nice = (v) => NICE[v] || String(v).charAt(0).toUpperCase() + String(v).slice(1);
 const hexOf = (v) => (COLORS[v] || v);
 
@@ -596,7 +622,7 @@ function fieldHtml(f, o) {
     case 'text': return row(`<input class="in" data-k="${f.k}" value="${esc(v ?? '')}" maxlength="80">`);
     case 'pick': {
       const it = byId[v];
-      return row(`<button class="pick" data-pick="${f.k}">${it ? `${photoUrl(it) ? `<img src="${photoUrl(it)}" alt="">` : ''}<span>${esc(it.name)}<small>${it.page ? 'Catalog page ' + it.page : ''} · change</small></span>` : '<span>None<small>choose…</small></span>'}</button>`);
+      return row(`<button class="pick" data-pick="${f.k}">${it ? `${photoUrl(it) ? `<img src="${photoUrl(it)}" alt="">` : ''}<span>${esc(it.name)}<small>${esc(sourceText(it, false))} · change</small></span>` : '<span>None<small>choose…</small></span>'}</button>`);
     }
   }
   return '';
@@ -626,8 +652,8 @@ function renderProps() {
   } else {
     const url = photoUrl(it);
     if (url) h += `<img class="photo" src="${url}" alt="" data-zoom="${url}">`;
-    h += `<h2>${esc(nameOf(first))}</h2><p class="sub">${it.page ? `We Plan catalog · page ${it.page} · ref ${esc(it.id)}` : o.model === 'custom' ? `Made to order from your description · ${o.w} × ${o.d} m, ${o.h} m high` : 'Venue piece'}</p>`;
-    if (it.page) h += `<div class="btns" style="margin:-2px 0 6px"><button class="b" data-act2="swap">Swap for another style…</button></div>`;
+    h += `<h2>${esc(nameOf(first))}</h2><p class="sub">${isRental(it) ? `${esc(sourceText(it))} · ref ${esc(it.id)}` : o.model === 'custom' ? `Made to order from your description · ${o.w} × ${o.d} m, ${o.h} m high` : 'Decor piece'}</p>`;
+    if (isRental(it)) h += `<div class="btns" style="margin:-2px 0 6px"><button class="b" data-act2="swap">Swap for another style…</button></div>`;
     pos += `<h3>Position</h3>`;
     pos += `<div class="row"><label>From west wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="x" value="${r2(first.d.x - X0)}"> <span class="muted">m</span></div></div>`;
     pos += `<div class="row"><label>From foyer wall</label><div class="grow"><input class="in sm" type="number" step="0.05" data-pos="z" value="${r2(first.d.z - Z0)}"> <span class="muted">m</span></div></div>`;
@@ -794,7 +820,7 @@ function arrange(kind) {
   editor.settle(sel.map((o) => o.d.id)); editor.emit('change', {});
 }
 function pickerGrid(list, cur, none) {
-  return `<div class="grid-cards">${none ? `<button class="card" data-choose="none"><span class="ph">∅</span><span class="nm">None</span><span class="pg">&nbsp;</span></button>` : ''}${list.map((it) => `<button class="card ${it.id === cur ? 'cur' : ''}" data-choose="${it.id}" style="${it.id === cur ? 'border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)' : ''}">${photoUrl(it) ? `<img loading="lazy" src="${photoUrl(it)}" alt="">` : `<span class="ph">${DECOR_ICON[it.opts.model] || '❀'}</span>`}<span class="nm">${esc(it.name)}</span><span class="pg">${it.page ? 'Catalog page ' + it.page : ''}</span></button>`).join('')}</div>`;
+  return `<div class="grid-cards">${none ? `<button class="card" data-choose="none"><span class="ph">∅</span><span class="nm">None</span><span class="pg">&nbsp;</span></button>` : ''}${list.map((it) => `<button class="card ${it.id === cur ? 'cur' : ''}" data-choose="${it.id}" style="${it.id === cur ? 'border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)' : ''}">${photoUrl(it) ? `<img ${it.supplier === 'class' ? 'class="fit" ' : ''}loading="lazy" src="${photoUrl(it)}" alt="">` : `<span class="ph">${DECOR_ICON[it.opts.model] || '❀'}</span>`}<span class="nm">${esc(it.name)}</span><span class="pg">${esc(sourceText(it))}${sizeText(it) ? ` · ${sizeText(it)}` : ''}</span></button>`).join('')}</div>`;
 }
 function openPicker(key) {
   const first = editor.selected()[0]; if (!first) return;
@@ -805,8 +831,18 @@ function openPicker(key) {
     if (!f) return;
     list = f.list; title = f.label; cur = first.o[key]; none = f.none;
   }
-  const s = openModal(`<h2>${esc(title)}</h2><p class="muted">${list.length} choices from the We Plan catalog.</p>${pickerGrid(list, cur, none)}`, { wide: true });
+  let from = supp, q = '';
+  const s = openModal(`<h2>${esc(title)}</h2><div class="pick-find"><input class="in" type="search" id="pkQ" placeholder="Search: gold, velvet, round…" aria-label="Search"><div class="chips" id="pkS"></div></div><div id="pkG"></div>`, { wide: true });
+  const draw = () => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean), has = SUPPLIERS.filter((x) => list.some((it) => (it.supplier || 'venue') === x.id));
+    if (from !== 'all' && !has.some((x) => x.id === from)) from = 'all';
+    const show = list.filter((it) => (from === 'all' || (it.supplier || 'venue') === from) && words.every((w) => hay(it).includes(w)));
+    $('#pkS', s).innerHTML = [{ id: 'all', name: 'All' }, ...has].map((x) => `<button class="chip ${x.id === from ? 'on' : ''}" data-from="${x.id}">${esc(x.name)}</button>`).join('') + ` <span class="muted">${show.length} choices</span>`;
+    $('#pkG', s).innerHTML = pickerGrid(show, cur, none) + (show.length ? '' : '<p class="empty">Nothing matches — try another word.</p>');
+  };
+  draw(); $('#pkQ', s).oninput = (e) => { q = e.target.value; draw(); };
   s.onclick = (e) => {
+    const f = e.target.closest('[data-from]'); if (f) { from = f.dataset.from; return draw(); }
     const b = e.target.closest('[data-choose]'); if (!b) return;
     const v = b.dataset.choose; closeModal();
     if (key === '__ref') editor.setRef([...editor.sel], v); else setOpt(key, v);
@@ -959,96 +995,152 @@ function openMore() {
 }
 
 // ---------------------------------------------------------------- auto layout
+const LAYOUT_CHECKS = ['runway', 'columns', 'raised', 'cake', 'dj', 'band', 'sound', 'show', 'buffet', 'dessert', 'bar', 'coffee', 'kids', 'photo', 'gift', 'seatchart', 'easel', 'uplights', 'drapeLights', 'adapt'];
 function layoutForm(p) {
-  const dining = ITEMS.filter((x) => x.cat === 'dining');
-  const opt = (list, cur, none) => (none ? `<option value="none" ${cur === 'none' ? 'selected' : ''}>None</option>` : '') + list.map((it) => `<option value="${it.id}" ${it.id === cur ? 'selected' : ''}>${esc(it.name)} · p.${it.page}</option>`).join('');
+  // long lists are grouped per supplier, with the stock where the catalog gives it
+  const opt = (list, cur, none) => (none ? `<option value="none" ${cur === 'none' ? 'selected' : ''}>None</option>` : '') + SUPPLIERS.map((s) => {
+    const L = list.filter((it) => (it.supplier || 'venue') === s.id); return L.length ? `<optgroup label="${esc(s.name)}">${L.map((it) => `<option value="${it.id}" ${it.id === cur ? 'selected' : ''}>${esc(it.name)}${it.stock ? ` · ${it.stock} in stock` : ''}</option>`).join('')}</optgroup>` : '';
+  }).join('');
   const sel = (name, pairs, cur) => `<select class="in" name="${name}">${pairs.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const pic = (name, list, cur, none) => `<div style="display:flex;gap:8px;align-items:center"><img data-prev="${name}" src="${photoUrl(byId[cur]) || ''}" style="width:64px;height:48px;object-fit:cover;border-radius:8px;background:#eee5d7;flex:none" alt=""><select class="in" name="${name}">${opt(list, cur, none)}</select></div>`;
+  const pic = (name, list, cur, none) => `<div style="display:flex;gap:8px;align-items:center"><img data-prev="${name}" src="${photoUrl(byId[cur]) || ''}" class="lay-pic" alt=""><select class="in" name="${name}">${opt(list, cur, none)}</select></div>`;
   const chk = (name, label) => `<label class="check"><input type="checkbox" name="${name}" ${p[name] ? 'checked' : ''}> ${esc(label)}</label>`;
-  return `<h2>Auto layout</h2><p class="muted">Fills the room for your guest count: the dance floor, the zaffeh runway, a friends' area of high tables with stools, and enough dining tables for everyone else, all dressed the same way. You can move and change anything afterwards. It replaces what is in the room now (Undo brings it back).</p>
+  const row = (...x) => `<div class="full lay-checks">${x.join('')}</div>`;
+  const dining = ITEMS.filter((x) => x.cat === 'dining'), longs = dining.filter((x) => x.opts.shape === 'long' || x.opts.shape === 'rect' || x.opts.shape === 'oval');
+  const fold = (title, sub, body) => `<details class="full lay-fold"><summary><b>${title}</b><small>${sub}</small></summary><div class="form">${body}</div></details>`;
+  return `<h2>Auto layout</h2><p class="muted">Tell me how many guests you have and pick a look. I try hundreds of arrangements around the doors, the dance floor and the catwalk, and show you the best plan in each style. It replaces what is in the room now (Undo brings it back).</p>
   <form class="form" id="lf">
+    <input type="hidden" name="style" value="${p.style}"><input type="hidden" name="theme" value="${p.theme || ''}">
     <label><span>Guests</span><input class="in" type="number" name="guests" min="10" max="1500" value="${p.guests}"></label>
     <label><span>Room</span>${sel('section', Object.entries(SECTIONS).map(([k, s]) => [k, s.name]), p.section)}</label>
-    <label class="full"><span>Dining table</span>${pic('table', dining, p.table)}</label>
-    <label><span>Table size</span>${sel('size', [[0, 'As in the catalog'], [1.5, '1.5 m'], [1.8, '1.8 m'], [2.0, '2.0 m'], [2.4, '2.4 m'], [3.0, '3.0 m']], p.size)}</label>
-    <label><span>Seats per table</span>${sel('seats', [[0, 'Automatic'], ...[6, 8, 10, 12, 14, 16, 20].map((n) => [n, n])], p.seats)}</label>
-    <label class="full"><span>Chairs</span>${pic('chair', CHAIRS, p.chair)}</label>
-    <label><span>Show plate</span>${pic('charger', CHARGERS, p.charger, true)}</label>
-    <label><span>Glasses</span>${pic('glass', GLASSES, p.glass, true)}</label>
-    <label><span>Table cloth</span>${sel('cloth', [['none', 'None (show the table)'], ['short', 'Short'], ['floor', 'Floor length']], p.cloth)}</label>
-    <label><span>Cloth colour</span>${sel('clothColor', LINENS.map((c) => [c, nice(c)]), p.clothColor)}</label>
-    <label><span>Centerpiece</span>${sel('centerpiece', [['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra'], ['garland', 'Flower garland']], p.centerpiece)}</label>
-    <label><span>Flowers</span>${sel('flower', Object.keys(FLOWER_SETS).map((c) => [c, nice(c)]), p.flower)}</label>
-    <label><span>Runner</span>${sel('runner', [['none', 'None'], ['satin', 'Satin runner']], p.runner)}</label>
-    <label><span>Space between tables</span>${sel('aisle', [[0.5, 'Tight (1.0 m)'], [0.7, 'Standard (1.2 m)'], [1.0, 'Roomy (1.5 m)'], [1.4, 'Generous (1.9 m)']], p.aisle)}</label>
-    <h3 class="full" style="margin:6px 0 0">Friends' area · high tables with stools</h3>
-    <label><span>Guests on stools</span><input class="in" type="number" name="friends" min="0" max="1500" step="2" value="${p.friends || 0}"></label>
-    <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>
-    <label><span>High table</span>${pic('friendsTable', COCKTAILS, p.friendsTable)}</label>
-    <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
-    <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Both sides of the dance floor, by the stage'], ['both', 'Both ends of the room, half at each end'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>
-    <h3 class="full" style="margin:6px 0 0">Stage &amp; dance floor</h3>
-    <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', 'On the stage (when one is added in Room settings)'], ['wall', 'Against the south wall']], p.kosha)}</label>
-    <label><span>Kosha sofa</span>${pic('sofa', KOSHA_SOFAS, p.sofa)}</label>
-    <label><span>Dance floor</span>${sel('dance', [[0, 'None'], [6, '6 × 6 m'], [8, '8 × 8 m'], [10, '10 × 10 m'], [12, '12 × 12 m']], p.dance)}</label>
-    <label><span>Dance floor finish</span>${sel('floor', ['whitegloss', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
-    <div class="full" style="display:flex;flex-wrap:wrap;gap:10px 18px">${chk('runway', 'Zaffeh runway from the doors')}${chk('columns', 'Flower columns along the runway')}${chk('cake', 'Cake table')}${chk('dj', 'DJ booth')}${chk('buffet', 'Buffet')}${chk('uplights', 'Uplights on the walls')}${chk('easel', 'Welcome sign')}</div>
-    <h3 class="full" style="margin:6px 0 0">Draping</h3>
-    <label><span>Drapes</span>${sel('draping', [['none', 'No draping'], ['stage', 'Stage backdrop only'], ['walls', 'Stage + walls'], ['ceiling', 'Stage + ceiling'], ['full', 'Stage + walls + ceiling']], p.draping || 'none')}</label>
-    <label><span>Colour</span>${sel('drapeColor', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor || 'navy')}</label>
-    <label><span>Wall style</span>${sel('drapeStyle', DRAPE_STYLES.filter(([k]) => k !== 'curved'), p.drapeStyle || 'swag')}</label>
-    <label><span>Second colour (sheer, swags)</span>${sel('drapeColor2', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor2 || 'white')}</label>
-    <label><span>Fabric</span>${sel('drapeFabric', [['satin', 'Satin'], ['velvet', 'Velvet'], ['chiffon', 'Chiffon (sheer)']], p.drapeFabric || 'satin')}</label>
-    <label><span>Ceiling style</span>${sel('ceilStyle', [['swags', 'Swags'], ['canopy', 'Starburst around the chandeliers'], ['billow', 'Clouds'], ['waves', 'Waves'], ['border', 'Border swags']], p.ceilStyle || 'swags')}</label>
-    <div class="full" style="display:flex;flex-wrap:wrap;gap:10px 18px">${chk('drapeLights', 'Fairy lights in the wall drapes')}</div>
-    <h3 class="full" style="margin:6px 0 0">LED screens</h3>
-    <label class="full"><span>Screens</span>${sel('screens', [['none', 'No screens'], ['dance', 'One behind the dance floor (on the stage)'], ['sides', 'Two, either side of the stage'], ['both', 'Behind the dance floor + both sides']], p.screens || 'none')}</label>
-    <label><span>Width (m)</span><input class="in" type="number" name="screenW" min="1" max="24" step="0.5" value="${p.screenW || 6}"></label>
-    <label><span>Height (m)</span><input class="in" type="number" name="screenH" min="1" max="8" step="0.5" value="${p.screenH || 3.5}"></label>
-    <div class="full note" id="lfEst"></div>
-    <div class="full btns"><button type="submit" class="b gold">✦ Build this layout</button><button type="button" class="b" data-close>Cancel</button></div>
+    <div class="full"><div class="lay-lab">Look <small>fills in tables, chairs, plates, glasses, flowers and light from the catalogs</small></div>
+      <div class="lay-themes">${Object.entries(THEMES).map(([k, t]) => `<button type="button" class="lay-theme" data-theme="${k}" aria-pressed="${p.theme === k}"><i>${t.dots.map((c) => `<u style="background:${c}"></u>`).join('')}</i>${esc(t.name)}</button>`).join('')}</div>
+      <label class="lay-from"><span>Furniture from</span>${sel('from', [['', 'Any supplier'], ...SUPPLIERS.filter((s) => s.id !== 'venue').map((s) => [s.id, s.name])], p.from || '')}</label></div>
+    <div class="full"><div class="lay-lab">Plan <small>tap the one you like</small></div><div class="lay-plans" id="lfPlans"></div></div>
+    <div class="full note" id="lfEst" aria-live="polite"></div>
+    ${fold('Tables &amp; chairs', 'table, size, seats, spacing', `
+      <label class="full"><span>Dining table</span>${pic('table', dining, p.table)}</label>
+      <label class="full"><span>Long table (families, “Long &amp; round”, “Long tables”)</span>${pic('table2', longs, p.table2)}</label>
+      <label class="full"><span>Chairs</span>${pic('chair', CHAIRS, p.chair)}</label>
+      <label><span>Table size</span>${sel('size', [[0, 'As in the catalog'], [1.5, '1.5 m'], [1.8, '1.8 m'], [2.0, '2.0 m'], [2.4, '2.4 m'], [3.0, '3.0 m']], p.size)}</label>
+      <label><span>Seats per table</span>${sel('seats', [[0, 'Automatic'], ...[6, 8, 10, 12, 14, 16, 20].map((n) => [n, n])], p.seats)}</label>
+      <label><span>Walkway between seated guests</span>${sel('aisle', [[0.3, 'Close (0.3 m or more)'], [0.5, 'Snug (0.5 m or more)'], [0.7, 'Comfortable (0.7 m or more)'], [1.0, 'Roomy (1 m or more)'], [1.4, 'Generous (1.4 m or more)']], p.aisle)}</label>
+      ${row(chk('adapt', 'If guests do not fit, adjust spacing, seats and dance floor for me'))}`)}
+    ${fold('Table setting', 'plates, glasses, cloth, flowers', `
+      <label><span>Show plate</span>${pic('charger', CHARGERS, p.charger, true)}</label>
+      <label><span>Glasses</span>${pic('glass', GLASSES, p.glass, true)}</label>
+      <label><span>Table cloth</span>${sel('cloth', [['none', 'None (show the table)'], ['short', 'Short'], ['floor', 'Floor length']], p.cloth)}</label>
+      <label><span>Cloth colour</span>${sel('clothColor', LINENS.map((c) => [c, nice(c)]), p.clothColor)}</label>
+      <label><span>Centrepiece</span>${sel('centerpiece', [['mix', 'Tall and low in turn'], ['none', 'None'], ['low', 'Low flowers'], ['high', 'Tall flower stand'], ['candles', 'Candles & flowers'], ['candelabra', 'Candelabra'], ['garland', 'Flower garland']], p.centerpiece)}</label>
+      <label><span>Flowers</span>${sel('flower', Object.keys(FLOWER_SETS).map((c) => [c, nice(c)]), p.flower)}</label>
+      <label><span>Runner</span>${sel('runner', [['none', 'None'], ['satin', 'Satin runner']], p.runner)}</label>`)}
+    ${fold('Families &amp; friends', 'a long table per family, high tables with stools', `
+      <label class="full"><span>Family tables, one on each side of the dance floor</span>${sel('family', [[0, 'No family tables'], ...[10, 12, 14, 16, 18, 20, 24].map((n) => [n, `${n} seats for each family`])], p.family)}</label>
+      <label><span>Friends on bar stools</span><input class="in" type="number" name="friends" min="0" max="1500" step="2" value="${p.friends || 0}"></label>
+      <label><span>Stools per high table</span>${sel('friendsPer', [2, 3, 4, 5, 6].map((n) => [n, n]), p.friendsPer)}</label>
+      <label><span>High table</span>${pic('friendsTable', COCKTAILS, p.friendsTable)}</label>
+      <label><span>Bar stool</span>${pic('friendsStool', STOOLS, p.friendsStool)}</label>
+      <label class="full"><span>Where</span>${sel('friendsAt', [['dance', 'Around the dance floor'], ['both', 'Both ends of the room, half at each end'], ['west', 'West end of the room (terrace side)'], ['east', 'East end of the room']], p.friendsAt)}</label>`)}
+    ${fold('Dance floor &amp; catwalk', 'size, backdrop, what hangs above', `
+      <label><span>Dance floor</span>${sel('dance', [[0, 'None'], ...[5, 6, 7, 8, 9, 10, 12].map((n) => [n, `${n} × ${n} m`])], p.dance)}</label>
+      <label><span>Finish</span>${sel('floor', ['whitegloss', 'print', 'marble', 'blackgloss', 'checker', 'led', 'wood'].map((c) => [c, nice(c)]), p.floor)}</label>
+      <label><span>Behind the dance floor</span>${sel('focal', [['none', 'Nothing'], ['candles', 'Candle walls & fairy lights'], ['flowers', 'Flower wall with your names'], ['moon', 'Moon arch in flowers'], ['drape', 'Velvet drape'], ['led', 'LED screen']], p.focal)}</label>
+      <label><span>Above it</span>${sel('above', [['none', 'Nothing'], ['truss', 'Truss with lights & flowers'], ['light', 'Truss with flower strands'], ['cloud', 'Flower cloud'], ['hoops', 'Flower hoops'], ['chandeliers', 'Crystal chandeliers']], p.above)}</label>
+      <label><span>Kosha</span>${sel('kosha', [['none', 'No kosha'], ['stage', 'On the stage (when one is added in Room settings)'], ['wall', 'Against the south wall']], p.kosha)}</label>
+      <label><span>Kosha sofa</span>${pic('sofa', KOSHA_SOFAS, p.sofa)}</label>
+      ${row(chk('runway', 'Catwalk from the doors to the dance floor'), chk('raised', 'Dance floor raised to the catwalk'), chk('columns', 'Flower columns along the catwalk'))}`)}
+    ${fold('Food, corners &amp; music', 'each is placed on the best free wall', `
+      ${row(chk('cake', 'Cake table'), chk('buffet', 'Buffets (one per 120 guests)'), chk('dessert', 'Dessert table'), chk('bar', 'Juice bar'), chk('coffee', 'Arabic coffee'))}
+      ${row(chk('easel', 'Welcome sign'), chk('seatchart', 'Seating chart'), chk('gift', 'Gift box table'), chk('photo', 'Photo corner'), chk('kids', 'Kids’ corner'))}
+      ${row(chk('dj', 'DJ booth'), chk('band', 'Live band'), chk('sound', 'Speakers for the whole room'), chk('show', 'Moving lights'), chk('uplights', 'Uplights on the walls'))}
+      <label><span>Uplight colour</span><input class="in" type="color" name="uplightColor" value="${p.uplightColor || '#ffb36b'}"></label>`)}
+    ${fold('Draping', p.draping && p.draping !== 'none' ? 'on' : 'walls, ceiling, backdrop', `
+      <label><span>Drapes</span>${sel('draping', [['none', 'No draping'], ['stage', 'Backdrop only'], ['walls', 'Backdrop + walls'], ['ceiling', 'Backdrop + ceiling'], ['full', 'Backdrop + walls + ceiling']], p.draping || 'none')}</label>
+      <label><span>Colour</span>${sel('drapeColor', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor || 'navy')}</label>
+      <label><span>Wall style</span>${sel('drapeStyle', DRAPE_STYLES.filter(([k]) => k !== 'curved'), p.drapeStyle || 'swag')}</label>
+      <label><span>Second colour (sheer, swags)</span>${sel('drapeColor2', DRAPE_COLS.map((c) => [c, nice(c)]), p.drapeColor2 || 'white')}</label>
+      <label><span>Fabric</span>${sel('drapeFabric', [['satin', 'Satin'], ['velvet', 'Velvet'], ['chiffon', 'Chiffon (sheer)']], p.drapeFabric || 'satin')}</label>
+      <label><span>Ceiling style</span>${sel('ceilStyle', [['swags', 'Swags'], ['canopy', 'Starburst around the chandeliers'], ['billow', 'Clouds'], ['waves', 'Waves'], ['border', 'Border swags']], p.ceilStyle || 'swags')}</label>
+      ${row(chk('drapeLights', 'Fairy lights in the wall drapes'))}`)}
+    ${fold('LED screens', 'extra screens', `
+      <label class="full"><span>Screens</span>${sel('screens', [['none', 'No screens'], ['dance', 'One behind the dance floor'], ['sides', 'Two, either side of the dance floor'], ['both', 'Behind the dance floor + both sides']], p.screens || 'none')}</label>
+      <label><span>Width (m)</span><input class="in" type="number" name="screenW" min="1" max="24" step="0.5" value="${p.screenW || 6}"></label>
+      <label><span>Height (m)</span><input class="in" type="number" name="screenH" min="1" max="8" step="0.5" value="${p.screenH || 3.5}"></label>`)}
+    <div class="full btns lay-go"><button type="submit" class="b gold">✦ Build this layout</button><button type="button" class="b" data-close>Cancel</button></div>
   </form>`;
 }
 function readLayout(f) {
   const v = (n) => f.elements[n].value;
   const n = (k) => Number(v(k));
   return {
-    guests: Math.max(10, n('guests') || 100), section: v('section'), table: v('table'), size: n('size'), seats: n('seats'), chair: v('chair'), charger: v('charger'), glass: v('glass'),
-    cloth: v('cloth'), clothColor: v('clothColor'), centerpiece: v('centerpiece'), flower: v('flower'), runner: v('runner'), aisle: n('aisle'), kosha: v('kosha'), sofa: v('sofa'),
-    dance: n('dance'), floor: v('floor'), uplightColor: '#ffb36b',
-    screens: v('screens'), screenW: Math.max(1, n('screenW') || 6), screenH: Math.max(1, n('screenH') || 3.5),
-    draping: v('draping'), drapeColor: v('drapeColor'), drapeColor2: v('drapeColor2'), drapeStyle: v('drapeStyle'), drapeFabric: v('drapeFabric'), ceilStyle: v('ceilStyle'),
-    friends: Math.max(0, Math.round(n('friends')) || 0), friendsPer: n('friendsPer') || 4, friendsTable: v('friendsTable'), friendsStool: v('friendsStool'), friendsAt: v('friendsAt'),
-    ...Object.fromEntries(['runway', 'columns', 'cake', 'dj', 'buffet', 'uplights', 'easel', 'drapeLights'].map((k) => [k, f.elements[k].checked])),
+    ...Object.fromEntries(['style', 'theme', 'from', 'section', 'table', 'table2', 'chair', 'charger', 'glass', 'cloth', 'clothColor', 'centerpiece', 'flower', 'runner', 'kosha', 'sofa', 'floor', 'focal', 'above', 'uplightColor', 'screens', 'draping', 'drapeColor', 'drapeColor2', 'drapeStyle', 'drapeFabric', 'ceilStyle', 'friendsTable', 'friendsStool', 'friendsAt'].map((k) => [k, v(k)])),
+    guests: Math.max(10, n('guests') || 100), size: n('size'), seats: n('seats'), aisle: n('aisle'), dance: n('dance'), family: n('family'),
+    screenW: Math.max(1, n('screenW') || 6), screenH: Math.max(1, n('screenH') || 3.5), friends: Math.max(0, Math.round(n('friends')) || 0), friendsPer: n('friendsPer') || 4,
+    ...Object.fromEntries(LAYOUT_CHECKS.map((k) => [k, f.elements[k].checked])),
   };
 }
 function openLayout() {
   const p = { ...DEFAULT_LAYOUT, ...(current.layout || {}), section: current.room.section };
   const g = guestTotal(); if (g) p.guests = g;
   const s = openModal(layoutForm(p), { wide: true });
-  const f = $('#lf', s);
-  const est = () => {
-    const q = readLayout(f);
-    const r = editor.autoLayout(q);
-    const fr = r.friendTables ? `<b>${r.friendTables}</b> high tables with <b>${r.friendSeats}</b> stools for the friends' area${r.friendSeats < r.friends ? ` <span style="color:#a33a2b">(${r.friends - r.friendSeats} more stools would not fit there)</span>` : ''} + ` : '';
-    $('#lfEst', s).innerHTML = r.tables >= r.need
-      ? `${fr}<b>${r.tables}</b> dining tables of ${r.seats} → <b>${r.tables * r.seats + r.friendSeats}</b> seats for ${q.guests} guests.`
-      : `${fr}<span style="color:#a33a2b">only <b>${r.tables}</b> of the ${r.need} dining tables needed fit (${r.tables * r.seats + r.friendSeats} seats for ${q.guests} guests).</span> Try more seats per table, less space between tables or a smaller dance floor.`;
-    if (r.notes && r.notes.length) $('#lfEst', s).innerHTML += `<div class="muted" style="font-size:12.5px;margin-top:6px">${r.notes.map((t) => '• ' + esc(t)).join('<br>')}</div>`;
-    for (const img of $$('img[data-prev]', s)) img.src = photoUrl(byId[f.elements[img.dataset.prev].value]) || '';
+  const f = $('#lf', s), box = $('#lfPlans', s), est = $('#lfEst', s);
+  let plans = [], chosen = !!(current.layout && current.layout.style), run = 0, timer = 0;
+  const say = (r, guests) => {
+    const short = guests - r.seatsTotal, missF = r.friends - r.friendSeats, red = (t) => `<span style="color:#a33a2b">${t}</span>`;
+    return (short > 0 ? red(`<b>${r.seatsTotal}</b> seats for ${guests} guests: ${short} would not fit.`) + (() => { const most = plans.reduce((a, x) => (x.plan.seatsTotal > (a ? a.plan.seatsTotal : r.seatsTotal) ? x : a), null); return most ? ` “${STYLES[most.style].name}” seats the most: ${most.plan.seatsTotal}.` : ' This is the most I can seat here with these wishes. Fewer corners, no family tables or a larger room would help.'; })() : `<b>${r.tables}</b> dining tables${r.friendTables ? ` and <b>${r.friendTables}</b> high tables` : ''} → <b>${r.seatsTotal}</b> seats for ${guests} guests.`)
+      + (missF > 0 && short <= 0 ? ' ' + red(`${missF} of the bar stools would not fit there.`) : '')
+      + (r.changes.length ? `<div style="margin-top:6px"><b>To fit everyone I changed:</b> ${r.changes.map(esc).join('; ')}.</div>` : '')
+      + (r.notes.length ? `<div class="muted" style="font-size:12.5px;margin-top:6px">${r.notes.map((t) => '• ' + esc(t)).join('<br>')}</div>` : '');
   };
-  f.addEventListener('input', est); f.addEventListener('change', est); est();
+  const mark = () => {
+    const cur = f.elements.style.value;
+    for (const b of $$('.lay-plan', box)) b.setAttribute('aria-pressed', b.dataset.style === cur);
+    const x = plans.find((q) => q.style === cur); if (x) est.innerHTML = say(x.plan, x.guests);
+  };
+  const card = (x) => `<button type="button" class="lay-plan" data-style="${x.style}">${planSvg(x.plan)}<b>${esc(STYLES[x.style].name)}${x.best ? ' <em>Best fit</em>' : ''}</b><small>${x.plan.seatsTotal} seats · ${x.plan.tables + x.plan.friendTables} tables · ${x.plan.clear.toFixed(1)} m walkways</small></button>`;
+  // one style after the other, so typing stays smooth on a phone
+  const refresh = () => {
+    const q = readLayout(f), my = ++run, env = editor.layoutEnv(), todo = stylesFor(q), out = [];
+    for (const img of $$('img[data-prev]', s)) { const u = photoUrl(byId[f.elements[img.dataset.prev].value]) || ''; if (img.getAttribute('src') !== u) img.src = u; }
+    box.classList.add('busy');
+    const step = () => {
+      if (my !== run || !f.isConnected) return;
+      const st = todo.shift();
+      if (st) { out.push({ ...scorePlan(q, st, env), guests: q.guests }); setTimeout(step, 0); return; }
+      const top = Math.max(...out.map((x) => x.score)); let one = false; for (const x of out) { x.best = !one && x.score === top; one = one || x.best; }
+      plans = out; box.innerHTML = out.map(card).join(''); box.classList.remove('busy');
+      if (!chosen || !out.some((x) => x.style === f.elements.style.value)) f.elements.style.value = out.find((x) => x.best).style;
+      mark();
+    };
+    step();
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 220); };
+  const applyTheme = (k) => {
+    f.elements.theme.value = k;
+    for (const b of $$('.lay-theme', s)) b.setAttribute('aria-pressed', b.dataset.theme === k);
+    for (const [n, v] of Object.entries(themePicks(k, { guests: Number(f.elements.guests.value) || 300, supplier: f.elements.from.value }))) if (n !== 'theme' && f.elements[n]) f.elements[n].value = v;
+    later();
+  };
+  f.addEventListener('input', later);
+  f.addEventListener('change', (e) => { if (e.target.name === 'from' && f.elements.theme.value) applyTheme(f.elements.theme.value); else later(); });
+  f.addEventListener('click', (e) => {
+    const t = e.target.closest('.lay-theme'), c = e.target.closest('.lay-plan');
+    if (t) applyTheme(t.dataset.theme);
+    if (c) { chosen = true; f.elements.style.value = c.dataset.style; mark(); }
+  });
+  refresh();
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const q = readLayout(f);
     if (q.section !== current.room.section) { current.room.section = q.section; applyRoom(); }
     current.layout = q;
+    const keep = objsOf('custom').map((o) => JSON.parse(JSON.stringify(o.d))); // pieces you built yourself stay
     const r = editor.applyLayout(q);
+    if (keep.length) { editor.addItems(keep); editor.undoStack.splice(-1, 1); }
     closeModal();
     setMood(current.mood || 'reception', false);
     renderProps();
     viewer.frame('overview');
-    toast(`${r.tables} tables${r.friendTables ? ` and ${r.friendTables} high tables with stools` : ''} placed${r.tables < r.need ? ` — ${r.need - r.tables} more would not fit` : ''}`, 4000);
+    toast(`${r.tables} tables${r.friendTables ? ` and ${r.friendTables} high tables with stools` : ''} placed: ${r.seatsTotal} seats${r.seatsTotal < q.guests ? ` — ${q.guests - r.seatsTotal} guests would not fit` : ''}${r.unseated ? `. ${r.unseated} seated guests need a new table` : ''}`, 5000);
   });
 }
 
@@ -1238,18 +1330,21 @@ function openQuantities(tab = 'survey') {
       const plus = (it, n) => (spare && ['chairs', 'stools', 'plates', 'glass'].includes(it.cat) ? Math.ceil(n * 1.05) : n);
       const rows = q.map((e) => ({ ...e, n: plus(e.item, e.n) }));
       const extra = [['Table cloths', x.cloths], ['Runners', x.runners], ['Centerpieces', x.centerpieces]].filter(([, m]) => m.size);
+      const groups = SUPPLIERS.map((g) => ({ ...g, rows: rows.filter((e) => (e.item.supplier || 'venue') === g.id) })).filter((g) => g.rows.length);
+      const short = rows.filter((e) => e.item.stock && e.n > e.item.stock);
       sheet.innerHTML = `<button class="x noprint" data-close>×</button><h2>Order list</h2>${tabs}
-        <p class="muted">Everything in “${esc(current.name)}”, counted from the room — chairs, show plates and glasses at every table included. Photos and page numbers match the We Plan 2026 catalog, so you can send this straight to them.</p>
+        <p class="muted">Everything in “${esc(current.name)}”, counted from the room — chairs, show plates and glasses at every table included — with one list for each supplier. Photos, page and item numbers match their 2026 catalogs.</p>
+        ${short.length ? `<div class="note" style="border-color:#d9a79c"><b>More than the supplier has:</b> ${short.map((e) => `${esc(e.item.name)} — you need ${e.n}, ${esc(supplierOf(e.item).name)} lists ${e.item.stock}`).join(' · ')}.</div>` : ''}
         <div class="btns noprint"><label class="check"><input type="checkbox" id="spare" ${spare ? 'checked' : ''}> Add 5% spare chairs, plates & glasses</label><button class="b" id="qCsv">Download CSV</button>${FRAMED ? '' : '<button class="b" onclick="print()">Print</button>'}</div>
-        <table class="q"><thead><tr><th></th><th>Item</th><th>Catalog</th><th style="text-align:right">Qty</th></tr></thead><tbody>
-        ${rows.map((e) => `<tr><td>${photoUrl(e.item) ? `<img src="${photoUrl(e.item)}" alt="">` : ''}</td><td>${esc(e.item.name)}</td><td class="muted">${e.item.page ? `page ${e.item.page} · ${e.item.id}` : 'venue / decorator'}</td><td class="n">${e.n}</td></tr>`).join('')}
-        </tbody></table>
+        ${groups.map((g) => `<h3 style="margin-top:18px">${esc(g.name)}</h3><table class="q"><thead><tr><th></th><th>Item</th><th>${g.id === 'venue' ? 'From' : 'Catalog'}</th><th style="text-align:right">Qty</th></tr></thead><tbody>
+        ${g.rows.map((e) => `<tr><td>${photoUrl(e.item) ? `<img src="${photoUrl(e.item)}" alt="">` : ''}</td><td>${esc(e.item.name)}</td><td class="muted">${isRental(e.item) ? `${spot(e.item)} · ${e.item.id}${e.item.stock ? ` · ${e.n > e.item.stock ? `<b style="color:#a33a2b">only ${e.item.stock} in stock</b>` : `${e.item.stock} in stock`}` : ''}` : 'venue / decorator'}</td><td class="n">${e.n}</td></tr>`).join('')}
+        </tbody></table>`).join('')}
         ${extra.length ? `<h3 style="margin-top:18px">Linen & flowers (for the decorator)</h3><table class="q"><tbody>${extra.map(([h, m]) => [...m].map(([k, n]) => `<tr><td class="muted" style="width:120px">${h}</td><td>${esc(k)}</td><td class="n">${n}</td></tr>`).join('')).join('')}</tbody></table>` : ''}`;
       $('#spare', sheet).onchange = (e) => { spare = e.target.checked; render(); };
       $('#qCsv', sheet).onclick = () => {
-        const out = [['Item', 'Catalog page', 'Ref', 'Quantity']];
-        for (const e of rows) out.push([e.item.name, e.item.page || '', e.item.id, e.n]);
-        for (const [h, m] of extra) for (const [k, n] of m) out.push([`${h}: ${k}`, '', '', n]);
+        const out = [['Supplier', 'Item', 'Page / item no.', 'Ref', 'Quantity', 'In stock']];
+        for (const g of groups) for (const e of g.rows) out.push([g.name, e.item.name, spot(e.item), e.item.id, e.n, e.item.stock || '']);
+        for (const [h, m] of extra) for (const [k, n] of m) out.push(['Decorator', `${h}: ${k}`, '', '', n, '']);
         download(`${fileName(current.name)}-order-list.csv`, csv(out), 'text/csv');
       };
     }
@@ -1365,13 +1460,13 @@ function openHelp() {
     <div><h3>Look around</h3><ul style="padding-left:18px;margin:0">${look}</ul></div>
     <div><h3>Arrange</h3><ul style="padding-left:18px;margin:0">${arrange}</ul></div>
     <div><h3>Dress the tables</h3><ul style="padding-left:18px;margin:0">
-      <li>Select a table${TOUCH ? ' and tap <b>Edit</b>' : ''}: choose chairs, cloth, runner, show plate, glasses, centerpiece, flowers, napkins and cutlery — every option is a real photo from the We Plan catalog.</li>
+      <li>Select a table${TOUCH ? ' and tap <b>Edit</b>' : ''}: choose chairs, cloth, runner, show plate, glasses, centerpiece, flowers, napkins and cutlery — every option is a real photo from the supplier catalog.</li>
       <li>“Use this setting on all tables” copies it everywhere.</li>
       <li>The <b>Gallery</b> shows every table, chair, show plate and glass as a large photo, centerpiece and flower looks, and ideas from real weddings. Tap ♥ to keep a shortlist; “Use on all tables” tries a piece in your room.</li></ul></div>
     <div><h3>Plan & share</h3><ul style="padding-left:18px;margin:0">
       <li><b>Auto layout</b> fills the room for your guest count.</li>
       <li><b>Seating</b> puts your planner's guests at tables.</li>
-      <li><b>Quantities</b> has the quantity survey (tables, chairs, place settings, draping metres, screen m²) and the order list for We Plan, with catalog pages.</li><li><b>Commands</b> (top left of the room): type what to change, like “remove all tables”, “apply full blue draping” or “add an 8 by 4 m screen behind the dance floor”.</li>
+      <li><b>Quantities</b> has the quantity survey (tables, chairs, place settings, draping metres, screen m²) and the order list for each supplier, with page and item numbers.</li><li><b>Commands</b> (top left of the room): type what to change, like “remove all tables”, “apply full blue draping” or “add an 8 by 4 m screen behind the dance floor”.</li>
       <li><b>Photo</b> saves a high-resolution picture to send to family and the hotel.</li>
       <li><b>Designs</b> keeps several versions; everything saves by itself.</li></ul></div>
   </div>
@@ -1423,7 +1518,7 @@ const MODELS_OF = {
   easel: (o) => o.o.model === 'easel', arch: (o) => o.o.model === 'arch', flowerwall: (o) => o.o.model === 'flowerwall', trees: (o) => o.o.model === 'tree', candles: (o) => o.o.model === 'candles',
   speakers: (o) => o.o.model === 'speaker', movingheads: (o) => o.o.model === 'movinghead', custom: (o) => o.o.model === 'custom', sofas: (o) => ['sofa', 'pouf', 'majlis'].includes(o.o.model), all: () => true,
 };
-const TARGET_NAME = { tables: 'dining tables', high: 'high tables', walldrape: 'wall drapes', ceildrape: 'ceiling drapes', dance: 'dance floor', screens: 'screens', all: 'pieces' };
+const TARGET_NAME = { tables: 'dining tables', high: 'high tables', walldrape: 'wall drapes', ceildrape: 'ceiling drapes', dance: 'dance floor', screens: 'screens', all: 'pieces', flowerwall: 'flower walls', arch: 'arches', easel: 'signs', dj: 'DJ booth', columns: 'flower columns', movingheads: 'moving lights', cake: 'cake table', buffet: 'buffets', truss: 'truss canopy' };
 const tname = (t) => TARGET_NAME[t] || t;
 const objsOf = (t) => [...editor.objs.values()].filter(MODELS_OF[t] || (() => false));
 const FLOWER_OF = { navy: 'blue', lightblue: 'blue', teal: 'blue', ivory: 'white', cream: 'white', champagne: 'white', silver: 'white', grey: 'white', rose: 'pink', blush: 'blush', burgundy: 'red', purple: 'lilac', sage: 'green', emerald: 'green', olive: 'green', yellow: 'gold', orange: 'peach' };
@@ -1447,7 +1542,8 @@ function relayout(patch) {
   const r = editor.applyLayout(p);
   if (keep.length) { editor.addItems(keep); editor.undoStack.splice(-1, 1); }
   setMood(current.mood || 'reception', false);
-  return `Rebuilt the room for ${p.guests} guests: ${r.tables} dining tables${r.friendTables ? ` and ${r.friendTables} high tables` : ''}${r.tables < r.need ? ` (${r.need - r.tables} more would not fit)` : ''}.`;
+  const more = r.changes.length ? ` To fit everyone: ${r.changes.join('; ')}.` : '';
+  return `Rebuilt the room for ${p.guests} guests: ${r.tables} dining tables${r.friendTables ? ` and ${r.friendTables} high tables` : ''}, ${r.seatsTotal} seats${r.seatsTotal < p.guests ? ` (${p.guests - r.seatsTotal} guests would not fit)` : ''}.${more}`;
 }
 // the catalog piece whose name matches the words best
 function bestMatch(list, words, color) {
@@ -1483,7 +1579,7 @@ function byName(words) {
   const all = [...editor.objs.values()].map((o) => [o, sc(o)]).filter((x) => x[1] > 0), best = Math.max(0, ...all.map((x) => x[1]));
   return all.filter((x) => x[1] === best).map((x) => x[0]);
 }
-const PLACE_TEXT = { stage: ' on the stage', stage_left: ' left of the stage', stage_right: ' right of the stage', stage_sides: ' either side of the stage', dance: ' on the dance floor', dance_sides: ' either side of the dance floor', dance_edge: ' at the edge of the dance floor', entrance: ' by the entrance', entrance_sides: ' either side of the entrance', center: ' in the middle of the room', left: ' along the left wall', right: ' along the right wall', back: ' along the back wall', corners: ' in the corners', kosha: ' beside the kosha', kosha_sides: ' either side of the kosha' };
+const PLACE_TEXT = { dance_behind: ' behind the dance floor', stage: ' on the stage', stage_left: ' left of the stage', stage_right: ' right of the stage', stage_sides: ' either side of the stage', dance: ' on the dance floor', dance_sides: ' either side of the dance floor', dance_edge: ' at the edge of the dance floor', entrance: ' by the entrance', entrance_sides: ' either side of the entrance', center: ' in the middle of the room', left: ' along the left wall', right: ' along the right wall', back: ' along the back wall', corners: ' in the corners', kosha: ' beside the kosha', kosha_sides: ' either side of the kosha' };
 const whereText = (a) => (a.x != null && a.z != null ? '' : PLACE_TEXT[a.place] || '');
 // n spots for a piece w × d metres. a.place is a named spot; a.x / a.z (metres from the room centre, +x east, +z towards the stage) win when given.
 function spots(a, n, w, d) {
@@ -1502,6 +1598,7 @@ function spots(a, n, w, d) {
     case 'stage_sides': return pairs(hasStage ? sx : cx, S - d / 2 - 0.6, (hasStage ? (STAGE.x1 - STAGE.x0) / 2 : 4) + w / 2 + 1, Math.PI);
     case 'dance': return df ? row(df.d.x, df.d.z, Math.PI) : row(cx, 0, Math.PI);
     case 'dance_edge': return df ? row(df.d.x, df.d.z - df.o.d / 2 - d / 2 - 0.4, Math.PI) : row(cx, 0, Math.PI);
+    case 'dance_behind': return row(df ? df.d.x : cx, Math.min(S - d / 2 - 0.3, df ? df.d.z + df.o.d / 2 + d / 2 + 0.3 : S), Math.PI);
     case 'dance_sides': return pairs(df ? df.d.x : cx, df ? df.d.z : 0, (df ? df.o.w / 2 : 4) + w / 2 + 0.6, Math.PI);
     case 'entrance': return row(cx, N + d / 2 + 1.6, 0);
     case 'entrance_sides': return pairs(cx, N + d / 2 + 1.2, 1.6 + w / 2, 0);
@@ -1601,7 +1698,14 @@ function runAction(a) {
       return 'Screen moved.';
     }
     case 'guests': if (!(a.number > 0)) return null; current.guestCount = a.number; return relayout({ guests: a.number });
-    case 'relayout': return relayout(a.number > 0 ? { guests: a.number } : {});
+    case 'relayout': {
+      const L = layoutParams(), patch = { ...(THEMES[a.key] ? themePicks(a.key, { guests: a.number || L.guests, supplier: L.from || '' }) : {}), ...(a.number > 0 ? { guests: a.number } : {}) };
+      const q = { ...L, ...patch };
+      // the style asked for, or the one that suits the room best
+      if (STYLES[a.style] && stylesFor(q).includes(a.style)) patch.style = a.style;
+      else { const env = editor.layoutEnv(); patch.style = stylesFor(q).map((s) => scorePlan(q, s, env)).sort((x, y) => y.score - x.score)[0].style; }
+      return `${relayout(patch)} Plan: ${STYLES[patch.style].name}${THEMES[a.key] ? `, look: ${THEMES[a.key].name}` : ''}.`;
+    }
     case 'seats': {
       const n = Math.max(1, Math.min(24, Math.round(a.number || 0))), list = allDining(); if (!list.length) return 'There are no dining tables.';
       editor.update(list.map((o) => o.d.id), { seats: n });
@@ -1654,16 +1758,19 @@ function runAction(a) {
       const map = { cake: ['cake', { cake: true }], dj: ['dj', { dj: true }], buffet: ['buffet', { buffet: true }], easel: ['easel', { easel: true }], columns: ['column', { columns: true }], uplights: ['uplight', { uplights: true }] };
       if (t === 'runway') return relayout({ runway: true });
       const m = map[t]; if (!m) return runAction({ ...a, type: 'add_item', value: t });
-      const fresh = applyPart([m[0]], m[1]);
-      return fresh.length ? `Added ${fresh.length > 1 ? fresh.length + ' ' : ''}${tname(t)}.` : `There is no room for ${tname(t)} in this layout${t === 'columns' ? ' (flower columns line the runway)' : ''}.`;
+      const had = [...editor.objs.values()].filter((o) => o.o.model === m[0]).length, fresh = applyPart([m[0]], m[1]), nm = { easel: 'sign', uplights: 'uplight', columns: 'flower column', dj: 'DJ booth' }[t] || tname(t), k = `${fresh.length > 1 ? `${fresh.length} ${nm}s` : `the ${nm}`}`;
+      return fresh.length ? (had >= fresh.length ? `There ${had > 1 ? `were already ${had} ${nm}s` : `was already a ${nm}`}: I put ${had > 1 ? 'them' : 'it'} back in the best place.` : `Added ${k}.`) : `There is no room for ${tname(t)} in this layout${t === 'columns' ? ' (flower columns line the runway)' : ''}.`;
     }
     case 'add_item': {
       const placeable = (x) => x && !['plates', 'glass'].includes(x.cat) && x.id !== CUSTOM_REF;
       const it = placeable(byId[a.ref]) ? byId[a.ref] : bestMatch(ITEMS.filter(placeable), a.value || a.name || t, a.color);
       if (!it) return `There is nothing like “${a.value || a.name || t || 'that'}” in the catalog${server.on && server.ai ? '' : ' — sign in on the wedding site and I can build it for you'}.`;
       const n = Math.max(1, Math.min(40, Math.round(a.number || 1)));
-      const { foot } = probe(it.id, {});
-      const list = spots(a, n, foot.w, foot.d).map((s) => ({ id: uid(), ref: it.id, o: {}, x: s.x, z: s.z, r: s.r, y: 0, ...(it.cat === 'dining' ? { n: editor.nextTableNumber() } : {}) }));
+      const o = {}, fl = FLOWER_SETS[a.color] ? a.color : FLOWER_OF[a.color];
+      if (a.color && it.supplier === 'venue') { if (it.opts.flower && fl) o.flower = fl; else if (it.opts.color) o.color = a.color; }
+      if (a.width > 0 && it.opts.w && it.supplier === 'venue') o.w = Math.min(16, a.width);
+      const { foot } = probe(it.id, o);
+      const list = spots(a, n, foot.w, foot.d).map((s) => ({ id: uid(), ref: it.id, o: { ...o }, x: s.x, z: s.z, r: s.r, y: 0, ...(it.cat === 'dining' ? { n: editor.nextTableNumber() } : {}) }));
       putDown(list, a);
       return `Added ${n > 1 ? n + ' × ' : ''}${it.name}${it.page ? ` (catalog p.${it.page})` : ''}${whereText(a)}.`;
     }
