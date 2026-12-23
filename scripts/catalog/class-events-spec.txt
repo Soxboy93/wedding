@@ -1,0 +1,606 @@
+@chairs model=chair
+1 style=medallion frame=gold seat=white
+2 style=medallion frame=gold seat=grey
+3 style=medallion frame=black seat=black
+4 style=soft frame=gold seat=white
+5 style=soft frame=gold seat=pink
+6 style=soft frame=gold seat=lightblue
+7 style=soft frame=gold seat=white
+8 style=channel frame=gold seat=white
+9 style=soft frame=black seat=black tip=gold
+10 style=arch frame=black seat=black
+11 style=arch frame=gold seat=white
+12 style=disc frame=gold seat=cream
+13 style=heart frame=white seat=boucle-white
+14 style=heart frame=black seat=boucle-black
+15 style=heart frame=black seat=boucle-grey
+16 style=lady frame=boucle-white seat=boucle-white
+17 style=pill frame=boucle-white seat=boucle-white
+18 style=fat frame=boucle-white seat=boucle-white
+19 style=elsie frame=boucle-white seat=boucle-white
+20 style=dudet frame=boucle-white seat=boucle-white
+21 style=butterfly frame=boucle-black seat=boucle-black
+22 style=tiffany frame=boucle-white seat=boucle-white
+23 style=tiffany frame=burgundy seat=burgundy
+24 style=squareopen frame=white seat=boucle-white
+25 style=squareopen frame=gold seat=olive
+26 style=squareopen frame=black seat=burgundy
+27 style=pill frame=gold seat=white post=centre
+28 style=pill frame=gold seat=olive post=centre
+29 style=cafe frame=white seat=green
+30 style=caneback frame=oak seat=cane
+31 style=open frame=oak seat=cream
+32 style=caneback frame=oak seat=cream
+33 style=flare frame=oak seat=cream
+34 style=louis frame=oak seat=cream
+35 style=louis frame=oak seat=cream back=cane
+36 style=bergere frame=beige seat=beige
+37 style=louis frame=oak seat=cream tuft=1
+38 style=louis frame=white seat=white
+39 style=louis frame=black seat=black
+40 style=louis frame=black seat=royal
+41 style=louis frame=black seat=stripe
+42 style=napoleon frame=black seat=black
+43 style=napoleon frame=silver seat=white
+44 style=crossback frame=walnut seat=natural
+45 style=crossback frame=white seat=natural
+46 style=wishbone frame=oak seat=natural
+47 style=wishbone frame=black seat=black
+48 style=chorn frame=oak seat=cream
+49 style=louis frame=clear seat=clear
+50 style=ghostarm frame=black seat=black
+51 style=baroque frame=gold seat=black
+52 style=baroque frame=gold seat=ivory
+53 style=chiavari frame=clear seat=white
+54 style=chiavari frame=black seat=black
+55 style=chiavari frame=lightblue seat=lightblue
+56 style=chiavari frame=pink seat=pink
+57 style=chiavari frame=emerald seat=emerald
+58 style=masters frame=green seat=green
+59 style=flare frame=oak seat=cream
+60 style=verona frame=oak seat=cream
+61 style=bentwood frame=oak seat=cane
+62 style=riviera frame=oak seat=cane
+63 style=riviera frame=black seat=cane
+64 style=pill frame=oak seat=cream back=cane
+65 style=canetub frame=oak seat=cream
+66 style=hazal frame=boucle-white seat=boucle-white
+67 style=viva frame=boucle-white seat=boucle-white
+68 style=wave frame=black seat=white
+69 style=castiron frame=white seat=white
+70 style=castiron frame=black seat=black
+@stools model=stool
+90 style=medallion frame=gold seat=white
+91 style=medallion frame=gold seat=grey
+92 style=medallion frame=black seat=black
+93 style=fat frame=boucle-white seat=boucle-white
+94 style=fat frame=olive seat=olive
+95 style=pill frame=gold seat=white post=centre
+96 style=tub frame=gold seat=white
+97 style=tub frame=gold seat=black
+98 style=parsons frame=black seat=black
+99 style=parsons frame=white seat=white
+100 style=louis frame=white seat=white
+101 style=medallion frame=silver seat=white
+102 style=caneback frame=oak seat=cane
+103 style=rattan frame=rattan seat=cream
+104 style=crossback frame=walnut seat=natural
+105 style=louis frame=gold seat=black
+106 style=louis frame=walnut seat=cream
+107 style=louis frame=walnut seat=cream back=cane
+108 style=chorn frame=oak seat=cream
+109 style=spindle frame=walnut seat=brown
+110 style=tolix frame=pewter seat=pewter
+111 style=ghostarm frame=black seat=black
+112 style=ghostarm frame=clear seat=clear
+113 style=pipe frame=gold seat=white
+114 style=cage frame=gold seat=white
+115 style=cage frame=silver seat=white
+116 style=wave frame=black seat=white
+117 style=pill frame=oak seat=cream back=cane
+118 style=pill frame=black seat=cream back=cane
+119 style=hazal frame=boucle-white seat=boucle-white
+@dining model=table h=0.76
+130 shape=round base=rattan finish=rattan top=glass w=1.8 d=1.8
+131 shape=round base=bamboo finish=rattan top=glass w=1.8 d=1.8
+132 shape=rect base=cyl finish=beigestone top=beigestone w=2.2 d=1
+133 shape=rect base=fluted finish=greenwood top=wood w=2.4 d=1.2
+134 shape=oval base=ovalfluted finish=ivory top=mirror w=2.4 d=1.2
+135 shape=oval base=ovalfluted finish=ivory top=mirror w=4.8 d=1.2
+136 shape=round base=cylfluted finish=ivory top=mirror w=1.8 d=1.8
+137 shape=rect base=cylfluted finish=ivory top=mirror w=2.4 d=1.2
+138 shape=round base=cbase finish=brushedsilver top=glass w=1.8 d=1.8
+139 shape=round base=cyl finish=darkmarble top=darkmarble w=1.8 d=1.8
+140 shape=rect base=boxbase finish=darkmarble top=darkmarble w=2.2 d=1
+141 shape=rect base=boxbase finish=marble top=marble w=2.2 d=1
+142 shape=rect base=boxbase finish=white top=mirror w=2.4 d=1.2
+143 shape=rect base=boxbase finish=white top=mirror w=1.8 d=1.2
+144 shape=rect base=boxbase finish=white top=white w=2.2 d=1
+145 shape=rect base=boxbase finish=white top=mirror w=2 d=1
+146 shape=round base=boxbase finish=white top=mirror w=1.8 d=1.8
+147 shape=square base=boxbase finish=white top=mirror w=1.8 d=1.8
+148 shape=vee base=boxbase finish=white top=mirror w=3 d=3
+149 shape=half base=full finish=white top=glass w=3 d=1.5
+150 shape=rect base=boxbase finish=black top=mirror w=2.4 d=1.2
+151 shape=rect base=boxbase finish=black top=black w=2 d=1
+152 shape=round base=boxbase finish=black top=mirror w=1.8 d=1.8
+153 shape=square base=boxbase finish=black top=mirror w=1.8 d=1.8
+154 shape=arc base=boxbase finish=black top=mirror w=2.4 d=1.2
+155 shape=arc base=boxbase finish=white top=mirror w=2.4 d=1.2
+156 shape=arc base=boxbase finish=black top=glass w=2.4 d=1.2
+157 shape=rect base=boxbase finish=black top=blackglass w=2 d=1.2
+158 shape=round base=cone finish=gold top=glass w=1.8 d=1.8
+159 shape=round base=cone finish=silver top=glass w=1.8 d=1.8
+160 shape=round base=baluster finish=white top=glass w=1.8 d=1.8
+161 shape=round base=turned finish=black top=glass w=1.8 d=1.8
+162 shape=rect base=love finish=black top=glass w=2 d=1
+163 shape=rect base=cage finish=black top=glass w=2 d=1.2
+164 shape=round base=cage finish=black top=glass w=1.8 d=1.8
+165 shape=round base=cage finish=gold top=glass w=1.8 d=1.8
+166 shape=round base=diamond finish=silver top=glass w=1.8 d=1.8
+167 shape=rect base=zigzag finish=gold top=glass w=2 d=1.2
+168 shape=round base=cage finish=gold top=blackglass w=1.8 d=1.8
+169 shape=round base=cage finish=silver top=glass w=1.8 d=1.8
+170 shape=round base=cage finish=gold top=glass w=1.8 d=1.8
+171 shape=square base=turned finish=gold top=mirror w=1.8 d=1.8
+172 shape=rect base=turned finish=gold top=glass w=2 d=1.2
+173 shape=oval base=scale finish=gold top=glass w=2.2 d=1.4
+174 shape=round base=scale finish=gold top=glass w=1.8 d=1.8
+175 shape=rect base=zigzag finish=silver top=glass w=2 d=1.2
+176 shape=rect base=zigzag finish=gold top=glass w=2 d=1.2
+177 shape=rect base=zigzag finish=goldmirror top=goldmirror w=2 d=1
+178 shape=rect base=zigzag finish=goldmirror top=goldmirror w=2 d=1
+179 shape=rect base=boxbase finish=mirror top=mirror w=2 d=1
+180 shape=rect base=boxbase finish=mirror top=mirror w=2 d=1
+181 shape=rect base=boxbase finish=mirror top=mirror w=2.4 d=1.2
+182 shape=round base=boxbase finish=mirror top=mirror w=1.8 d=1.8
+183 shape=square base=boxbase finish=goldmirror top=goldmirror w=1.8 d=1.8
+184 shape=square base=boxbase finish=mirror top=mirror w=1.8 d=1.8
+185 shape=rect base=xiron finish=black top=walnut w=2 d=1
+186 shape=rect base=xiron finish=black top=silver w=2 d=1
+187 shape=round base=cyl finish=velvet-royal top=mirror w=1.8 d=1.8
+188 shape=rect base=carved finish=white top=white w=2.2 d=1.1
+189 shape=round base=slats finish=walnut top=wood w=1.6 d=1.6
+190 shape=rect base=slats finish=walnut top=wood w=2 d=1
+191 shape=rect base=slats finish=walnut top=wood w=2 d=1
+192 shape=square base=slats finish=walnut top=wood w=1.6 d=1.6
+193 shape=rect base=boxbase finish=oak top=wood w=2.4 d=1.2
+194 shape=round base=cylfluted finish=oak top=wood w=1.8 d=1.8
+195 shape=round base=plexi finish=clear top=glass w=1.8 d=1.8
+196 shape=round base=plexi finish=clear top=glass w=3 d=3 hole=1.4
+197 shape=round base=cylfluted finish=ivory top=glass w=3 d=3 hole=1.4
+198 shape=round base=natural finish=oak top=glass w=3.2 d=3.2 hole=1.6
+199 shape=round base=turned finish=black top=mirror w=3.2 d=3.2 hole=1.6
+200 shape=round base=turned finish=white top=mirror w=3.2 d=3.2 hole=1.6
+201 shape=round base=turned finish=walnut top=wood w=3.2 d=3.2 hole=1.6
+202 shape=round base=turned finish=silver top=mirror w=3.2 d=3.2 hole=1.6
+203 shape=round base=turned finish=gold top=glass w=3.4 d=3.4 hole=1.8
+204 shape=round base=turned finish=silver top=mirror w=3.2 d=3.2 hole=1.6
+205 shape=round base=zigzag finish=silver top=glass w=3 d=3 hole=1.4
+206 shape=round base=zigzag finish=gold top=glass w=3 d=3 hole=1.4
+207 shape=stadium base=boxbase finish=black top=blackglass w=4.8 d=1.2
+208 shape=stadium base=boxbase finish=white top=whiteglass w=4.8 d=1.2
+209 shape=stadium base=boxbase finish=black top=mirror w=4.8 d=1.2
+210 shape=stadium base=ovallegs finish=gold top=blackglass w=4.8 d=1.2
+211 shape=stadium base=ovallegs finish=gold top=mirror w=4.8 d=1.2
+212 shape=stadium base=ovallegs finish=gold top=whiteglass w=4.8 d=1.2
+213 shape=stadium base=ovallegs finish=gold top=mirror w=2.4 d=1.2
+214 shape=stadium base=boxbase finish=black top=mirror w=2.4 d=1.2
+215 shape=stadium base=zigzag finish=gold top=mirror w=2.4 d=1.2
+216 shape=round base=drum finish=white top=mirror w=1.8 d=1.8 cloth=floor clothColor=white
+217 shape=round base=drum finish=white top=white w=1.6 d=1.6 cloth=floor clothColor=white
+218 shape=rect base=block finish=white top=white w=1.8 d=1.2 cloth=floor clothColor=white
+@buffet model=table h=0.76
+219 shape=rect base=block finish=white top=white w=1.8 d=0.8 cloth=floor clothColor=white
+@cakes model=table shape=round base=wheelcake h=0.85 w=1.2 d=1.2
+230 finish=ivory top=ivory flat=fluted
+231 finish=black top=black flat=fluted
+232 finish=jade top=jade flat=fluted
+233 base=zigzag finish=mirror top=mirror h=0.9
+234 base=zigzag finish=silver top=mirror h=0.9
+235 base=zigzag finish=goldmirror top=mirror h=0.9
+236 base=slats finish=gold top=mirror h=0.7 w=0.9 d=0.9
+237 base=cage finish=ivory top=glass
+238 base=cage finish=black top=glass
+239 base=cage finish=gold top=glass
+@cocktail model=table shape=round h=1 w=0.8 d=0.8
+241 base=soft finish=beigestone top=glass
+242 base=dune finish=beigestone top=glass
+243 base=turbo finish=beigestone top=glass
+244 base=cyl finish=beigestone top=beigestone
+245 base=cyl finish=black top=black
+246 base=cyl finish=white top=white
+247 base=cylfluted finish=black top=black
+248 base=cylfluted finish=ivory top=ivory
+249 shape=oval base=ovalfluted finish=ivory top=oak w=2 d=0.8
+250 shape=stadium base=ovalfluted finish=ivory top=ivory w=1.8 d=0.6
+251 shape=rect base=boxbase finish=oak top=glass w=2 d=0.8
+252 shape=rect base=boxbase finish=white top=mirror w=2 d=0.8
+253 base=aframe finish=walnut top=wood w=0.7 d=0.7
+254 shape=rect base=aframe finish=walnut top=wood w=1.8 d=0.6
+255 shape=square base=boxbase finish=walnut top=wood
+256 shape=rect base=boxbase finish=walnut top=wood w=1.8 d=0.6
+257 base=bamboo finish=rattan top=black
+258 base=barrel finish=oak top=glass
+259 base=barrel finish=walnut top=glass
+260 base=barrel finish=walnut top=wood
+261 shape=square base=pyramid finish=walnut top=wood metal=1
+262 shape=rect base=pyramid finish=walnut top=wood w=1.8 d=0.7 metal=1
+263 shape=trunk base=aframe finish=black top=walnut w=1 d=1
+264 shape=trunk base=hairpin finish=black top=walnut w=2 d=0.75
+265 base=slats finish=walnut top=glass
+266 base=slats finish=whitewood top=glass
+267 shape=square base=xleg finish=walnut top=wood
+268 base=carved finish=white top=white w=1 d=1
+269 base=baluster finish=white top=white
+270 shape=rect base=baluster finish=white top=white w=1.8 d=0.6
+271 shape=rect base=carved finish=white top=white w=1.8 d=0.7
+272 shape=rect base=carved finish=gold top=gold w=1.8 d=0.7
+273 base=curvelegs finish=black top=glass
+274 base=barrel finish=black top=black w=0.9 d=0.9 h=0.9
+275 shape=rect base=slab finish=black top=black w=1.8 d=0.6 h=1.1
+276 shape=rect base=slab finish=white top=white w=1.8 d=0.6 h=1.1
+277 base=bull finish=white top=white
+278 base=bull finish=brushedgold top=white
+279 base=bull finish=black top=black h=1.05
+280 base=bistro finish=black top=black h=1.05
+281 shape=square base=zigzag finish=mirror top=mirror
+282 shape=rect base=zigzag finish=mirror top=mirror w=1.8 d=0.6
+283 shape=rect base=legs finish=silver top=mirror w=1.8 d=0.9
+284 shape=rect base=legs finish=silver top=silver w=2 d=1
+285 base=cage finish=silver top=glass
+286 shape=square base=curvelegs finish=silver top=glass w=0.5 d=0.5
+287 base=cage finish=black top=glass
+288 base=cage finish=silver top=glass
+289 base=cage finish=gold top=glass
+290 base=diamond finish=gold top=glass
+291 base=cone finish=gold top=gold w=0.6 d=0.6
+292 base=cone finish=silver top=silver w=0.6 d=0.6
+293 base=pole finish=silver top=glass w=0.6 d=0.6
+294 shape=rect base=turned finish=gold top=mirror w=1.8 d=0.6
+295 base=boxbase finish=white top=mirror w=1.8 d=1.8 h=0.9
+296 shape=square base=boxbase finish=mirror top=mirror w=1.8 d=1.8 h=0.9
+@lounge model=sofa
+310 style=crescent color=white
+311 style=tubchair color=boucle-white
+312 style=tubsofa color=white
+313 style=tubchair color=white
+314 style=bohosofa color=cream open=1
+315 style=bohosofa color=cream
+316 style=bohochair color=cream
+317 style=bohocorner color=cream
+318 style=selma color=cream
+319 style=selmachair color=cream
+320 style=athens color=cream
+321 style=island color=cream
+322 style=ironsofa color=white
+323 style=ironchair color=white
+324 style=ironottoman color=white
+325 style=ironbench color=white
+326 style=tuxedo color=white
+327 style=arc color=black
+328 style=arc color=beige
+329 style=armless color=black
+330 style=armless color=beige
+331 style=armless color=grey
+332 style=armless color=emerald
+333 style=armless color=moss
+334 style=armless color=moss plain=1
+335 style=donut color=black
+336 style=donut color=beige
+337 style=donut color=moss
+338 style=pod color=black
+339 style=pod color=beige
+340 style=pod color=moss
+341 style=podrect color=black
+342 style=podrect color=beige
+343 style=curve color=beige
+344 style=halfmoon color=black
+345 style=halfmoon color=white
+346 style=halfmoon color=royal
+347 style=halfmoon color=emerald
+348 style=halfmoon color=yellow fringe=1
+349 style=corner color=white
+350 style=corner color=black
+351 style=rollback color=beige
+352 style=blobsofa color=boucle-white
+353 style=blobchair color=boucle-white
+354 style=blobsofa color=royal
+355 style=blobchair color=royal
+356 style=blobsofa color=apple
+357 style=blobchair color=apple
+358 style=framesofa color=boucle-white
+359 style=framechair color=boucle-white
+360 style=tubsofa color=burgundy
+361 style=tubchair color=burgundy
+362 style=tubsofa color=honey
+363 style=tubchair color=honey
+364 style=louissofa color=white legs=white
+365 style=louischair color=white legs=white
+366 style=canechair color=white pillow=white
+367 style=louissofa color=cream wood=walnut
+368 style=louischair color=cream wood=walnut
+369 style=woodsofa color=cream wood=oak
+370 style=woodsofa color=cream wood=greenwood
+371 style=woodchair color=cream wood=greenwood
+372 style=oakbench color=cream wood=walnut
+373 style=oakchair color=cream wood=walnut
+374 style=oakstool color=cream wood=walnut
+375 style=bench color=cream wood=walnut w=1.6
+376 style=bench color=cream wood=walnut w=2
+377 style=bench color=cream wood=whitewood w=2
+378 style=bench color=cream wood=whitewood w=1.8
+379 style=ringbig color=boucle-white
+380 style=banana color=boucle-white
+381 style=bubble color=boucle-white
+382 style=arc color=boucle-white
+383 style=bolster color=burgundy
+384 style=bolster color=white
+385 style=tuftbench color=white
+@pouf model=pouf
+401 style=ushape color=boucle-white
+402 style=triangle color=cream
+403 style=cube color=wicker
+404 style=chair color=boucle-white
+405 style=chair color=black
+406 style=chair color=white
+407 style=chair color=emerald
+408 style=chair color=burgundy
+409 style=chair color=yellow
+410 style=chair color=orange
+411 style=chair color=white accent=green
+412 style=chair color=boucle-white
+413 style=stacked color=white
+414 style=stacked color=moss
+415 style=bubble color=white
+416 style=tiny color=cream
+417 style=round color=black
+418 style=round color=white
+419 style=round color=royal
+420 style=round color=emerald
+421 style=round color=lime
+422 style=round color=dustyrose
+423 style=round color=rose
+424 style=round color=red
+425 style=round color=grey
+426 style=round color=moss
+427 style=round color=orange
+428 style=round color=blue
+429 style=round color=burgundy
+430 style=round color=yellow
+431 style=fluted color=yellow
+432 style=round color=tiger
+433 style=tufted color=red
+434 style=volcano color=white
+435 style=volcano color=black
+436 style=high color=black
+437 style=high color=white
+438 style=high color=fuchsia
+439 style=high color=bluegrey
+440 style=high color=orange
+441 style=knit color=tan
+442 style=knit color=sage
+443 style=rope color=tan
+444 style=rope color=tan
+445 style=kilim color=kilim
+446 style=box color=burlap
+@coffee model=table h=0.45 shape=round
+460 shape=rect base=grid finish=walnut top=wood w=1 d=0.5 h=0.35
+461 base=blobs finish=murano-green top=murano-green w=0.55 d=0.55 h=0.3
+462 base=blobs finish=murano-amber top=murano-amber w=0.37 d=0.37
+463 base=hourglass finish=beigestone top=beigestone w=0.4 d=0.4 h=0.5
+464 base=dome finish=beigestone top=beigestone w=0.4 d=0.4 h=0.46
+465 base=cross finish=beigestone top=beigestone w=0.4 d=0.4 h=0.46
+466 base=hourglass finish=beigestone top=beigestone w=0.35 d=0.35
+467 shape=pebble base=blobs finish=beigestone top=beigestone w=1.45 d=0.85 h=0.4
+468 base=cyl finish=beigestone top=beigestone w=1.2 d=1.2
+469 shape=pebble base=boulder finish=beigestone top=none w=0.8 d=0.5
+470 base=legbox finish=black top=glass w=1.05 d=1.05 h=0.5
+471 shape=rect base=legbox finish=black top=glass w=1.2 d=0.6
+472 base=nesting finish=black top=black w=0.35 d=0.35 h=0.65
+473 base=volcano finish=white top=mirror w=0.4 d=0.4
+474 base=volcano finish=black top=mirror w=0.4 d=0.4
+475 base=martini finish=white top=white w=0.72 d=0.72
+476 base=martini finish=black top=black w=0.72 d=0.72
+477 base=martini finish=bronze top=bronze w=0.72 d=0.72
+478 base=ghostcloth finish=clear top=glass w=0.4 d=0.4 h=0.5
+479 shape=cloud base=blobs finish=white top=white w=1.25 d=1.05
+480 shape=beans base=blobs finish=white top=white w=1.25 d=0.7
+481 shape=beans base=blobs finish=oak top=wood w=1.25 d=0.7
+482 base=basket finish=wicker top=oak w=0.5 d=0.5 h=0.6
+483 base=aframe finish=walnut top=wood w=0.4 d=0.4 h=0.6
+484 base=mushroom finish=walnut top=wood w=0.5 d=0.5 h=0.6
+485 shape=trunk base=hairpin finish=black top=walnut w=0.4 d=0.4 h=0.5
+486 shape=rect base=full finish=greenwood top=wood w=1.2 d=0.7 h=0.4
+487 shape=rect base=carved finish=white top=white w=1.1 d=0.6
+488 shape=rect base=carved finish=walnut top=wood w=1.1 d=0.7
+489 shape=rect base=slab finish=walnut top=wood w=1.2 d=0.8 h=0.4
+490 shape=rect base=pallet finish=whitewood top=wood w=1.2 d=0.8 h=0.4
+491 base=baluster finish=white top=white w=0.8 d=0.8
+492 base=baluster finish=white top=white w=1 d=1
+493 base=carved finish=white top=marble w=0.4 d=0.4 h=0.6
+494 base=tulip finish=white top=marble w=0.45 d=0.45 h=0.6
+495 base=cage finish=gold top=glass w=0.8 d=0.8 h=0.5
+496 base=cage finish=gold top=glass w=0.8 d=0.8 h=0.5
+497 base=cage finish=black top=glass w=0.8 d=0.8 h=0.5
+498 base=legs finish=gold top=mirror w=0.4 d=0.4 h=0.55
+499 shape=rect base=boxbase finish=mirror top=mirror w=2 d=1
+500 shape=rect base=boxbase finish=mirror top=mirror w=1.8 d=0.6
+501 shape=rect base=boxbase finish=mirror top=mirror w=0.9 d=0.6
+502 shape=square base=boxbase finish=mirror top=mirror w=0.8 d=0.8
+503 shape=rect base=legs finish=mirror top=mirror w=0.9 d=0.6
+504 shape=rect base=curvelegs finish=silver top=blackglass w=1.1 d=0.7
+505 shape=square base=legbox finish=silver top=silver w=0.9 d=0.9 h=0.4
+506 shape=square base=legbox finish=silver top=silver w=0.5 d=0.5 h=0.5
+507 base=barrel finish=silver top=glass w=0.8 d=0.8
+508 base=barrel finish=gold top=gold w=0.55 d=0.55 h=0.5
+509 base=xleg finish=black top=silver w=1 d=1
+510 base=legs finish=copper top=copper w=0.8 d=0.8
+511 base=tulip finish=silver top=silver w=0.5 d=0.5 h=0.4
+512 shape=oval base=cage finish=black top=glass w=1.6 d=0.8 h=0.7
+513 base=cage finish=black top=darkmarble w=0.9 d=0.9 h=0.7
+514 base=cyl finish=black top=mirror w=0.8 d=0.8 h=0.65
+515 base=floral finish=black top=none w=0.76 d=0.76 h=0.65
+516 base=floral finish=white top=none w=0.76 d=0.76 h=0.65
+517 base=bull finish=white top=white w=0.8 d=0.8 h=0.7
+518 base=bull finish=brushedgold top=white w=0.8 d=0.8 h=0.7
+519 base=bistro finish=white top=white w=0.8 d=0.8 h=0.7
+520 base=bistro finish=black top=black w=0.8 d=0.8 h=0.7
+521 base=tulip finish=black top=black w=0.8 d=0.8 h=0.7
+522 base=aframe finish=white top=white w=0.9 d=0.9
+523 shape=rect base=full finish=walnut top=wood w=1.8 d=1 h=0.5
+524 shape=rect base=slab finish=walnut top=wood w=1.8 d=0.4 h=0.7
+@plates model=charger
+541 style=wavy color=clear
+542 style=bubble color=clear
+543 style=diamond color=mirror
+544 style=alabaster color=white
+545 style=alabaster color=smoke
+546 style=alabaster color=turquoise
+547 style=ocean color=blue
+548 style=rim color=cobalt
+549 style=china color=blue
+550 style=china color=navy
+551 style=embossed color=clear
+552 style=lace color=clear
+553 style=rim color=clear rim=gold
+554 style=rim color=clear rim=gold wide=1
+555 style=rim color=clear rim=silver
+556 style=rim color=clear rim=black
+557 style=star color=clear rim=gold
+558 style=star color=clear rim=silver
+559 style=beaded color=clear rim=silver
+560 style=beaded color=clear rim=gold
+561 style=beaded color=clear
+562 style=sun color=silver
+563 style=sun color=gold
+564 style=sun color=clear
+565 style=sunburst color=clear
+566 style=baroque color=black rim=gold
+567 style=baroque color=black rim=silver
+568 style=flower color=gold
+569 style=flower color=silver
+570 style=baroque color=white rim=gold
+571 style=embossed color=pink
+572 style=embossed color=black
+573 style=embossed color=white
+574 style=embossed color=blue
+575 style=embossed color=green
+576 style=embossed color=purple
+577 style=swirl color=white
+578 style=rim color=black
+579 style=rim color=walnut
+580 style=rattan color=natural
+581 style=sun color=natural
+582 style=flower color=natural
+583 style=lace color=white
+584 style=baroque color=white
+585 style=platter color=walnut
+586 style=rim color=silver
+587 style=rim color=gold
+588 style=beaded color=gold
+589 style=beaded color=silver
+590 style=wavy color=gold
+591 style=wavy color=silver
+592 style=rim color=gold
+593 style=rim color=silver
+594 style=rim color=brushedgold
+595 style=rim color=brushedsilver
+@glass model=glass color=clear
+610 style=diamond set=1
+611 style=shell set=1
+612 style=crystal cut=floral set=1
+613 style=crystal set=1
+614 style=crystal cut=diamond set=1
+615 style=ribbed
+616 style=crystal
+617 style=crystal cut=diamond
+618 style=wine
+619 style=redwine
+620 style=flute
+621 style=tumbler
+622 style=goblet
+623 style=highball
+624 style=faceted
+625 style=goblet color=cobalt
+626 style=goblet color=navy
+627 style=goblet color=smoke
+628 style=goblet color=purple
+629 style=goblet color=blue
+630 style=goblet color=green
+631 style=goblet color=black
+632 style=goblet
+633 style=goblet color=mint
+634 style=vintage color=purple
+635 style=vintage color=pink
+636 style=vintage color=green
+637 style=vintage color=amber
+638 style=vintage color=blue
+639 style=crystal color=black
+640 style=crystal color=white
+641 style=crystal color=purple
+642 style=crystal color=blue
+643 style=crystal color=green
+644 style=stemless color=cobalt
+645 style=stemless color=emerald
+646 style=stemless color=fuchsia
+647 style=stemless color=lilac
+648 style=goblet color=silver
+649 style=goblet color=gold
+650 style=ribbed color=blue
+651 style=ribbed color=green
+652 style=ribbed
+@bar model=bar
+660 style=ovalbar color=white w=5.85 d=3.85
+661 style=ovalbar color=black fluted=1 w=5.85 d=3.85
+662 style=ovalbar color=jade fluted=1 w=5.85 d=3.85
+663 style=longcurve color=teal fluted=1
+664 style=roundbar color=black
+665 style=curved color=white
+666 style=modular color=white
+667 style=pallet color=white
+668 style=pallet color=walnut
+669 style=mirrorbar color=silver
+680 style=djfluted color=black
+681 style=djfluted color=ivory
+682 style=djfluted color=jade
+683 style=djfluted color=teal
+@service
+690 model=tableware style=round
+691 model=tableware style=shell
+692 model=tableware style=square
+693 model=tableware style=bowl
+694 model=tableware style=tea
+695 model=tableware style=turkish
+696 model=tableware style=cutlery finish=silver
+697 model=tableware style=cutlery finish=gold
+698 model=tableware style=napkin
+699 model=table shape=round base=drum finish=white top=white w=1.8 d=1.8 h=0.76 cloth=floor clothColor=ivory
+700 model=urn style=heater
+701 model=urn style=dispenser
+702 model=chafing style=ouzi
+703 model=chafing style=rect
+704 model=chafing style=round
+705 model=chafing style=soup
+@extras
+710 model=shelf finish=walnut
+711 model=cabinet finish=walnut
+712 model=cabinet finish=whitewood
+713 model=stairsdecor
+714 model=cubes finish=walnut
+715 model=barrelset
+716 model=suitcases color=mixed
+717 model=suitcases color=brown
+718 model=suitcases color=silver
+719 model=foodcart finish=whitewood style=flat
+720 model=foodcart finish=walnut style=flat
+721 model=partition
+722 model=slices
+723 model=stanchions finish=gold w=2
+724 model=cushions style=plain
+725 model=cushions style=deco
+726 model=cushions style=sequin
+727 model=cushions style=linen
+728 model=gasheater style=square finish=black
+729 model=gasheater style=square finish=white
+730 model=gasheater style=mushroom

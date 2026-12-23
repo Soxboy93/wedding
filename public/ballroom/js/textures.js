@@ -387,3 +387,117 @@ export function monogramTexture(text) {
   x.fillText(t, S / 2, S / 2 + size * 0.04);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
+
+// ---------- Upholstery, cane and stone (tiled at real size, see BOX_UV in geo.js) ----------
+// Soft tiling noise, summed over a few octaves.
+function softNoise(S, seed, cells, oct = 4, gain = 0.5) {
+  const out = new Float32Array(S * S); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) {
+    const n = cells << o, r = rng(seed + o * 77), g = Float32Array.from({ length: n * n }, () => r()), sm = (t) => t * t * (3 - 2 * t);
+    for (let j = 0; j < S; j++) { const fy = (j / S) * n, y0 = Math.floor(fy), ty = sm(fy - y0), ya = (y0 % n) * n, yb = ((y0 + 1) % n) * n; for (let i = 0; i < S; i++) { const fx = (i / S) * n, x0 = Math.floor(fx), tx = sm(fx - x0), xa = x0 % n, xb = (x0 + 1) % n; out[j * S + i] += amp * ((g[ya + xa] * (1 - tx) + g[ya + xb] * tx) * (1 - ty) + (g[yb + xa] * (1 - tx) + g[yb + xb] * tx) * ty); } }
+    tot += amp; amp *= gain;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= tot;
+  return out;
+}
+function fromField(S, fn) { // fn(i) -> [r, g, b]
+  const [c, x] = canvas(S), im = x.createImageData(S, S);
+  for (let i = 0; i < S * S; i++) { const [r, g, b] = fn(i); im.data[i * 4] = r; im.data[i * 4 + 1] = g; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = 255; }
+  x.putImageData(im, 0, 0); return c;
+}
+// Velvet: broad crushed patches in the pile over a very fine nap. The map is near white and multiplies the fabric colour.
+export function velvetMaps() {
+  return once('velvetmaps', () => {
+    const S = 256, a = softNoise(S, 12, 3, 4), b = softNoise(S, 5, 64, 2);
+    const map = tex(fromField(S, (i) => { const v = 232 + (a[i] - 0.5) * 46 + (b[i] - 0.5) * 22; return [v, v, v]; }));
+    const nrm = tex(normalFromHeight(fromField(S, (i) => { const v = a[i] * 120 + b[i] * 90; return [v, v, v]; }), 1.2), { srgb: false });
+    return { map, normalMap: nrm };
+  });
+}
+// Bouclé: little curled loops.
+export function boucleMaps() {
+  return once('boucle', () => {
+    const S = 256, [c, x] = canvas(S), r = rng(8); x.fillStyle = '#5a5a5a'; x.fillRect(0, 0, S, S); x.lineCap = 'round';
+    for (let i = 0; i < 1500; i++) {
+      const px = r() * S, py = r() * S, R = 3 + r() * 4.5, a = r() * 6.3, v = 120 + r() * 135;
+      x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 2 + r() * 1.6;
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { if (px + ox < -9 || px + ox > S + 9 || py + oy < -9 || py + oy > S + 9) continue; x.beginPath(); x.arc(px + ox, py + oy, R, a, a + 3.6); x.stroke(); }
+    }
+    const d = x.getImageData(0, 0, S, S).data;
+    return { map: tex(fromField(S, (i) => { const v = 168 + d[i * 4] * 0.34; return [v, v, v]; })), normalMap: tex(normalFromHeight(c, 2.2), { srgb: false }) };
+  });
+}
+// Woven cane webbing: pairs of strands both ways with diagonals, dark in the holes.
+export function caneMaps() {
+  return once('cane', () => {
+    const S = 128, n = 4, u = S / n, [c, x] = canvas(S), [h, y] = canvas(S);
+    x.fillStyle = '#6d5230'; x.fillRect(0, 0, S, S); y.fillStyle = '#000'; y.fillRect(0, 0, S, S);
+    const line = (x0, y0, x1, y1, w, col, hh) => { for (const [k, s] of [[x, col], [y, hh]]) { k.strokeStyle = s; k.lineWidth = w; k.beginPath(); k.moveTo(x0, y0); k.lineTo(x1, y1); k.stroke(); } };
+    for (let i = -n; i <= 2 * n; i++) { line(i * u, 0, i * u + S, S, 4, '#c79a5f', '#777'); line(i * u, 0, i * u - S, S, 4, '#c79a5f', '#777'); }
+    for (let i = 0; i <= n; i++) for (const o of [-4, 4]) { line(i * u + u / 2 + o, 0, i * u + u / 2 + o, S, 4.4, '#dcb377', '#bbb'); line(0, i * u + u / 2 + o, S, i * u + u / 2 + o, 4.4, '#d3a868', '#ddd'); }
+    return { map: tex(c), normalMap: tex(normalFromHeight(h, 1.6), { srgb: false }) };
+  });
+}
+// Basket weave (rattan strips over and under).
+export function wickerMaps() {
+  return once('wicker', () => {
+    const S = 128, n = 8, u = S / n, [c, x] = canvas(S), [h, y] = canvas(S), r = rng(4);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const v = (i + j) % 2, t = 0.82 + r() * 0.3, X = i * u, Y = j * u;
+      x.fillStyle = `rgb(${190 * t | 0},${148 * t | 0},${94 * t | 0})`; x.fillRect(X, Y, u, u);
+      const g = v ? y.createLinearGradient(X, 0, X + u, 0) : y.createLinearGradient(0, Y, 0, Y + u); g.addColorStop(0, '#222'); g.addColorStop(0.5, '#eee'); g.addColorStop(1, '#222'); y.fillStyle = g; y.fillRect(X, Y, u, u);
+      const g2 = v ? x.createLinearGradient(X, 0, X + u, 0) : x.createLinearGradient(0, Y, 0, Y + u); g2.addColorStop(0, 'rgba(50,30,10,.6)'); g2.addColorStop(0.35, 'rgba(50,30,10,0)'); g2.addColorStop(0.65, 'rgba(50,30,10,0)'); g2.addColorStop(1, 'rgba(50,30,10,.6)'); x.fillStyle = g2; x.fillRect(X, Y, u, u);
+    }
+    return { map: tex(c), normalMap: tex(normalFromHeight(h, 1.6), { srgb: false }) };
+  });
+}
+// Wood with plank-length grain, pores and the odd knot. Grain runs along u.
+export function grainMaps(tone, seed = 1, contrast = 1) {
+  return once('grain:' + tone + seed, () => {
+    const S = 512, a = softNoise(S, seed + 3, 2, 3), base = new THREE.Color(tone), lin = [base.r, base.g, base.b].map((v) => Math.pow(v, 1 / 2.2) * 255), r = rng(seed), row = Float32Array.from({ length: S * 2 }, () => r()), bump = new Float32Array(S * S);
+    const c = fromField(S, (i) => {
+      const X = i % S, Y = (i / S) | 0, w = Y + a[i] * 46, ring = Math.sin(w * 0.38) * 0.5 + 0.5, k = Math.floor(w * 1.9) % (S * 2), fine = row[(k + S * 2) % (S * 2)], along = row[(Math.floor(X / 26) * 31 + k * 7) % (S * 2)];
+      const v = 1 + contrast * ((ring - 0.5) * 0.2 + (fine - 0.5) * 0.2 + (along > 0.93 ? -0.16 : 0)); bump[i] = v;
+      return lin.map((q) => Math.max(0, Math.min(255, q * v)));
+    });
+    const h = fromField(S, (i) => { const v = 128 + (bump[i] - 1) * 330; return [v, v, v]; });
+    return { map: tex(c), normalMap: tex(normalFromHeight(h, 0.6), { srgb: false }) };
+  });
+}
+// Stone: cloudy base with sharp veins where the noise crosses its middle.
+export function stoneMap(tone, vein, { seed = 3, veins = 1, cells = 3, sharp = 26 } = {}) {
+  return once('stone:' + tone + vein + seed, () => {
+    const S = 512, a = softNoise(S, seed, cells, 5, 0.55), b = softNoise(S, seed + 9, 2, 4), A = new THREE.Color(tone), B = new THREE.Color(vein), s = (c) => [c.r, c.g, c.b].map((v) => Math.pow(v, 1 / 2.2) * 255), p = s(A), q = s(B);
+    return tex(fromField(S, (i) => { const v = Math.exp(-Math.abs(a[i] - 0.5) * sharp) * veins * (0.35 + b[i] * 0.9), w = Math.min(1, v) * 0.75 + (b[i] - 0.5) * 0.22; return p.map((k, j) => k + (q[j] - k) * Math.max(-0.1, w)); }));
+  });
+}
+export function printTexture(kind) {
+  return once('print:' + kind, () => {
+    const S = 256, [c, x] = canvas(S), r = rng(17);
+    if (kind === 'tiger') {
+      x.fillStyle = '#b98a52'; x.fillRect(0, 0, S, S);
+      for (let i = 0; i < 90; i++) { const X = r() * S, Y = r() * S, R = 8 + r() * 8; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.fillStyle = '#8a5a2e'; x.beginPath(); x.ellipse(X + ox, Y + oy, R * 0.6, R * 0.5, r() * 0.01 + i, 0, 7); x.fill(); x.strokeStyle = '#1d120a'; x.lineWidth = 4; x.setLineDash([R * 0.9, R * 0.5]); x.beginPath(); x.ellipse(X + ox, Y + oy, R, R * 0.8, i, 0, 7); x.stroke(); x.setLineDash([]); } }
+    } else if (kind === 'burlap') {
+      x.fillStyle = '#a98f63'; x.fillRect(0, 0, S, S); for (let i = 0; i < S; i += 4) { x.fillStyle = `rgba(70,50,20,${0.15 + r() * 0.3})`; x.fillRect(i, 0, 1.6, S); x.fillRect(0, i, S, 1.6); }
+    } else { // kilim stripes
+      const cols = kind === 'kilimblue' ? ['#2f6d86', '#d8c9a0', '#7d8f3c', '#1f3f57', '#c26a3a', '#4f8f7e'] : ['#8a5a33', '#d9c08a', '#6f7a3a', '#b3452e', '#3f5a57', '#c98a3c'];
+      for (let j = 0; j < 16; j++) { x.fillStyle = cols[j % cols.length]; x.fillRect(0, j * 16, S, 16); x.fillStyle = cols[(j + 2) % cols.length]; for (let i = 0; i < 16; i++) { x.beginPath(); x.moveTo(i * 16, j * 16 + 16); x.lineTo(i * 16 + 8, j * 16 + 3); x.lineTo(i * 16 + 16, j * 16 + 16); x.fill(); } }
+      for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.18})`; x.fillRect(r() * S, r() * S, 3, 1); }
+    }
+    return tex(c);
+  });
+}
+
+// Lettering for neon signs, seating charts, mirrors and station boards.
+export function signTexture(kind, text, hex = '#ffd9a8') {
+  const S = 'italic 600 %px "Cormorant Garamond", Georgia, serif', dim = { neon: [1024, 368], chart: [820, 1300], glasspen: [600, 1280], chart1: [1536, 128] }[kind], [w, h] = dim, [c, x] = canvas(w, h);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const fit = (s, px, max) => { for (; px > 18; px -= 4) { x.font = S.replace('%', px); if (x.measureText(s).width <= max) break; } return px; };
+  if (kind === 'neon') { fit(text, 210, w * 0.9); x.lineJoin = 'round'; for (const [bl, lw, a] of [[60, 16, 0.5], [26, 12, 0.8], [8, 9, 1]]) { x.shadowColor = hex; x.shadowBlur = bl; x.strokeStyle = hex; x.globalAlpha = a; x.lineWidth = lw; x.strokeText(text, w / 2, h / 2); } x.shadowBlur = 0; x.globalAlpha = 1; x.strokeStyle = '#fffaf0'; x.lineWidth = 4; x.strokeText(text, w / 2, h / 2); }
+  else if (kind === 'chart') {
+    x.fillStyle = '#3b2f22'; fit(text, 100, w * 0.86); x.fillText(text, w / 2, 130); x.strokeStyle = '#b8934a'; x.lineWidth = 3; x.beginPath(); x.moveTo(w * 0.3, 205); x.lineTo(w * 0.7, 205); x.stroke();
+    const R = rng(9); for (let i = 0; i < 12; i++) { const cx = w * (0.2 + 0.3 * (i % 3)), y = 280 + Math.floor(i / 3) * 235; x.font = S.replace('%', 34); x.fillStyle = '#8c6a2c'; x.fillText('Table ' + (i + 1), cx, y); x.fillStyle = 'rgba(70,58,44,0.62)'; for (let k = 0; k < 7; k++) { const l = 70 + R() * 80; x.fillRect(cx - l / 2, y + 34 + k * 22, l, 4); } }
+  } else if (kind === 'glasspen') { x.fillStyle = '#ffffff'; x.font = S.replace('%', 74); x.fillText('Welcome', w / 2, 400); x.font = S.replace('%', 44); x.fillText('to the wedding of', w / 2, 490); fit(text, 96, w * 0.86); x.fillText(text, w / 2, 610); x.fillRect(w * 0.36, 700, w * 0.28, 3); }
+  else { x.fillStyle = '#f6e7c8'; fit(text, 92, w * 0.9); x.fillText(text, w / 2, h / 2 + 4); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}

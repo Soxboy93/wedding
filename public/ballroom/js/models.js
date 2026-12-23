@@ -6,6 +6,10 @@ import { T, box, block, cyl, post, sphere, torus, lathe, tube, rod, prism, slab,
 import { finish, fabric } from './materials.js';
 import { byId, COLORS } from './catalog.js';
 import { FLOWER_SETS } from './textures.js';
+import { chairBuild, sofaBuild, poufBuild, SOFA_FOOT } from './seating.js';
+import { tableBase, donutBase, shapeOf, arcOf, barBuild, BAR_FOOT, chargerBuild, glassBuild } from './tables.js';
+import { rng, rose, bouquet, oliveTree, trail, pot, hurricane } from './flora.js';
+import { extraDecor, DECOR_FOOT } from './decor2.js';
 
 const PI = Math.PI;
 const protoCache = new Map();
@@ -19,7 +23,6 @@ export function proto(key) {
   return protoCache.get(key);
 }
 const K = (kind, o) => kind + ':' + JSON.stringify(o);
-function rng(seed) { let s = (seed * 9301 + 49297) % 233280 || 1; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); }
 
 // ---------------------------------------------------------------- tables
 export function tableSize(o) {
@@ -32,8 +35,9 @@ export function tableSize(o) {
       : { round: [1.8, 1.8], oval: [2.4, 1.3], rect: [2.4, 1.1], long: [3.6, 1.2], square: [1.5, 1.5], half: [1.8, 0.9], serpentine: [3.4, 0.8], console: [1.8, 0.6], blob: [1.6, 1.0] };
   return sizes[o.shape] || sizes.rect || [1.2, 0.6];
 }
-const isRound = (s) => s === 'round' || s === 'oval' || s === 'blob';
+const isRound = (s) => ['round', 'oval', 'blob', 'cloud', 'beans', 'pebble', 'trunk'].includes(s);
 function topShape(shape, w, d) {
+  const x = shapeOf(shape, w, d); if (x) return x;
   switch (shape) {
     case 'round': case 'oval': return ellipseShape(w / 2, d / 2);
     case 'half': {
@@ -73,7 +77,10 @@ const PROFILES = {
 function pedestalPositions(shape, w, d) {
   if (shape === 'round' || shape === 'square' || shape === 'blob') return [[0, 0]];
   if (shape === 'half') return [[-w * 0.22, d * 0.45], [w * 0.22, d * 0.45]];
+  if (shape === 'arc') { const { r, a } = arcOf(w, d); return [-0.33, 0.33].map((t) => [Math.sin(t * a) * r, -(Math.cos(t * a) * r - r)]); }
+  if (shape === 'vee') return [[-w / 2 + 0.5, w / 2 - 0.5], [-w / 2 + 0.5, 0], [-w / 2 + 0.5, -w / 2 + 0.5], [0.1, -w / 2 + 0.5], [w / 2 - 0.5, -w / 2 + 0.5]];
   if (shape === 'serpentine') return [-0.36, -0.12, 0.12, 0.36].map((t) => [t * w, 0.8 * d * Math.sin(t * 2 * PI)]);
+  if (shape === 'stadium' && w > 3) return [[-w * 0.33, 0], [0, 0], [w * 0.33, 0]];
   if (shape === 'long' || w >= 3) return [[-w * 0.34, 0], [0, 0], [w * 0.34, 0]];
   return [[-w * 0.28, 0], [w * 0.28, 0]];
 }
@@ -89,9 +96,10 @@ function legPositions(shape, w, d, inset = 0.08) {
 function tableBuild(p, o) {
   const [w, d] = tableSize(o), h = o.h || 0.76;
   const F = finish(o.finish || 'white');
-  const topKey = o.top === 'wood' ? (o.finish === 'oak' ? 'oak' : 'walnut') : o.top || 'white';
+  const topKey = o.top === 'wood' ? (['oak', 'whitewood', 'greenwood'].includes(o.finish) ? o.finish : 'walnut') : o.top || 'white';
   const TOP = finish(topKey === 'gold' ? 'gold' : topKey);
-  const glass = o.top === 'glass' || o.top === 'blue';
+  const glass = ['glass', 'blue', 'blackglass', 'whiteglass', 'mirror'].includes(o.top);
+  if (o.top === 'none') o = { ...o, noTop: true };
   const th = glass ? 0.02 : o.h > 0.9 ? 0.035 : 0.045;
   const ty = h - th;
   // top
@@ -101,6 +109,7 @@ function tableBuild(p, o) {
     const rin = new THREE.Shape(); rin.absellipse(0, 0, hr + 0.012, hr + 0.012, 0, 2 * PI, false); const rh = new THREE.Path(); rh.absellipse(0, 0, hr - 0.004, hr - 0.004, 0, 2 * PI, true); rin.holes.push(rh);
     p.add(prism(rin, 0.1, h - 0.1, 0, 48), finish('black'));
     if (o.noBase) return;
+    if (donutBase(p, o, w, hr, h - 0.06, F)) return;
     const lr = (w / 2 + hr) / 2 + 0.05;
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * 2 * PI; p.add(T(lathe(PROFILES.turned, 0.05, h - 0.06, 16), Math.sin(a) * lr, 0, Math.cos(a) * lr), F); }
     return;
@@ -117,6 +126,7 @@ function tableBuild(p, o) {
   const peds = pedestalPositions(o.shape, w, d);
   const legs = legPositions(o.shape, w, d);
 
+  if (tableBase(p, base, { o, w, d, h: ph, peds, legs, F, R, round: isRound(o.shape) })) return;
   switch (base) {
     case 'baluster': case 'cone': case 'drum': case 'vase': case 'barrel': {
       const r = base === 'drum' ? R * (peds.length > 1 ? 0.9 : 1.05) : R;
@@ -315,345 +325,6 @@ function runnerBuild(p, o) {
   for (const s of [-1, 1]) p.add(block(0.004, 0.25, 0.4, s * (w / 2 + 0.25), h - 0.25, 0), C);
 }
 
-// ---------------------------------------------------------------- chairs
-function chairBuild(p, o) {
-  const st = o.style || 'louis';
-  const stool = !!o.stool;
-  const SH = stool ? 0.76 : 0.47;
-  const FR = finish(o.frame || 'white');
-  const SE = fabric(o.seat || 'white');
-  const clear = o.frame === 'clear' || o.frame === 'goldclear' || o.frame === 'smoke';
-  const BK = o.back === 'cane' ? finish('rattan') : SE;
-  const legs = (r = 0.018, splay = 0, h = SH - 0.06, shape = 'post') => {
-    for (const [x, z] of [[-0.19, 0.18], [0.19, 0.18], [-0.19, -0.18], [0.19, -0.18]]) {
-      if (shape === 'turned') p.add(T(lathe(PROFILES.turned, 0.032, h, 12), x, 0, z), FR);
-      else if (shape === 'cabriole') p.add(tube([[x * 0.95, h, z * 0.95], [x * 1.02, h * 0.55, z * 1.02], [x * 0.9, h * 0.2, z * 0.9], [x * 1.08, 0.01, z * 1.08]], r * 1.4, 12, 8), FR);
-      else p.add(rod([x * (1 - splay), h, z * (1 - splay)], [x * (1 + splay), 0, z * (1 + splay)], r, 8), FR);
-    }
-    if (stool) p.add(T(torus(0.22, 0.012, 6, 32), 0, 0.3, 0, PI / 2), FR);
-  };
-  const seat = (thick = 0.08, w = 0.46, dd = 0.44, round = false) => {
-    if (round) p.add(T(cyl(w / 2, w / 2 - 0.01, thick, 32), 0, SH - thick / 2, 0.01), SE);
-    else p.add(T(box(w, thick, dd, 0.03), 0, SH - thick / 2, 0.01), SE);
-  };
-  const ovalBack = (rx, ry, y, z, ring = true, tilt = -0.12) => {
-    p.add(T(cyl(1, 1, 0.045, 40), 0, y, z, PI / 2 + tilt, 0, 0, rx, 1, ry), BK);
-    if (ring) p.add(T(torus(1, 0.02 / rx, 8, 48), 0, y, z, tilt, 0, 0, rx + 0.01, ry + 0.01, 1), FR);
-  };
-  const arcBack = (rIn, thick, a, y0, hgt, z0 = 0.02, M = BK) => p.add(T(prism(arcShape(rIn, rIn + thick, PI - a / 2, PI + a / 2, 24), hgt, 0, 0.02), 0, y0, z0), M);
-  const channels = (n, r, a, y0, hgt, fan = false) => {
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, ang = PI - a / 2 + a * t, hh = fan ? hgt * (0.75 + 0.25 * Math.sin(t * PI)) : hgt;
-      p.add(T(box((r * a) / n * 1.02, hh, 0.07, 0.03), Math.sin(ang) * r, y0 + hh / 2, Math.cos(ang) * r + 0.02, 0, ang), BK);
-    }
-  };
-  switch (st) {
-    case 'louis': case 'ghostarm': {
-      if (clear) {
-        legs(0.02, 0.05, SH - 0.05, 'cabriole'); p.add(T(box(0.46, 0.05, 0.44, 0.03), 0, SH - 0.025, 0.01), FR);
-        p.add(T(cyl(1, 1, 0.03, 40), 0, SH + 0.33, -0.2, PI / 2 - 0.12, 0, 0, 0.21, 1, 0.27), FR);
-        p.add(block(0.04, 0.12, 0.03, -0.12, SH - 0.02, -0.2), FR); p.add(block(0.04, 0.12, 0.03, 0.12, SH - 0.02, -0.2), FR);
-        if (st === 'ghostarm') for (const s of [-1, 1]) p.add(tube([[s * 0.22, SH, 0.18], [s * 0.24, SH + 0.2, 0.1], [s * 0.23, SH + 0.24, -0.1], [s * 0.2, SH + 0.3, -0.2]], 0.02, 12, 6), FR);
-        break;
-      }
-      legs(0.02, 0.04, SH - 0.08, 'cabriole'); seat(0.1);
-      p.add(block(0.48, 0.05, 0.46, 0, SH - 0.13, 0.01, 0.01), FR);
-      ovalBack(0.2, stool ? 0.18 : 0.26, SH + (stool ? 0.25 : 0.33), -0.2);
-      p.add(rod([-0.13, SH - 0.05, -0.2], [-0.12, SH + 0.12, -0.21], 0.02), FR); p.add(rod([0.13, SH - 0.05, -0.2], [0.12, SH + 0.12, -0.21], 0.02), FR);
-      break;
-    }
-    case 'medallion': {
-      legs(0.012, 0.1); seat(0.08);
-      ovalBack(0.19, 0.24, SH + 0.32, -0.21, true, -0.08);
-      p.add(rod([-0.17, SH - 0.06, -0.19], [-0.12, SH + 0.13, -0.22], 0.01), FR); p.add(rod([0.17, SH - 0.06, -0.19], [0.12, SH + 0.13, -0.22], 0.01), FR);
-      break;
-    }
-    case 'tufted': {
-      legs(0.02, 0, SH - 0.08, 'turned'); seat(0.1); p.add(block(0.48, 0.04, 0.46, 0, SH - 0.12, 0.01, 0.01), FR);
-      p.add(T(box(0.46, stool ? 0.42 : 0.6, 0.08, 0.035), 0, SH + (stool ? 0.21 : 0.3), -0.2, -0.1), BK);
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) p.add(T(sphere(0.012, 6, 4), -0.12 + i * 0.12, SH + 0.18 + j * 0.14, -0.15 + j * 0.0, -0.1), FR);
-      break;
-    }
-    case 'channel': case 'shell': {
-      legs(0.012, 0.06); seat(0.09);
-      channels(st === 'shell' ? 7 : 6, 0.26, 1.9, SH - 0.02, stool ? 0.3 : 0.42, st === 'shell');
-      break;
-    }
-    case 'scoop': {
-      legs(0.013, 0.08); seat(0.09);
-      arcBack(0.22, 0.05, 2.3, SH + 0.05, stool ? 0.22 : 0.3);
-      break;
-    }
-    case 'tub': case 'barrel': case 'rattan': {
-      const big = st !== 'tub';
-      legs(0.02, 0.08, big ? 0.22 : SH - 0.08);
-      if (st === 'rattan') { arcBack(0.22, 0.05, 3.6, 0.22, SH + 0.3 - 0.22, 0.02, finish('rattan')); p.add(T(cyl(0.26, 0.26, 0.12, 32), 0, SH - 0.06, 0.02), finish('rattan')); seat(0.08, 0.44, 0.42, true); break; }
-      if (big) p.add(T(cyl(0.28, 0.28, SH - 0.22, 40), 0, 0.22 + (SH - 0.22) / 2, 0.02), SE);
-      seat(0.1, 0.48, 0.46, true);
-      arcBack(0.22, big ? 0.09 : 0.06, big ? 4 : 3.4, big ? 0.22 : SH - 0.06, big ? SH + 0.32 - 0.22 : 0.36);
-      break;
-    }
-    case 'keyhole': {
-      legs(0.016, 0.05); seat(0.1);
-      const s = new THREE.Shape(); const w = 0.44, hh = stool ? 0.38 : 0.5;
-      s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, hh - 0.15); s.quadraticCurveTo(w / 2, hh, 0, hh); s.quadraticCurveTo(-w / 2, hh, -w / 2, hh - 0.15); s.lineTo(-w / 2, 0);
-      const hole = new THREE.Path(); hole.absellipse(0, 0.12, 0.11, 0.07, 0, PI * 2, true); s.holes.push(hole);
-      p.add(T(slab(s, 0.07, 0.02, 16), 0, SH, -0.2, -0.1), BK);
-      break;
-    }
-    case 'open': case 'stoolback': case 'cane': case 'crossback': case 'chiavari': case 'fan': case 'ladder': case 'spindle': {
-      const wood = ['open', 'cane', 'crossback', 'fan', 'spindle', 'ladder'].includes(st);
-      legs(0.02, 0.03, SH - 0.06, st === 'chiavari' ? 'post' : 'post');
-      seat(0.07);
-      const top = SH + (st === 'stoolback' ? 0.25 : stool ? 0.38 : 0.48);
-      p.add(rod([-0.19, SH - 0.06, -0.18], [-0.18, top, -0.23], 0.02), FR); p.add(rod([0.19, SH - 0.06, -0.18], [0.18, top, -0.23], 0.02), FR);
-      if (st === 'open') p.add(T(box(0.44, 0.15, 0.05, 0.02), 0, top - 0.06, -0.23, -0.1), SE);
-      if (st === 'stoolback') arcBack(0.2, 0.04, 2.2, top - 0.12, 0.12, 0.0, SE);
-      if (st === 'cane') { p.add(T(box(0.34, top - SH - 0.12, 0.015, 0.005), 0, (top + SH) / 2, -0.21, -0.1), finish('rattan')); p.add(T(box(0.4, 0.05, 0.03, 0.01), 0, top - 0.02, -0.23, -0.1), FR); }
-      if (st === 'crossback') { p.add(rod([-0.17, SH + 0.05, -0.2], [0.17, top - 0.08, -0.22], 0.012), FR); p.add(rod([0.17, SH + 0.05, -0.2], [-0.17, top - 0.08, -0.22], 0.012), FR); p.add(T(box(0.4, 0.06, 0.03, 0.01), 0, top - 0.04, -0.225), FR); }
-      if (st === 'chiavari' || st === 'ladder') for (let i = 1; i <= 3; i++) p.add(rod([-0.18, SH + (top - SH) * i / 3.2, -0.21], [0.18, SH + (top - SH) * i / 3.2, -0.21], 0.01), FR);
-      if (st === 'chiavari') for (const x of [-0.07, 0.07]) p.add(rod([x, SH, -0.2], [x, top - 0.02, -0.22], 0.008), FR);
-      if (st === 'fan' || st === 'spindle') { for (let i = 0; i < 5; i++) { const x = -0.12 + i * 0.06; p.add(rod([x * 0.5, SH, -0.2], [x * 1.4, top - 0.05, -0.23], 0.008), FR); } p.add(T(torus(0.2, 0.018, 6, 24, PI * 0.7), 0, top - 0.25, -0.23, 0, 0, PI * 0.15), FR); }
-      if (!wood && st === 'chiavari') { /* metal */ }
-      break;
-    }
-    case 'bentwood': {
-      legs(0.016, 0.1); p.add(T(cyl(0.22, 0.22, 0.04, 32), 0, SH - 0.02, 0), fabric(o.seat || 'natural'));
-      p.add(T(torus(0.2, 0.016, 8, 36), 0, SH + 0.26, -0.2, -0.12, 0, 0, 1, 1.15, 1), FR);
-      p.add(T(torus(0.12, 0.012, 8, 30), 0, SH + 0.2, -0.2, -0.12), FR);
-      p.add(T(torus(0.2, 0.012, 6, 32), 0, SH * 0.4, 0, PI / 2), FR);
-      break;
-    }
-    case 'disc': {
-      legs(0.012, 0.03); seat(0.06, 0.42, 0.42, true);
-      p.add(rod([0, SH - 0.03, -0.18], [0, SH + 0.22, -0.2], 0.012), FR);
-      p.add(T(cyl(0.18, 0.18, 0.03, 40), 0, SH + 0.36, -0.21, PI / 2 - 0.08), SE);
-      break;
-    }
-    case 'sculpt': {
-      p.add(block(0.08, SH - 0.08, 0.44, -0.19, 0, 0.01, 0.02), FR); p.add(block(0.08, SH - 0.08, 0.44, 0.19, 0, 0.01, 0.02), FR);
-      seat(0.12, 0.48, 0.46);
-      p.add(T(box(0.48, 0.48, 0.1, 0.045), 0, SH + 0.24, -0.2, -0.18), SE);
-      break;
-    }
-    default: legs(); seat(); p.add(T(box(0.44, 0.45, 0.06, 0.02), 0, SH + 0.24, -0.2), BK);
-  }
-}
-
-// ---------------------------------------------------------------- sofas, poufs, bars
-function sofaBuild(p, o) {
-  const C = fabric(o.color || 'cream');
-  const legsMat = finish(o.legs || 'gold');
-  const SH = 0.43;
-  const cushionArc = (r, a, depth, y0 = 0.1, n = 4) => {
-    p.add(T(prism(arcShape(r - depth, r, PI - a / 2, PI + a / 2, 48), SH - y0, y0, 0.03), 0, 0, 0), C);
-    for (let i = 0; i < n; i++) { /* seams */ }
-  };
-  const backArc = (r, a, h, thick = 0.2, channels = 0, y0 = 0.1) => {
-    if (!channels) { p.add(prism(arcShape(r, r + thick, PI - a / 2, PI + a / 2, 48), h - y0, y0, 0.05), C); return; }
-    for (let i = 0; i < channels; i++) {
-      const t0 = PI - a / 2 + (a * i) / channels, t1 = t0 + a / channels;
-      p.add(prism(arcShape(r, r + thick, t0 + 0.004, t1 - 0.004, 6), h - y0, y0, 0.045, 12), C);
-    }
-  };
-  const straight = (w, d = 0.85, backH = 0.82, arms = true, channels = 0, legs = true) => {
-    if (legs) for (const [x, z] of [[-w / 2 + 0.1, -d / 2 + 0.1], [w / 2 - 0.1, -d / 2 + 0.1], [-w / 2 + 0.1, d / 2 - 0.1], [w / 2 - 0.1, d / 2 - 0.1]]) p.add(T(cyl(0.02, 0.012, 0.12, 8), x, 0.06, z), legsMat);
-    const y0 = legs ? 0.12 : 0;
-    p.add(block(w, SH - y0 - 0.12, d, 0, y0, 0, 0.04), C);
-    const nSeat = Math.max(1, Math.round(w / 0.7));
-    for (let i = 0; i < nSeat; i++) p.add(block((w - (arms ? 0.36 : 0.04)) / nSeat - 0.01, 0.13, d - 0.25, -w / 2 + (arms ? 0.18 : 0.02) + ((w - (arms ? 0.36 : 0.04)) / nSeat) * (i + 0.5), SH - 0.13, 0.08, 0.05), C);
-    if (channels) for (let i = 0; i < channels; i++) p.add(block(w / channels - 0.01, backH - SH + 0.1, 0.2, -w / 2 + (w / channels) * (i + 0.5), SH - 0.1, -d / 2 + 0.1, 0.06), C);
-    else p.add(block(w, backH - y0, 0.2, 0, y0, -d / 2 + 0.1, 0.06), C);
-    if (arms) for (const s of [-1, 1]) p.add(block(0.18, 0.64 - y0, d, s * (w / 2 - 0.09), y0, 0, 0.07), C);
-  };
-  const armchair = (x, z, ry) => {
-    const g = new Parts(); chairBuild(g, { style: 'barrel', frame: o.legs || 'gold', seat: o.color });
-    for (const part of g.build()) p.add(T(part.geom.clone(), x, 0, z, 0, ry, 0, 1.25), part.mat, part.color);
-  };
-  const coffee = (x, z, base = 'drum', fin = 'white') => { const g = new Parts(); tableBuild(g, { model: 'table', shape: 'oval', w: 1.1, d: 0.6, h: 0.42, base, finish: fin, top: fin === 'gold' ? 'glass' : 'white' }); for (const part of g.build()) p.add(T(part.geom.clone(), x, 0, z), part.mat, part.color); };
-  switch (o.style) {
-    case 'round': {
-      p.add(T(flute(cyl(1.15, 1.1, SH, 64), 18, 0.03), 0, SH / 2, 0), C);
-      p.add(T(flute(cyl(0.45, 0.5, 0.95, 48), 14, 0.05), 0, 0.475, 0), C);
-      break;
-    }
-    case 'pod': {
-      const outer = rrectShape(2.8, 1.5, 0.75), inner = rrectShape(2.4, 1.1, 0.55);
-      const ring = Object.assign(outer, { holes: [inner] });
-      p.add(prism(ring, 0.78, 0, 0.06), C);
-      p.add(prism(rrectShape(2.4, 1.1, 0.55), SH, 0, 0.04), C);
-      for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI; p.add(T(box(0.04, 0.6, 0.06, 0.02), Math.sin(a) * 1.38, 0.42, Math.cos(a) * 0.73, 0, a), C); }
-      break;
-    }
-    case 'curve': case 'longcurve': case 'scallop': {
-      const r = o.style === 'longcurve' ? 3.6 : 1.9, a = o.style === 'longcurve' ? 1.1 : 1.3;
-      // build around centre (0,0,r) so the sofa sits at the origin
-      const zc = r - 0.4;
-      p.add(T(prism(arcShape(r - 0.85, r, PI - a / 2, PI + a / 2, 48), SH - 0.08, 0.08, 0.04), 0, 0, zc), C);
-      const n = o.style === 'scallop' ? 5 : Math.round(r * a / 0.32);
-      for (let i = 0; i < n; i++) {
-        const t0 = PI - a / 2 + (a * i) / n, t1 = t0 + a / n, hh = o.style === 'scallop' ? 0.78 + 0.12 * Math.sin(((i + 0.5) / n) * PI) : 0.8;
-        p.add(T(prism(arcShape(r - 0.22, r, t0 + 0.005, t1 - 0.005, 8), hh - 0.08, 0.08, 0.05, 12), 0, 0, zc), C);
-      }
-      p.add(T(prism(arcShape(r - 0.84, r - 0.01, PI - a / 2, PI + a / 2, 48), 0.08, 0, 0), 0, 0, zc), finish(o.legs === 'gold' ? 'black' : 'black'));
-      break;
-    }
-    case 'channel': straight(2.2, 0.9, 0.85, true, 7); break;
-    case 'classic': straight(2.1, 0.9, 0.85, true, 0); for (const s of [-1, 1]) p.add(T(cyl(0.14, 0.14, 0.9, 20), s * 1.0, 0.62, 0, PI / 2), C); break;
-    case 'modular': for (let i = 0; i < 3; i++) { p.add(block(0.9, SH, 0.95, -0.92 + i * 0.92, 0, 0, 0.12), C); p.add(block(0.9, 0.42, 0.25, -0.92 + i * 0.92, SH, -0.35, 0.1), C); } break;
-    case 'cloud': p.add(block(2.1, SH, 1.0, 0, 0, 0, 0.2), C); p.add(block(2.1, 0.45, 0.32, 0, SH - 0.05, -0.34, 0.16), C); for (const s of [-1, 1]) p.add(block(0.32, 0.3, 1.0, s * 0.89, SH - 0.05, 0, 0.15), C); break;
-    case 'chaise': case 'daybed': {
-      straight(2.0, 0.85, o.style === 'daybed' ? 0.55 : 0.88, o.style !== 'daybed', 0, false);
-      for (const s of [-1, 1]) p.add(T(box(0.06, 0.35, 0.06), s * 0.85, 0.06, 0.3, 0, 0, s * 0.5), finish('gold'));
-      break;
-    }
-    case 'louis': case 'sculpt': {
-      p.add(block(1.9, SH - 0.2, 0.8, 0, 0.2, 0, 0.05), C);
-      p.add(block(1.75, 0.12, 0.62, 0, SH - 0.12, 0.06, 0.05), C);
-      const bs = new THREE.Shape(); bs.moveTo(-0.95, 0); bs.lineTo(0.95, 0); bs.bezierCurveTo(0.95, 0.4, 0.5, 0.65, 0, 0.6); bs.bezierCurveTo(-0.5, 0.65, -0.95, 0.4, -0.95, 0);
-      p.add(T(slab(bs, 0.15, 0.04, 24), 0, SH, -0.33), C);
-      if (o.style === 'louis') { p.add(T(slab(bs, 0.04, 0.01, 24), 0, SH, -0.42, 0, 0, 0, 1.04, 1.05, 1), finish('white')); for (const [x, z] of [[-0.85, 0.32], [0.85, 0.32], [-0.85, -0.32], [0.85, -0.32]]) p.add(T(lathe(PROFILES.turned, 0.04, 0.22, 12), x, 0, z), finish('white')); }
-      else for (const s of [-1, 1]) p.add(block(0.2, 0.55, 0.8, s * 0.88, 0.2, 0, 0.09), C);
-      for (const s of [-1, 1]) p.add(T(cyl(0.12, 0.12, 0.7, 18), s * 0.88, SH + 0.12, 0, PI / 2), C);
-      break;
-    }
-    case 'set': case 'louisset': case 'woodset': case 'rattanset': {
-      if (o.style === 'set') { p.add(block(2.1, SH, 0.9, 0, 0, 0, 0.1), C); channelsBack(p, C, 2.1, 0.9); }
-      else straight(2.0, 0.85, 0.9, true, 0, true);
-      if (o.style === 'woodset' || o.style === 'rattanset') { const W = finish(o.style === 'rattanset' ? 'rattan' : 'oak'); p.add(block(2.1, 0.1, 0.95, 0, 0.08, 0, 0.01), W); for (const s of [-1, 1]) p.add(block(0.08, 0.62, 0.95, s * 1.05, 0.08, 0, 0.01), W); }
-      armchair(-1.75, 1.0, PI / 2.6); armchair(1.75, 1.0, -PI / 2.6);
-      coffee(0, 1.2, o.style === 'louisset' ? 'carved' : o.style === 'set' ? 'drum' : 'slab', o.style === 'woodset' ? 'oak' : o.style === 'rattanset' ? 'rattan' : 'white');
-      break;
-    }
-    default: straight(2.0);
-  }
-}
-function channelsBack(p, C, w, d) { for (let i = 0; i < 8; i++) p.add(block(w / 8 - 0.01, 0.48, 0.22, -w / 2 + (w / 8) * (i + 0.5), 0.4, -d / 2 + 0.11, 0.08), C); for (const s of [-1, 1]) p.add(T(flute(cyl(0.3, 0.3, 0.75, 32), 12, 0.06), s * (w / 2 - 0.1), 0.375, 0), C); }
-
-function poufBuild(p, o) {
-  const C = fabric(o.color || 'cream');
-  switch (o.style) {
-    case 'cube': p.add(block(0.45, 0.45, 0.45, 0, 0, 0, 0.06), C); break;
-    case 'stacked': for (let i = 0; i < 4; i++) p.add(T(torus(0.17, 0.065, 12, 32), 0, 0.065 + i * 0.115, 0, PI / 2), C); p.add(T(cyl(0.2, 0.2, 0.44, 24), 0, 0.22, 0), C); break;
-    case 'tassel': p.add(T(lathe([[0, 0], [1, 0], [1.02, 0.5], [1, 1], [0, 1]], 0.22, 0.42, 32), 0, 0, 0), C); p.add(T(flute(cyl(0.235, 0.24, 0.12, 64), 60, 0.12), 0, 0.06, 0), C); break;
-    case 'goldbase': p.add(T(lathe([[0, 0], [1, 0], [1.03, 0.5], [1, 1], [0, 1]], 0.22, 0.34, 32), 0, 0.12, 0), C); p.add(T(cyl(0.2, 0.22, 0.12, 32), 0, 0.06, 0), finish('gold')); break;
-    case 'chair': { const g = new Parts(); chairBuild(g, { style: 'tub', frame: 'gold', seat: o.color }); for (const x of g.build()) p.add(x.geom, x.mat, x.color); break; }
-    default: p.add(T(lathe([[0, 0], [1, 0], [1.03, 0.1], [1.04, 0.5], [1.03, 0.9], [0.95, 1], [0, 1]], 0.22, 0.44, 36), 0, 0, 0), C);
-  }
-}
-function barBuild(p, o) {
-  const C = finish(o.color || 'white'), H = 1.1;
-  const top = finish(o.color === 'black' ? 'black' : o.color === 'walnut' ? 'walnut' : 'marble');
-  switch (o.style) {
-    case 'curved': {
-      const r = 2.2, a = 1.4, zc = r - 0.3;
-      p.add(T(prism(arcShape(r - 0.6, r, PI - a / 2, PI + a / 2, 48), H - 0.05, 0, 0.01), 0, 0, zc), C);
-      p.add(T(prism(arcShape(r - 0.62, r + 0.05, PI - a / 2 - 0.02, PI + a / 2 + 0.02, 48), 0.05, H - 0.05, 0.01), 0, 0, zc), top);
-      for (let i = 0; i < 9; i++) { const t = PI - a / 2 + a * (i + 0.5) / 9; p.add(T(box(0.04, H - 0.2, 0.03), Math.sin(t) * (r + 0.005), H / 2, Math.cos(t) * (r + 0.005) + zc, 0, t), C); }
-      break;
-    }
-    case 'grid': {
-      p.add(block(2.4, H - 0.05, 0.7, 0, 0, 0, 0.01), finish('glass'));
-      for (let i = 0; i <= 6; i++) { p.add(block(0.05, H - 0.05, 0.72, -1.2 + i * 0.4, 0, 0), C); }
-      for (let j = 0; j <= 3; j++) p.add(block(2.45, 0.05, 0.72, 0, j * (H - 0.1) / 3, 0), C);
-      p.add(block(2.5, 0.05, 0.8, 0, H - 0.05, 0, 0.01), finish('white'));
-      break;
-    }
-    case 'wood': p.add(block(2.2, H - 0.05, 0.7, 0, 0, 0, 0.01), finish('walnut')); for (let i = 0; i < 10; i++) p.add(block(0.2, H - 0.25, 0.02, -0.98 + i * 0.218, 0.1, 0.36), finish('walnut')); p.add(block(2.3, 0.05, 0.8, 0, H - 0.05, 0, 0.01), finish('walnut')); break;
-    default: { // panel
-      p.add(block(3.0, H - 0.05, 0.7, 0, 0, 0, 0.01), C);
-      for (let i = 0; i < 4; i++) p.add(block(0.62, 0.65, 0.02, -1.1 + i * 0.73, 0.2, 0.355, 0.01), C);
-      for (const s of [-1, 1]) p.add(block(0.2, H + 0.05, 0.8, s * 1.5, 0, 0, 0.01), C);
-      p.add(block(3.1, 0.05, 0.8, 0, H - 0.05, 0, 0.01), top);
-    }
-  }
-}
-
-// ---------------------------------------------------------------- table settings
-function chargerBuild(p, o) {
-  const it = byId[o.id] || {}, s = it.opts || {};
-  const R = 0.165;
-  const n = 160, rings = 6, style = s.style || 'rim';
-  const edge = (a) => {
-    switch (style) {
-      case 'scallop': case 'petal': return 1 + 0.04 * Math.cos(a * (style === 'petal' ? 14 : 18));
-      case 'ruffle': case 'flower': return 1 + 0.03 * Math.sin(a * 36);
-      case 'sunburst': case 'swirl': case 'baroque': return 1 + 0.02 * Math.sin(a * 48);
-      default: return 1;
-    }
-  };
-  const relief = (r, a) => {
-    if (r < 0.62) return 0;
-    switch (style) {
-      case 'beaded': return 0.003 * Math.max(0, Math.sin(a * 60)) * Math.sin(Math.min(1, (r - 0.62) / 0.38) * PI);
-      case 'sunburst': return 0.004 * Math.abs(Math.sin(a * 48)) * (r - 0.62);
-      case 'swirl': return 0.004 * Math.abs(Math.sin(a * 24 + r * 12));
-      case 'baroque': case 'lace': return 0.003 * Math.abs(Math.sin(a * 30) * Math.sin(r * 30));
-      default: return 0.006 * Math.sin(((r - 0.62) / 0.38) * PI);
-    }
-  };
-  const pos = [], idx = [];
-  pos.push(0, 0.004, 0);
-  for (let j = 1; j <= rings; j++) {
-    const t = j / rings;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 2 * PI, r = t * R * edge(a);
-      pos.push(Math.sin(a) * r, 0.004 + (t > 0.62 ? (t - 0.62) * 0.025 : 0) + relief(t, a), Math.cos(a) * r);
-    }
-  }
-  for (let i = 0; i < n; i++) idx.push(0, 1 + i, 1 + ((i + 1) % n));
-  for (let j = 1; j < rings; j++) for (let i = 0; i < n; i++) { const a = 1 + (j - 1) * n + i, b = 1 + (j - 1) * n + ((i + 1) % n), c = a + n, d = b + n; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const col = s.color || 'gold';
-  const M = ['gold', 'silver', 'champagne', 'mirror'].includes(col) ? finish(col) : col === 'clear' ? ['glass', null] : col === 'pearl' ? finish('pearl') : col === 'natural' ? finish('rattan') : ['white', 'ivory', 'black'].includes(col) || style === 'china' ? ['ceramic', col === 'black' ? '#151515' : col === 'blue' ? '#e8eef7' : COLORS[col] || '#f6f2ea'] : ['blue', 'navy'].includes(col) && style !== 'china' ? ['ceramic', col === 'navy' ? '#16245c' : '#1f3f9c'] : ['tintglass', COLORS[col] || col];
-  p.add(g, M);
-  if (s.rim) p.add(T(torus(R * 0.98, 0.003, 4, 64), 0, 0.012, 0, PI / 2), finish(s.rim));
-  if (style === 'china') p.add(T(torus(R * 0.8, 0.012, 3, 48), 0, 0.009, 0, PI / 2, 0, 0, 1, 1, 0.2), ['ceramic', '#2f4f8a']);
-  // dinner plate + folded napkin + cutlery
-  p.add(T(lathe([[0, 0], [0.75, 0], [0.82, 0.25], [1, 1], [0.98, 1.1], [0.72, 0.35], [0, 0.35]], 0.135, 0.02, 48), 0, 0.012, 0), ['ceramic', '#fbf9f4']);
-  p.add(T(box(0.11, 0.025, 0.16, 0.01), 0, 0.044, 0, 0, 0.6), ['linen', COLORS[o.napkin] || o.napkin || '#f3efe7']);
-  const cut = finish(o.cutlery || 'gold');
-  p.add(block(0.012, 0.004, 0.2, 0.2, 0.002, 0.0), cut); p.add(block(0.012, 0.004, 0.2, 0.225, 0.002, 0.0), cut);
-  p.add(block(0.014, 0.004, 0.21, -0.2, 0.002, 0.0), cut);
-}
-function glassBuild(p, o) {
-  const it = byId[o.id] || {}, s = it.opts || {};
-  const col = s.color || 'clear';
-  const M = col === 'clear' || col === 'white' ? ['glass', null] : ['tintglass', col === 'amber' ? '#d6a75a' : COLORS[col] || col];
-  const stem = s.style === 'gold' ? finish('gold') : M;
-  const prof = s.style === 'crystal' ? [[0.32, 0], [0.04, 0.03], [0.04, 0.45], [0.5, 0.6], [0.55, 0.8], [0.52, 1]] : [[0.35, 0], [0.05, 0.03], [0.05, 0.42], [0.55, 0.55], [0.62, 0.78], [0.52, 1]];
-  const g = (x, z, sc) => {
-    p.add(T(lathe(prof.slice(0, 3), 0.07, 0.2, 16), x, 0, z, 0, 0, 0, sc), stem);
-    p.add(T(lathe(prof.slice(2), 0.07, 0.2, s.style === 'faceted' || s.style === 'crystal' ? 10 : 20), x, 0, z, 0, 0, 0, sc), M);
-  };
-  g(0, 0, 1); g(0.08, 0.07, 0.85);
-}
-// Flowers: rose heads as little lathe cups, coloured per vertex, merged with leaves.
-function rose(r) {
-  const g = lathe([[0, -0.6], [0.55, -0.45], [0.95, -0.05], [1, 0.35], [0.8, 0.5], [0.45, 0.25], [0.3, 0.45], [0, 0.3]], r, r, 9);
-  return flute(g, 5, 0.15);
-}
-function bouquet(p, set, n, rx, ry, rz, cx, cy, cz, seed, leaves = true, hemisphere = true) {
-  const cols = FLOWER_SETS[set] || FLOWER_SETS.white, R = rng(seed);
-  for (let i = 0; i < n; i++) {
-    let x, y, z;
-    do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1);
-    if (hemisphere) y = Math.abs(y);
-    const len = Math.hypot(x, y, z) || 1;
-    const px = cx + (x / len) * rx * (0.75 + 0.25 * R()), py = cy + (y / len) * ry * (0.75 + 0.25 * R()), pz = cz + (z / len) * rz * (0.75 + 0.25 * R());
-    const size = 0.035 + R() * 0.03;
-    const g = rose(size);
-    const dir = new THREE.Vector3(px - cx, py - cy + ry * 0.2, pz - cz).normalize();
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir));
-    g.translate(px, py, pz);
-    p.add(g, 'flower', null, cols[Math.floor(R() * cols.length)]);
-    if (leaves && i % 3 === 0) {
-      const lf = new THREE.PlaneGeometry(0.05, 0.11, 1, 2);
-      lf.rotateX(-0.9); lf.rotateY(R() * PI * 2); lf.translate(px * 1.02, py - size, pz * 1.02);
-      p.add(lf, 'leaf');
-    }
-  }
-}
 function centerpieceBuild(p, o) {
   const set = o.flower || 'white';
   switch (o.style) {
@@ -1129,6 +800,7 @@ function danceTrussBuild(p, o) {
   }
 }
 function decorBuild(p, o) {
+  if (extraDecor(p, o, { tableBuild, clothBuild, chairBuild, sofaBuild })) return;
   switch (o.model) {
     case 'dancetruss': danceTrussBuild(p, o); break;
     case 'custom': customBuild(p, o); break;
@@ -1262,20 +934,10 @@ function decorBuild(p, o) {
     case 'movinghead': movingHeadBuild(p, o); break;
     case 'uplight': p.add(block(0.22, 0.12, 0.22, 0, 0, 0, 0.02), finish('black')); p.add(T(cyl(0.07, 0.07, 0.01, 20), 0, 0.125, 0), 'led'); break;
     case 'candles': for (let i = 0; i < 7; i++) { const R = rng(i + 3), a = i * 2.3, r = i ? 0.15 + R() * 0.12 : 0, h = 0.15 + R() * 0.45; p.add(T(cyl(0.045, 0.045, h, 20), Math.sin(a) * r, h / 2, Math.cos(a) * r), 'wax'); p.add(T(sphere(0.01, 6, 6), Math.sin(a) * r, h + 0.015, Math.cos(a) * r, 0, 0, 0, 1, 2, 1), 'flame'); } break;
-    case 'tree': if (o.big) { // an olive tree standing through the opening of a ring table
-      p.add(T(lathe([[0, 0], [0.75, 0], [1, 0.85], [1.05, 0.9], [1.05, 1], [0, 1]], 0.26, 0.5, 24), 0, 0, 0), finish('white'));
-      p.add(tube([[0, 0.45, 0], [0.06, 1.0, 0.03], [-0.05, 1.5, 0.0], [0.03, 1.95, 0.04]], 0.055, 16, 8), 'bark');
-      const R = rng(31);
-      for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + R(); p.add(tube([[0.02, 1.8, 0.03], [Math.sin(a) * 0.35, 2.15, Math.cos(a) * 0.35], [Math.sin(a) * 0.75, 2.45 + R() * 0.2, Math.cos(a) * 0.75]], 0.022, 10, 6), 'bark'); }
-      for (let i = 0; i < 64; i++) { const a = R() * 2 * PI, r = Math.sqrt(R()) * 1.05, y = 2.15 + R() * 0.95 - r * 0.25; const g = flat(new THREE.IcosahedronGeometry(0.17 + R() * 0.12, 0)); p.add(T(g, Math.sin(a) * r, y, Math.cos(a) * r, R(), R(), R(), 1, 0.7, 1), 'foliage'); }
+    case 'tree':
+      if (o.big) { pot(p, 0.26, 0.5, finish('white')); oliveTree(p, { y0: 0.42, h: 2.75, spread: 1.0, trunk: 0.055, seed: 31, leaves: 6500 }); } // stands through the opening of a ring table
+      else { pot(p, 0.32, 0.5, 'terracotta'); oliveTree(p, { y0: 0.42, h: 2.05, spread: 0.62, seed: 12, leaves: 4200 }); }
       break;
-    } else {
-      p.add(T(lathe([[0, 0], [0.75, 0], [1, 0.85], [1.05, 0.9], [1.05, 1], [0, 1]], 0.32, 0.55, 28), 0, 0, 0), 'terracotta');
-      p.add(tube([[0, 0.5, 0], [0.05, 1.0, 0.02], [-0.04, 1.4, 0.0], [0.02, 1.7, 0.03]], 0.045, 16, 8), 'bark');
-      const R = rng(12);
-      for (let i = 0; i < 26; i++) { const g = flat(new THREE.IcosahedronGeometry(0.22 + R() * 0.12, 0)); p.add(T(g, (R() - 0.5) * 0.9, 1.6 + R() * 0.8, (R() - 0.5) * 0.9, R(), R(), R()), 'foliage'); }
-      break;
-    }
     case 'easel': {
       const M = finish(o.finish || 'gold');
       p.add(rod([-0.3, 0, 0.15], [0, 1.75, 0], 0.015), M); p.add(rod([0.3, 0, 0.15], [0, 1.75, 0], 0.015), M); p.add(rod([0, 0, -0.35], [0, 1.6, 0], 0.012), M);
@@ -1297,7 +959,7 @@ function decorBuild(p, o) {
     }
     case 'garden': {
       const g = new Parts(); tableBuild(g, { shape: 'round', w: 0.8, h: 0.74, base: 'bistro', finish: o.finish, top: o.finish }); for (const x of g.build()) p.add(x.geom, x.mat, x.color);
-      for (let i = 0; i < 4; i++) { const a = i * PI / 2, c = new Parts(); chairBuild(c, { style: 'fan', frame: o.finish, seat: 'white' }); for (const x of c.build()) p.add(T(x.geom.clone(), Math.sin(a) * 0.7, 0, Math.cos(a) * 0.7, 0, a + PI), x.mat, x.color); }
+      for (let i = 0; i < 4; i++) { const a = i * PI / 2, c = new Parts(); chairBuild(c, { style: 'castiron', frame: o.finish, seat: 'white' }); for (const x of c.build()) p.add(T(x.geom.clone(), Math.sin(a) * 0.7, 0, Math.cos(a) * 0.7, 0, a + PI), x.mat, x.color); }
       break;
     }
     case 'extra': {
@@ -1327,12 +989,14 @@ export const DINING_DEFAULTS = { chair: 'p34-04', cloth: 'none', clothColor: 'iv
 export function defaultSeats(o) {
   const [w, d] = tableSize(o);
   switch (o.shape) {
-    case 'round': return w >= 1.95 ? 12 : w >= 1.65 ? 10 : w >= 1.4 ? 8 : 6;
+    case 'round': return w > 2.3 ? Math.round((PI * (w + 0.35)) / 0.66) : w >= 1.95 ? 12 : w >= 1.65 ? 10 : w >= 1.4 ? 8 : 6;
+    case 'arc': return 2 * Math.floor(arcOf(w, d).a * arcOf(w, d).r / 0.68);
+    case 'vee': return 4 * Math.floor((w - 1) / 0.64) + 2;
     case 'oval': return Math.max(6, 2 * Math.floor((w * 0.9) / 0.62) + 2);
     case 'square': return Math.max(4, 4 * Math.floor(w / 0.68));
     case 'half': return Math.max(3, Math.floor((PI * (w + d) / 4) / 0.62));
     case 'serpentine': return 2 * Math.floor(w / 0.62);
-    case 'console': case 'blob': return 0;
+    case 'console': case 'blob': case 'cloud': case 'beans': case 'pebble': case 'trunk': return 0;
     default: return 2 * Math.floor((w - 0.1) / 0.62) + (d >= 0.9 ? 2 : 0);
   }
 }
@@ -1349,6 +1013,16 @@ export function seatSpots(o, n) {
       const nx = Math.sin(a) / (w / 2), nz = Math.cos(a) / (d / 2); // ellipse normal
       spots.push([x, z, Math.atan2(nx, nz) + PI]);
     }
+    return spots;
+  }
+  if (o.shape === 'arc') {
+    const { r, a, dd } = arcOf(w, d), out = Math.ceil(n / 2);
+    for (let s = 0; s < 2; s++) { const m = s ? n - out : out, R = s ? r - dd / 2 - gap : r + dd / 2 + gap; for (let i = 0; i < m; i++) { const t = (-a / 2 + (a * (i + 0.5)) / m) * (s ? 0.86 : 1); spots.push([Math.sin(t) * R, r - Math.cos(t) * R, s ? -t + PI : -t]); } }
+    return spots;
+  }
+  if (o.shape === 'vee') {
+    const k = w / 2, legs = [[-k - gap, -k, -k - gap, k, PI / 2], [-k + 1, -k - gap, k, -k - gap, 0], [-k + 1 + gap, -k + 1.4, -k + 1 + gap, k, -PI / 2], [-k + 1.4, -k + 1 + gap, k, -k + 1 + gap, PI]], len = legs.map((l) => Math.hypot(l[2] - l[0], l[3] - l[1])), tot = len.reduce((x, y) => x + y);
+    let left = n; legs.forEach((l, i) => { const m = i === 3 ? left : Math.min(left, Math.round((n * len[i]) / tot)); left -= m; for (let j = 0; j < m; j++) { const t = (j + 0.5) / m; spots.push([l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t, l[4]]); } });
     return spots;
   }
   if (o.shape === 'half') {
@@ -1374,6 +1048,11 @@ export function seatSpots(o, n) {
   return spots;
 }
 
+// Only the options that change a piece's shape go into its key, so that all copies share one model.
+const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k] !== undefined) r[k] = o[k]; return r; };
+export const chairOpts = (o, seat) => ({ ...pick(o, ['style', 'frame', 'seat', 'back', 'tip', 'tuft', 'round', 'post', 'pad', 'apron', 'seams']), ...(seat ? { seat } : {}) });
+const sofaOpts = (o) => pick(o, ['style', 'color', 'legs', 'wood', 'pillow', 'w', 'r', 'open', 'plain', 'fringe', 'tuft']);
+
 export function compose(o) {
   const out = []; // {key, m}
   const add = (kind, opts, m = M4()) => out.push({ key: K(kind, opts), m });
@@ -1384,7 +1063,7 @@ export function compose(o) {
       foot = { shape: isRound(o.shape) ? 'round' : 'rect', w, d }; top = h;
       const dressed = o.dining || o.cloth && o.cloth !== 'none';
       const floor = o.cloth === 'floor';
-      const t = { shape: o.shape, base: o.base, finish: o.finish, top: o.top, h: o.h, w: o.w, d: o.d, hole: o.hole };
+      const t = { shape: o.shape, base: o.base, finish: o.finish, top: o.top, h: o.h, w: o.w, d: o.d, hole: o.hole, bw: o.bw, br: o.br, up: o.up, flat: o.flat, open: o.open, metal: o.metal };
       if (floor) t.noBase = true;
       add('table', t);
       if (dressed && o.cloth && o.cloth !== 'none') add('cloth', { shape: o.shape, w, d, h, style: o.cloth, color: o.clothColor || 'ivory' });
@@ -1396,7 +1075,7 @@ export function compose(o) {
         const cOpts = ch ? { ...ch.opts } : { style: 'louis', frame: 'gold', seat: 'white' };
         const yTop = h + (o.cloth && o.cloth !== 'none' ? 0.008 : 0);
         for (const [x, z, a] of spots) {
-          add('chair', { style: cOpts.style, frame: cOpts.frame, seat: o.chairSeat || cOpts.seat, back: cOpts.back, ...(cOpts.model === 'stool' ? { stool: 1 } : {}) }, M4(x, 0, z, a));
+          add('chair', { ...chairOpts(cOpts, o.chairSeat), ...(cOpts.model === 'stool' ? { stool: 1 } : {}) }, M4(x, 0, z, a));
           if (h < 0.9 && o.charger !== 'none') {
             const inward = 0.3 + 0.2; // from chair spot to place setting
             const px = x + Math.sin(a) * inward, pz = z + Math.cos(a) * inward;
@@ -1407,9 +1086,10 @@ export function compose(o) {
         if (o.centerpiece && o.centerpiece !== 'none') {
           const cp = { style: o.centerpiece, flower: o.flower || 'white', stand: o.stand || (o.cutlery === 'silver' ? 'silver' : 'gold') };
           if (o.hole) { // the signature tree in the opening, candles and small flowers round the ring
-            add('decor', { model: 'tree', big: 1 });
-            const rr = o.hole / 2 + 0.17;
-            for (let i = 0; i < 4; i++) { const a = (i + 0.5) * PI / 2; add('centerpiece', i % 2 ? { ...cp, style: 'lamp' } : { ...cp, style: cp.style === 'high' ? 'candles' : cp.style }, M4(Math.sin(a) * rr, yTop, Math.cos(a) * rr, a, 0.62)); }
+            if (o.hole <= 1.1) add('decor', { model: 'tree', big: 1 });
+            else if (o.centre !== 'none') add('decor', { model: 'meadow', w: o.hole - 0.25, h: 1.5, flower: o.flower || 'white' });
+            const rr = o.hole / 2 + 0.17, k = o.hole > 1.1 ? 8 : 4;
+            for (let i = 0; i < k; i++) { const a = (i + 0.5) * 2 * PI / k; add('centerpiece', i % 2 ? { ...cp, style: 'lamp' } : { ...cp, style: cp.style === 'high' ? 'candles' : cp.style }, M4(Math.sin(a) * rr, yTop, Math.cos(a) * rr, a, 0.62)); }
           } else if (isRound(o.shape) && w < 2.6 || o.shape === 'square') add('centerpiece', cp, M4(0, yTop, 0));
           else if (cp.style === 'garland') { // flowers the whole length, with tall arrangements rising out of them
             const L = w - 0.5, k = Math.max(1, Math.round(L / 1.3)), tall = Math.max(1, Math.round(w / 2));
@@ -1421,23 +1101,23 @@ export function compose(o) {
       } else if (o.stools > 0) {
         // a high table that carries its own bar stools (a friends' area, a bar corner)
         const st = (byId[o.stool] && byId[o.stool].opts.model === 'stool' ? byId[o.stool] : byId[STOOL_DEFAULT]).opts;
-        for (const [x, z, a] of seatSpots(o, Math.min(12, Math.round(o.stools)))) add('chair', { style: st.style, frame: st.frame, seat: o.stoolSeat || st.seat, stool: 1 }, M4(x, 0, z, a));
+        for (const [x, z, a] of seatSpots(o, Math.min(12, Math.round(o.stools)))) add('chair', { ...chairOpts(st, o.stoolSeat), stool: 1 }, M4(x, 0, z, a));
         foot = { shape: foot.shape, w: w + 1.1, d: d + 1.1 };
       }
       if (!o.dining && o.centerpiece && o.centerpiece !== 'none') add('centerpiece', { style: o.centerpiece, flower: o.flower || 'white', stand: 'gold' }, M4(0, h, 0, 0, h > 0.9 ? 0.7 : 0.9)); // a lamp, candles or flowers on a coffee or high table
       break;
     }
-    case 'chair': add('chair', { style: o.style, frame: o.frame, seat: o.seat, back: o.back }); foot = { shape: 'rect', w: 0.5, d: 0.5 }; break;
-    case 'stool': add('chair', { style: o.style, frame: o.frame, seat: o.seat, stool: 1 }); foot = { shape: 'round', w: 0.5, d: 0.5 }; break;
+    case 'chair': add('chair', chairOpts(o)); foot = { shape: 'rect', w: 0.55, d: 0.55 }; break;
+    case 'stool': add('chair', { ...chairOpts(o), stool: 1 }); foot = { shape: 'round', w: 0.5, d: 0.5 }; break;
     case 'sofa': {
-      add('sofa', { style: o.style, color: o.color, legs: o.legs });
-      const S = { round: [2.3, 2.3, 'round'], pod: [2.8, 1.5, 'round'], curve: [3.3, 1.5], longcurve: [3.9, 1.4], scallop: [3.3, 1.5], set: [4.4, 2.6], louisset: [4.4, 2.6], woodset: [4.4, 2.6], rattanset: [4.4, 2.6] }[o.style] || [2.2, 1.0];
+      add('sofa', sofaOpts(o));
+      const S = SOFA_FOOT[o.style] || [2.1, 0.95];
       foot = { shape: S[2] || 'rect', w: S[0], d: S[1] };
       if (['set', 'louisset', 'woodset', 'rattanset'].includes(o.style)) foot.cz = 0.7;
       break;
     }
-    case 'pouf': add('pouf', { style: o.style, color: o.color }); foot = { shape: 'round', w: 0.5, d: 0.5 }; break;
-    case 'bar': add('bar', { style: o.style, color: o.color }); foot = { shape: 'rect', w: o.style === 'panel' ? 3.2 : 2.5, d: o.style === 'curved' ? 1.1 : 0.85 }; break;
+    case 'pouf': { add('pouf', { style: o.style, color: o.color, accent: o.accent }); const q = o.style === 'tufted' ? 1.2 : o.style === 'box' ? 0.75 : 0.5; foot = { shape: 'round', w: q, d: q }; break; }
+    case 'bar': { add('bar', { style: o.style, color: o.color, top: o.top, fluted: o.fluted, w: o.w, d: o.d }); const q = BAR_FOOT[o.style] || BAR_FOOT.panel; foot = { shape: q[2] || 'rect', w: o.w || q[0], d: o.d || q[1] }; top = 1.1; break; }
     case 'charger': add('charger', { id: o.id }); foot = { shape: 'round', w: 0.35, d: 0.35 }; break;
     case 'glass': add('glass', { id: o.id }); foot = { shape: 'round', w: 0.2, d: 0.2 }; break;
     case 'kosha': {
@@ -1447,7 +1127,7 @@ export function compose(o) {
       else if (o.backdrop === 'screen') add('decor', { model: 'ledscreen', w: Math.min(w * 0.8, 6), h: 3, mount: 'wall' }, M4(0, h - 0.6, -d / 2 + 0.2));
       else if (o.backdrop !== 'none') add('decor', { model: 'flowerwall', w: Math.min(w * 0.85, 7), h: 3.2, flower: o.flower }, M4(0, h, -d / 2 + 0.2));
       const s = byId[o.sofa || 'p56-01'];
-      if (s) add('sofa', { style: s.opts.style, color: s.opts.color, legs: s.opts.legs }, M4(0, h, -d / 2 + 1.5));
+      if (s) add('sofa', sofaOpts(s.opts), M4(0, h, -d / 2 + 1.5));
       for (const sx of [-1, 1]) add('decor', { model: 'column', h: 1.2, flower: o.flower }, M4(sx * (w / 2 - 0.45), h, d / 2 - 0.45));
       add('centerpiece', { style: 'low', flower: o.flower || 'white', stand: 'gold' }, M4(0, h, -d / 2 + 3.0));
       foot = { shape: 'rect', w, d: d + 0.64 , cz: 0.32 }; top = h;
@@ -1471,7 +1151,7 @@ export function compose(o) {
     case 'sweetheart': {
       add('decor', { model: 'sweetheart', flower: o.flower, cloth: o.clothColor });
       const ch = byId[o.chair || 'p35-03'];
-      for (const x of [-0.4, 0.4]) add('chair', { style: ch.opts.style, frame: ch.opts.frame, seat: ch.opts.seat }, M4(x, 0, -0.65, 0));
+      for (const x of [-0.4, 0.4]) add('chair', chairOpts(ch.opts), M4(x, 0, -0.65, 0));
       foot = { shape: 'rect', w: 1.8, d: 1.6, cz: -0.3 };
       break;
     }
@@ -1491,11 +1171,12 @@ export function compose(o) {
     case 'majlis': add('decor', { model: 'majlis' }); foot = { shape: 'rect', w: 3.0, d: 2.2, cz: 0.3 }; break;
     case 'dancetruss': add('decor', { model: 'dancetruss', w: o.w, d: o.d, h: o.h, finish: o.finish, lights: o.lights, flowers: o.flowers, drape: o.drape, style: o.style, hang: o.hang }); foot = { shape: 'rect', w: (o.w || 9) + 0.7, d: (o.d || 9) + 0.7 }; break;
     case 'custom': add('decor', { model: 'custom', parts: o.parts }); foot = { shape: 'rect', w: Math.max(0.3, o.w || 1), d: Math.max(0.3, o.d || 1) }; top = o.h || 0; break;
+    default: if (DECOR_FOOT[o.model]) { const f = DECOR_FOOT[o.model](o); add('decor', f.key || o); foot = { shape: f.shape || 'rect', w: f.w, d: f.d, ...(f.cz ? { cz: f.cz } : {}) }; top = f.top || 0; }
   }
   return { placements: out, foot, top };
 }
 
 const BUILD = {
-  table: tableBuild, cloth: clothBuild, runner: runnerBuild, chair: chairBuild, sofa: sofaBuild, pouf: poufBuild, bar: barBuild,
+  table: tableBuild, cloth: clothBuild, runner: runnerBuild, chair: chairBuild, sofa: (p, o) => sofaBuild(p, o, tableBuild), pouf: poufBuild, bar: barBuild,
   charger: chargerBuild, glass: glassBuild, centerpiece: centerpieceBuild, decor: decorBuild,
 };

@@ -7,21 +7,33 @@ export const COLORS = {
   black: '#1b1a19', grey: '#8d8b88', charcoal: '#4a4a4c', pink: '#dba3a8', blush: '#e9c4c0', rose: '#c97f88', lilac: '#c4b2d2',
   purple: '#6e4a7e', burgundy: '#6d1b2b', red: '#a8202c', green: '#5d7a3a', olive: '#6b7038', emerald: '#145a43', sage: '#8fa68e',
   teal: '#277d7a', lightblue: '#a8c5d8', blue: '#2f5d9a', navy: '#1e2a52', gold: '#c9a55a', silver: '#c3c6c9', brown: '#6b4a32',
+  dustyrose: '#a8686a', yellow: '#d9a417', orange: '#b8501f', fuchsia: '#b01e74', honey: '#a8702a', lime: '#b4b84a', mint: '#8fb79a', turquoise: '#5fb3a8', cobalt: '#1c2fa8', amber: '#c98a2e', peach: '#e9b89a', bluegrey: '#8ba0b6', fogblue: '#93b4d6', apple: '#5c7a36', offwhite: '#efe9dc', moss: '#4a5f4b', royal: '#17357f', jade: '#4f8766', tan: '#ab8354',
 };
+
+import { CLASS_EVENTS } from './catalog-class.js';
+import { SEBAWI } from './catalog-sebawi.js';
+
+// Who rents each piece out.
+export const SUPPLIERS = [{ id: 'weplan', name: 'We Plan' }, { id: 'class', name: 'Class Events' }, { id: 'sebawi', name: 'Sebawi' }, { id: 'venue', name: 'Decor & venue' }];
 
 export const CATEGORIES = [
   { id: 'dining', name: 'Dining tables', icon: '◯' },
-  { id: 'cocktail', name: 'Cocktail tables', icon: '⌶' },
   { id: 'chairs', name: 'Dining chairs', icon: '⑁' },
+  { id: 'cocktail', name: 'Cocktail tables', icon: '⌶' },
   { id: 'stools', name: 'Stools', icon: '⊥' },
-  { id: 'coffee', name: 'Coffee tables', icon: '▭' },
+  { id: 'coffee', name: 'Coffee & side tables', icon: '▭' },
   { id: 'lounge', name: 'Lounges & kosha sofas', icon: '⌓' },
-  { id: 'pouf', name: 'Poufs', icon: '●' },
-  { id: 'bar', name: 'Bar counters', icon: '▬' },
+  { id: 'pouf', name: 'Poufs & ottomans', icon: '●' },
+  { id: 'bar', name: 'Bars & DJ booths', icon: '▬' },
   { id: 'plates', name: 'Show plates', icon: '◎', dressing: 'charger' },
   { id: 'glass', name: 'Glassware', icon: '♈', dressing: 'glass' },
-  { id: 'extras', name: 'Heaters & extras', icon: '✦' },
-  { id: 'decor', name: 'Stage, dance floor & decor', icon: '❀' },
+  { id: 'decor', name: 'Stage & dance floor', icon: '◇' },
+  { id: 'flowers', name: 'Flowers, candles & signs', icon: '❀' },
+  { id: 'draping', name: 'Draping & ceiling', icon: '≋' },
+  { id: 'light', name: 'Light, sound & screens', icon: '✺' },
+  { id: 'stations', name: 'Cake, food & drinks', icon: '♨' },
+  { id: 'service', name: 'Buffet & tableware', icon: '⌒' },
+  { id: 'extras', name: 'Guests, kids & service', icon: '✦' },
 ];
 
 // Defaults per catalog page, then one entry per photo on that page (in reading order).
@@ -122,17 +134,19 @@ const SHAPE = { round: 'round', oval: 'oval', rect: 'rectangle', long: 'long imp
 const BASE = { baluster: 'baluster', turned: 'turned-leg', block: 'block', drum: 'drum', fluted: 'fluted', flutedblock: 'fluted', cone: 'hourglass', cage: 'wire', lattice: 'lattice', bowtie: 'bow-tie', faceted: 'faceted', vase: 'vase', xleg: 'X-leg', scroll: 'scroll-leg', ribbon: 'ribbon', carved: 'carved', slab: 'wooden', legs: 'slim-leg', mirrorbox: 'mirror', twist: 'twist', frame: 'frame', rings: 'ring', stack: 'stacked stone', bistro: 'bistro', vleg: 'V-leg', pole: 'pole', rattan: 'rattan', barrel: 'barrel', crate: 'crate', ring: 'ring', bowl: 'wire bowl' };
 const CHAIR = { tufted: 'Tufted', channel: 'Channel-back', keyhole: 'Keyhole', tub: 'Tub', louis: 'Louis', crossback: 'Cross-back', barrel: 'Barrel armchair', open: 'Open-back', sculpt: 'Sculpted', cane: 'Cane-back', stoolback: 'Low-back', medallion: 'Medallion', chiavari: 'Chiavari', scoop: 'Scoop', bentwood: 'Bentwood', shell: 'Shell', disc: 'Disc-back', fan: 'Fan-back', rattan: 'Rattan', ghostarm: 'Ghost armchair', ladder: 'Ladder-back', spindle: 'Spindle' };
 const SOFA = { round: 'Round banquette', pod: 'Oval pod banquette', curve: 'Curved sofa', longcurve: 'Long curved sofa', channel: 'Channel sofa', classic: 'Classic sofa', modular: 'Modular sofa', set: 'Lounge set', louisset: 'Louis lounge set', rattanset: 'Rattan lounge set', woodset: 'Wood-frame lounge set', chaise: 'Tufted chaise', daybed: 'Daybed', sculpt: 'Sculpted loveseat', louis: 'Carved loveseat', cloud: 'Cloud sofa', scallop: 'Scallop loveseat' };
+Object.assign(SHAPE, { stadium: 'capsule', arc: 'arc', vee: 'L-shaped', cloud: 'cloud', beans: 'bean', pebble: 'pebble', trunk: 'live-edge' });
+Object.assign(CHAIR, { wishbone: 'Wishbone', caneback: 'Cane-back', canetub: 'Cane tub', ladder: 'Ladder-back', flare: 'Curved-back', chorn: 'Horn-back', cage: 'Wire', fat: 'Rounded', baroque: 'Carved ghost', spindle: 'Spindle-back', pipe: 'Pipe-back', ghostarm: 'Ghost arm' });
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
-const colorName = (c) => ({ goldclear: 'gold ghost', smoke: 'smoked', clear: 'clear', pewter: 'pewter', stone: 'stone', walnut: 'walnut', oak: 'oak', copper: 'copper & white', mirror: 'mirror', natural: 'natural', stripe: 'striped', rattan: 'rattan' }[c] || c);
+const colorName = (c) => ({ goldclear: 'gold ghost', smoke: 'smoked', clear: 'clear', pewter: 'pewter', stone: 'stone', walnut: 'walnut', oak: 'oak', copper: 'copper & white', mirror: 'mirror', goldmirror: 'gold mirror', natural: 'natural', stripe: 'striped', rattan: 'rattan' }[c] || c);
 
 function nameFor(cat, o) {
   if (o.name && cat !== 'dining' && cat !== 'lounge') return o.name;
   switch (o.model) {
-    case 'table': return `${cap(SHAPE[o.shape] || o.shape)} ${BASE[o.base] || o.base} ${cat === 'cocktail' ? 'cocktail table' : cat === 'coffee' ? 'coffee table' : 'table'} · ${colorName(o.finish)}`;
+    case 'table': if (o.name && o.h) return o.name; return `${cap(SHAPE[o.shape] || o.shape)} ${BASE[o.base] || o.base} ${cat === 'cocktail' ? 'cocktail table' : cat === 'coffee' ? 'coffee table' : 'table'} · ${colorName(o.finish)}`;
     case 'chair': return `${CHAIR[o.style] || cap(o.style)} chair · ${o.seat === o.frame ? colorName(o.seat) : `${colorName(o.seat)} / ${colorName(o.frame)}`}`;
     case 'stool': return `${CHAIR[o.style] || cap(o.style)} bar stool · ${colorName(o.seat)} / ${colorName(o.frame)}`;
     case 'sofa': return `${o.name && o.name !== 'Vintage lounge' ? o.name + ' · ' : ''}${SOFA[o.style] || cap(o.style)} · ${colorName(o.color)}`;
-    case 'pouf': return `${{ chair: 'Slipper chair', round: 'Round pouf', cube: 'Cube pouf', stacked: 'Ribbed pouf', goldbase: 'Pouf on gold base', tassel: 'Tassel pouf' }[o.style]} · ${colorName(o.color)}`;
+    case 'pouf': return `${{ chair: 'Slipper chair', round: 'Round pouf', cube: 'Cube pouf', stacked: 'Ribbed pouf', goldbase: 'Pouf on gold base', tassel: 'Tassel pouf', fluted: 'Channelled pouf' }[o.style]} · ${colorName(o.color)}`;
     case 'bar': return `${{ grid: 'Glass-grid bar', curved: 'Curved bar', wood: 'Wooden bar', panel: 'Panelled bar' }[o.style]} · ${colorName(o.color)}`;
     case 'charger': return `${cap(o.style === 'china' ? 'china-pattern' : o.style)} show plate · ${colorName(o.color)}${o.rim ? ` with ${o.rim} rim` : ''}`;
     case 'glass': return `${{ goblet: 'Goblet', gold: 'Gold-stem glass', faceted: 'Faceted goblet', vintage: 'Pressed vintage goblet', crystal: 'Cut-crystal glass' }[o.style]} · ${colorName(o.color)}`;
@@ -145,16 +159,26 @@ function nameFor(cat, o) {
 }
 
 export const ITEMS = [];
-for (const [page, [cat, defs, list]] of Object.entries(PAGES)) {
-  const base = parse(defs);
-  list.forEach((spec, i) => {
-    if (spec === null) return; // photos we do not offer indoors (toilets, tent)
-    const o = { ...base, ...parse(spec) };
-    const photo = `p${String(page).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}.jpg`;
-    const id = photo.replace('.jpg', '');
-    const { name, ...opts } = o;
-    ITEMS.push({ id, cat, page: +page, photo, name: nameFor(cat, o), opts });
-  });
+const addPages = (pages, prefix, supplier, ext) => {
+  for (const [page, [cat, defs, list]] of Object.entries(pages)) {
+    const base = parse(defs);
+    list.forEach((spec, i) => {
+      if (spec === null) return; // photos we do not offer indoors (toilets, tent)
+      const { name, ...o } = { ...base, ...parse(spec) };
+      const id = `${prefix}${String(page).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      ITEMS.push({ id, cat, supplier, page: +page, photo: `${id}.${ext}`, name: nameFor(cat, name ? { ...o, name } : o), opts: o });
+    });
+  }
+};
+addPages(PAGES, 'p', 'weplan', 'jpg');
+addPages(Object.fromEntries(Object.entries(SEBAWI).map(([p, l]) => [p, [PAGES[p][0], PAGES[p][1], l || PAGES[p][2]]])), 's', 'sebawi', 'webp');
+{ // Class Events: every product has its own number, name and stock
+  let cat = '', base = {};
+  for (const line of CLASS_EVENTS.trim().split('\n')) {
+    if (line[0] === '@') { const i = line.indexOf(' '); cat = line.slice(1, i < 0 ? undefined : i); base = i < 0 ? {} : parse(line.slice(i)); if (cat === 'buffet') cat = 'service'; if (cat === 'cakes') cat = 'stations'; continue; }
+    const [no, name, qty, spec] = line.split('|'), id = 'c' + no.padStart(3, '0');
+    ITEMS.push({ id, cat, supplier: 'class', no: +no, stock: +qty || null, page: null, photo: id + '.webp', name, opts: { ...base, ...parse(spec) } });
+  }
 }
 
 // Venue pieces that are not in the We Plan catalog but every wedding layout needs.
@@ -165,47 +189,100 @@ export const DECOR = [
   { id: 'd-dancetrusslight', name: 'Dance-floor truss with hanging flower strands (light version)', opts: { model: 'dancetruss', w: 9, d: 9, h: 4.4, finish: 'silver', lights: 'few', flowers: 'bluewhite', style: 'strands', hang: 2, drape: 'white', beam: '#ffe2b0' } },
   { id: 'd-runway', name: 'Zaffeh runway (raised aisle)', opts: { model: 'runway', w: 2.4, d: 12, h: 0.3, style: 'mirror' } },
   { id: 'd-stage', name: 'Stage riser', opts: { model: 'riser', w: 6, d: 3, h: 0.6, style: 'carpet' } },
-  { id: 'd-arch', name: 'Flower arch', opts: { model: 'arch', w: 3.2, h: 3.2, flower: 'white' } },
-  { id: 'd-column', name: 'Flower column', opts: { model: 'column', h: 1.4, flower: 'white' } },
-  { id: 'd-flowerwall', name: 'Flower wall', opts: { model: 'flowerwall', w: 4, h: 3, flower: 'blush' } },
-  { id: 'd-drape', name: 'Wall drape (blue satin)', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', fabric: 'satin', style: 'swag' } },
-  { id: 'd-drapetie', name: 'Stage backdrop drape (tied back)', opts: { model: 'drape', w: 8, h: 5.2, color: 'navy', fabric: 'velvet', style: 'tieback', lights: 'on' } },
-  { id: 'd-drapelights', name: 'Sheer drape with fairy lights', opts: { model: 'drape', w: 6, h: 5.2, color: 'lightblue', fabric: 'chiffon', style: 'straight', lights: 'on' } },
-  { id: 'd-drapeaustrian', name: 'Austrian festoon drape', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', fabric: 'satin', style: 'austrian' } },
-  { id: 'd-drapecross', name: 'Criss-cross drape (navy & white sheer)', opts: { model: 'drape', w: 6, h: 5.2, color: 'navy', color2: 'white', fabric: 'velvet', style: 'crisscross' } },
-  { id: 'd-drapelayer', name: 'Layered drape (blue & sheer)', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', color2: 'white', fabric: 'satin', style: 'layered', lights: 'on' } },
-  { id: 'd-drapefall', name: 'Waterfall drape (navy & champagne)', opts: { model: 'drape', w: 6, h: 5.2, color: 'navy', color2: 'champagne', fabric: 'velvet', style: 'waterfall' } },
-  { id: 'd-drapecurve', name: 'Curved backdrop drape', opts: { model: 'drape', w: 7, h: 4.6, color: 'navy', fabric: 'velvet', style: 'curved', arc: 140, lights: 'on' } },
-  { id: 'd-drapedoor', name: 'Entrance drape (tied back)', opts: { model: 'drape', w: 3.2, h: 3.8, color: 'white', color2: 'white', fabric: 'satin', style: 'tieback' } },
-  { id: 'd-drapecol', name: 'Draped fabric column', opts: { model: 'drapecol', h: 3, color: 'navy', color2: 'white', fabric: 'satin', sash: 'spiral', flower: 'white' } },
-  { id: 'd-ceildrape', name: 'Ceiling drape swags', opts: { model: 'ceildrape', w: 14, d: 9, h: 5.4, color: 'blue', fabric: 'chiffon', style: 'swags', lights: 'on' } },
-  { id: 'd-canopy', name: 'Ceiling drape starburst (tent)', opts: { model: 'ceildrape', w: 10, d: 10, h: 5.4, color: 'navy', fabric: 'chiffon', style: 'canopy', lights: 'on' } },
-  { id: 'd-ceilbillow', name: 'Ceiling drape clouds', opts: { model: 'ceildrape', w: 12, d: 9, h: 5.4, color: 'white', fabric: 'chiffon', style: 'billow', lights: 'on' } },
-  { id: 'd-ceilwaves', name: 'Ceiling drape waves', opts: { model: 'ceildrape', w: 12, d: 10, h: 5.4, color: 'lightblue', fabric: 'chiffon', style: 'waves', lights: 'on' } },
-  { id: 'd-ceilborder', name: 'Ceiling border swags', opts: { model: 'ceildrape', w: 12, d: 18, h: 5.6, color: 'navy', fabric: 'satin', style: 'border', lights: 'on' } },
-  { id: 'd-cake', name: 'Wedding cake table', opts: { model: 'cake', tiers: 5 } },
+  { id: 'd-arch', cat: 'flowers', name: 'Flower arch', opts: { model: 'arch', w: 3.2, h: 3.2, flower: 'white' } },
+  { id: 'd-column', cat: 'flowers', name: 'Flower column', opts: { model: 'column', h: 1.4, flower: 'white' } },
+  { id: 'd-flowerwall', cat: 'flowers', name: 'Flower wall', opts: { model: 'flowerwall', w: 4, h: 3, flower: 'blush' } },
+  { id: 'd-drape', cat: 'draping', name: 'Wall drape (blue satin)', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', fabric: 'satin', style: 'swag' } },
+  { id: 'd-drapetie', cat: 'draping', name: 'Stage backdrop drape (tied back)', opts: { model: 'drape', w: 8, h: 5.2, color: 'navy', fabric: 'velvet', style: 'tieback', lights: 'on' } },
+  { id: 'd-drapelights', cat: 'draping', name: 'Sheer drape with fairy lights', opts: { model: 'drape', w: 6, h: 5.2, color: 'lightblue', fabric: 'chiffon', style: 'straight', lights: 'on' } },
+  { id: 'd-drapeaustrian', cat: 'draping', name: 'Austrian festoon drape', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', fabric: 'satin', style: 'austrian' } },
+  { id: 'd-drapecross', cat: 'draping', name: 'Criss-cross drape (navy & white sheer)', opts: { model: 'drape', w: 6, h: 5.2, color: 'navy', color2: 'white', fabric: 'velvet', style: 'crisscross' } },
+  { id: 'd-drapelayer', cat: 'draping', name: 'Layered drape (blue & sheer)', opts: { model: 'drape', w: 6, h: 5.2, color: 'blue', color2: 'white', fabric: 'satin', style: 'layered', lights: 'on' } },
+  { id: 'd-drapefall', cat: 'draping', name: 'Waterfall drape (navy & champagne)', opts: { model: 'drape', w: 6, h: 5.2, color: 'navy', color2: 'champagne', fabric: 'velvet', style: 'waterfall' } },
+  { id: 'd-drapecurve', cat: 'draping', name: 'Curved backdrop drape', opts: { model: 'drape', w: 7, h: 4.6, color: 'navy', fabric: 'velvet', style: 'curved', arc: 140, lights: 'on' } },
+  { id: 'd-drapedoor', cat: 'draping', name: 'Entrance drape (tied back)', opts: { model: 'drape', w: 3.2, h: 3.8, color: 'white', color2: 'white', fabric: 'satin', style: 'tieback' } },
+  { id: 'd-drapecol', cat: 'draping', name: 'Draped fabric column', opts: { model: 'drapecol', h: 3, color: 'navy', color2: 'white', fabric: 'satin', sash: 'spiral', flower: 'white' } },
+  { id: 'd-ceildrape', cat: 'draping', name: 'Ceiling drape swags', opts: { model: 'ceildrape', w: 14, d: 9, h: 5.4, color: 'blue', fabric: 'chiffon', style: 'swags', lights: 'on' } },
+  { id: 'd-canopy', cat: 'draping', name: 'Ceiling drape starburst (tent)', opts: { model: 'ceildrape', w: 10, d: 10, h: 5.4, color: 'navy', fabric: 'chiffon', style: 'canopy', lights: 'on' } },
+  { id: 'd-ceilbillow', cat: 'draping', name: 'Ceiling drape clouds', opts: { model: 'ceildrape', w: 12, d: 9, h: 5.4, color: 'white', fabric: 'chiffon', style: 'billow', lights: 'on' } },
+  { id: 'd-ceilwaves', cat: 'draping', name: 'Ceiling drape waves', opts: { model: 'ceildrape', w: 12, d: 10, h: 5.4, color: 'lightblue', fabric: 'chiffon', style: 'waves', lights: 'on' } },
+  { id: 'd-ceilborder', cat: 'draping', name: 'Ceiling border swags', opts: { model: 'ceildrape', w: 12, d: 18, h: 5.6, color: 'navy', fabric: 'satin', style: 'border', lights: 'on' } },
+  { id: 'd-cake', cat: 'stations', name: 'Wedding cake table', opts: { model: 'cake', tiers: 5 } },
   { id: 'd-sweetheart', name: 'Sweetheart table', opts: { model: 'sweetheart' } },
-  { id: 'd-buffet', name: 'Buffet station', opts: { model: 'buffet', w: 6 } },
+  { id: 'd-buffet', cat: 'stations', name: 'Buffet station', opts: { model: 'buffet', w: 6 } },
   { id: 'd-dj', name: 'DJ booth', opts: { model: 'dj' } },
-  { id: 'd-screen', name: 'LED screen', opts: { model: 'ledscreen', w: 5, h: 3, lift: 0.6, mount: 'stand' } },
-  { id: 'd-screentruss', name: 'LED screen on truss (goal-post)', opts: { model: 'ledscreen', w: 8, h: 4, lift: 1.0, mount: 'truss' } },
-  { id: 'd-screenhang', name: 'LED screen hung from the ceiling', opts: { model: 'ledscreen', w: 4, h: 2.5, lift: 2.2, mount: 'hang' } },
-  { id: 'd-candlewall', name: 'Candle shelf backdrop (black frame)', opts: { model: 'candlewall', w: 2.4, h: 4, flower: 'bluewhite' } },
-  { id: 'd-ledleaf', name: 'LED panel with blue leaf artwork', opts: { model: 'ledscreen', w: 2, h: 4, lift: 0, mount: 'wall', art: 'leaves', text: '' } },
-  { id: 'd-speaker', name: 'Speaker on stand', opts: { model: 'speaker' } },
-  { id: 'd-pa', name: 'Main speaker stack (line array on subwoofers)', opts: { model: 'speaker', type: 'array' } },
-  { id: 'd-colspeaker', name: 'Column speaker (fills the sides and back)', opts: { model: 'speaker', type: 'column' } },
-  { id: 'd-movinghead', name: 'Moving-head light on truss totem', opts: { model: 'movinghead', h: 2, tilt: 40, finish: 'silver', beam: '#ffe2b0' } },
-  { id: 'd-uplight', name: 'Uplight', opts: { model: 'uplight', color: '#ffb36b' } },
-  { id: 'd-candles', name: 'Candle cluster (floor)', opts: { model: 'candles' } },
-  { id: 'd-tree', name: 'Olive tree in pot', opts: { model: 'tree' } },
-  { id: 'd-easel', name: 'Welcome sign on easel', opts: { model: 'easel', text: 'Yazan & Jude' } },
-  { id: 'd-photobooth', name: 'Photo-booth backdrop', opts: { model: 'flowerwall', w: 3, h: 2.6, flower: 'pink' } },
-  { id: 'd-gift', name: 'Gift / guest-book table', opts: { model: 'table', shape: 'rect', base: 'block', finish: 'white', top: 'white', w: 1.8, d: 0.6, cloth: 'floor', clothColor: 'ivory' } },
+  { id: 'd-screen', cat: 'light', name: 'LED screen', opts: { model: 'ledscreen', w: 5, h: 3, lift: 0.6, mount: 'stand' } },
+  { id: 'd-screentruss', cat: 'light', name: 'LED screen on truss (goal-post)', opts: { model: 'ledscreen', w: 8, h: 4, lift: 1.0, mount: 'truss' } },
+  { id: 'd-screenhang', cat: 'light', name: 'LED screen hung from the ceiling', opts: { model: 'ledscreen', w: 4, h: 2.5, lift: 2.2, mount: 'hang' } },
+  { id: 'd-candlewall', cat: 'flowers', name: 'Candle shelf backdrop (black frame)', opts: { model: 'candlewall', w: 2.4, h: 4, flower: 'bluewhite' } },
+  { id: 'd-ledleaf', cat: 'light', name: 'LED panel with blue leaf artwork', opts: { model: 'ledscreen', w: 2, h: 4, lift: 0, mount: 'wall', art: 'leaves', text: '' } },
+  { id: 'd-speaker', cat: 'light', name: 'Speaker on stand', opts: { model: 'speaker' } },
+  { id: 'd-pa', cat: 'light', name: 'Main speaker stack (line array on subwoofers)', opts: { model: 'speaker', type: 'array' } },
+  { id: 'd-colspeaker', cat: 'light', name: 'Column speaker (fills the sides and back)', opts: { model: 'speaker', type: 'column' } },
+  { id: 'd-movinghead', cat: 'light', name: 'Moving-head light on truss totem', opts: { model: 'movinghead', h: 2, tilt: 40, finish: 'silver', beam: '#ffe2b0' } },
+  { id: 'd-uplight', cat: 'light', name: 'Uplight', opts: { model: 'uplight', color: '#ffb36b' } },
+  { id: 'd-candles', cat: 'flowers', name: 'Candle cluster (floor)', opts: { model: 'candles' } },
+  { id: 'd-tree', cat: 'flowers', name: 'Olive tree in pot', opts: { model: 'tree' } },
+  { id: 'd-easel', cat: 'flowers', name: 'Welcome sign on easel', opts: { model: 'easel', text: 'Yazan & Jude' } },
+  { id: 'd-photobooth', cat: 'extras', name: 'Photo wall', opts: { model: 'flowerwall', w: 3, h: 2.6, flower: 'pink' } },
+  { id: 'd-gift', cat: 'extras', name: 'Gift / guest-book table', opts: { model: 'table', shape: 'rect', base: 'block', finish: 'white', top: 'white', w: 1.8, d: 0.6, cloth: 'floor', clothColor: 'ivory' } },
+  { id: 'd-aisleflowers', cat: 'flowers', ext: 'webp', name: 'Aisle flowers (grounded)', opts: { model: 'aisleflowers', d: 1.2, flower: 'white' } },
+  { id: 'd-meadow', cat: 'flowers', ext: 'webp', name: 'Growing flower meadow', opts: { model: 'meadow', w: 1.2, h: 1.4, flower: 'blush' } },
+  { id: 'd-moon', cat: 'flowers', ext: 'webp', name: 'Moon arch with flowers', opts: { model: 'moon', w: 2.6, flower: 'white', finish: 'gold' } },
+  { id: 'd-gate', cat: 'flowers', ext: 'webp', name: 'Flower gate (bride’s entrance)', opts: { model: 'gate', w: 3, h: 3.8, flower: 'white' } },
+  { id: 'd-hedge', cat: 'flowers', ext: 'webp', name: 'Green hedge with roses', opts: { model: 'hedge', w: 2, h: 1.2, flower: 'white' } },
+  { id: 'd-palms', cat: 'flowers', ext: 'webp', name: 'Palm in white pot', opts: { model: 'palms' } },
+  { id: 'd-petals', cat: 'flowers', ext: 'webp', name: 'Scattered petals', opts: { model: 'petals', w: 3, d: 3, flower: 'blush' } },
+  { id: 'd-candelabra', cat: 'flowers', ext: 'webp', name: 'Floor candelabra with flowers', opts: { model: 'candelabra', h: 1.5, finish: 'gold', flower: 'white' } },
+  { id: 'd-lanterns', cat: 'flowers', ext: 'webp', name: 'Lanterns with candles', opts: { model: 'lanterns', finish: 'gold', flower: 'white' } },
+  { id: 'd-fountain', cat: 'flowers', ext: 'webp', name: 'Water fountain with flowers', opts: { model: 'fountain', w: 2.4, finish: 'marble', flower: 'white' } },
+  { id: 'd-balloons', cat: 'flowers', ext: 'webp', name: 'Balloon garland arch', opts: { model: 'balloons', w: 3.4, h: 2.8, color: 'white', flower: 'none' } },
+  { id: 'd-swing', cat: 'flowers', ext: 'webp', name: 'Flower swing', opts: { model: 'swing', finish: 'gold', flower: 'white' } },
+  { id: 'd-seatchart', cat: 'flowers', ext: 'webp', name: 'Seating chart board', opts: { model: 'seatchart', text: 'Find your seat', finish: 'gold', flower: 'white' } },
+  { id: 'd-mirrorsign', cat: 'flowers', ext: 'webp', name: 'Mirror welcome sign', opts: { model: 'mirrorsign', text: 'Yazan & Jude', finish: 'gold', flower: 'white' } },
+  { id: 'd-letters', cat: 'flowers', ext: 'webp', name: 'Light-up letters', opts: { model: 'letters', text: 'LOVE', h: 1.2, finish: 'white' } },
+  { id: 'd-neon', cat: 'flowers', ext: 'webp', name: 'Neon sign', opts: { model: 'neon', text: 'Yazan & Jude', w: 2, lift: 1.5 } },
+  { id: 'd-flowercloud', cat: 'draping', ext: 'webp', name: 'Hanging flower cloud', opts: { model: 'flowercloud', w: 3, d: 2, drop: 1.2, flower: 'white' } },
+  { id: 'd-hoop', cat: 'draping', ext: 'webp', name: 'Hanging flower hoop', opts: { model: 'hoop', w: 2, drop: 1.6, flower: 'white', finish: 'gold', lights: 'on' } },
+  { id: 'd-greenery', cat: 'draping', ext: 'webp', name: 'Hanging greenery', opts: { model: 'greenery', w: 4, d: 1, drop: 0.7, flower: 'white' } },
+  { id: 'd-chandelier', cat: 'draping', ext: 'webp', name: 'Crystal chandelier', opts: { model: 'chandelier', w: 1.6, drop: 1.7, style: 'crystal', finish: 'gold' } },
+  { id: 'd-flowerlier', cat: 'draping', ext: 'webp', name: 'Flower chandelier', opts: { model: 'chandelier', w: 1.8, drop: 1.7, style: 'flowers', finish: 'gold', flower: 'white' } },
+  { id: 'd-lanternsky', cat: 'draping', ext: 'webp', name: 'Paper-lantern sky', opts: { model: 'lanternsky', w: 6, d: 6 } },
+  { id: 'd-fairycurtain', cat: 'draping', ext: 'webp', name: 'Fairy-light curtain', opts: { model: 'fairycurtain', w: 4, h: 4 } },
+  { id: 'd-coldspark', cat: 'light', ext: 'webp', name: 'Cold-spark machine', opts: { model: 'coldspark', h: 2.6 } },
+  { id: 'd-lowfog', cat: 'light', ext: 'webp', name: 'Low fog (dancing on clouds)', opts: { model: 'lowfog', w: 6, d: 6 } },
+  { id: 'd-bubbles', cat: 'light', ext: 'webp', name: 'Bubble machine', opts: { model: 'bubbles' } },
+  { id: 'd-mirrorball', cat: 'light', ext: 'webp', name: 'Mirror ball', opts: { model: 'mirrorball', w: 0.8, drop: 1.2 } },
+  { id: 'd-parlight', cat: 'light', ext: 'webp', name: 'LED par light', opts: { model: 'parlight', color: 'champagne' } },
+  { id: 'd-followspot', cat: 'light', ext: 'webp', name: 'Follow spot', opts: { model: 'followspot' } },
+  { id: 'd-micstand', cat: 'light', ext: 'webp', name: 'Microphone on stand', opts: { model: 'micstand' } },
+  { id: 'd-band', cat: 'light', ext: 'webp', name: 'Live band set-up', opts: { model: 'band', w: 5, d: 3 } },
+  { id: 'd-piano', cat: 'light', ext: 'webp', name: 'Grand piano', opts: { model: 'piano', finish: 'black' } },
+  { id: 'd-harp', cat: 'light', ext: 'webp', name: 'Harp', opts: { model: 'harp' } },
+  { id: 'd-lectern', cat: 'light', ext: 'webp', name: 'Speech lectern with flowers', opts: { model: 'lectern', finish: 'white', flower: 'white' } },
+  { id: 'd-camera', cat: 'light', ext: 'webp', name: 'Camera on tripod', opts: { model: 'camera' } },
+  { id: 'd-jib', cat: 'light', ext: 'webp', name: 'Camera crane', opts: { model: 'jib' } },
+  { id: 'd-carpet', cat: 'decor', ext: 'webp', name: 'Aisle carpet', opts: { model: 'carpet', w: 1.5, d: 10, color: 'ivory', petals: 'off', flower: 'blush' } },
+  { id: 'd-throne', cat: 'decor', ext: 'webp', name: 'Pair of throne chairs', opts: { model: 'throne', finish: 'gold', color: 'white' } },
+  { id: 'd-dessert', cat: 'stations', ext: 'webp', name: 'Dessert & sweets table', opts: { model: 'dessert', w: 3, finish: 'gold', flower: 'white' } },
+  { id: 'd-chocolate', cat: 'stations', ext: 'webp', name: 'Chocolate fountain', opts: { model: 'chocolate' } },
+  { id: 'd-champagne', cat: 'stations', ext: 'webp', name: 'Glass tower', opts: { model: 'champagne', flower: 'white' } },
+  { id: 'd-coffee', cat: 'stations', ext: 'webp', name: 'Arabic coffee station', opts: { model: 'coffee' } },
+  { id: 'd-juice', cat: 'stations', ext: 'webp', name: 'Juice bar', opts: { model: 'juice', w: 2.4, finish: 'gold' } },
+  { id: 'd-fruit', cat: 'stations', ext: 'webp', name: 'Fruit display', opts: { model: 'fruit', finish: 'gold' } },
+  { id: 'd-icesculpt', cat: 'stations', ext: 'webp', name: 'Ice sculpture', opts: { model: 'icesculpt', flower: 'white' } },
+  { id: 'd-foodstation', cat: 'stations', ext: 'webp', name: 'Live cooking station', opts: { model: 'foodstation', w: 3.2, finish: 'walnut', text: 'Chef’s table' } },
+  { id: 'd-kids', cat: 'extras', ext: 'webp', name: 'Kids’ table & drawing corner', opts: { model: 'kids' } },
+  { id: 'd-highchair', cat: 'extras', ext: 'webp', name: 'Baby high chair', opts: { model: 'highchair' } },
+  { id: 'd-giftbox', cat: 'extras', ext: 'webp', name: 'Envelope & gift box table', opts: { model: 'giftbox', finish: 'gold', flower: 'white' } },
+  { id: 'd-stanchions', cat: 'extras', ext: 'webp', name: 'Rope barriers', opts: { model: 'stanchions', w: 3, finish: 'gold', color: 'burgundy' } },
+  { id: 'd-coatrack', cat: 'extras', ext: 'webp', name: 'Coat rack', opts: { model: 'coatrack', finish: 'gold' } },
+  { id: 'd-booth', cat: 'extras', ext: 'webp', name: 'Photo booth with camera', opts: { model: 'photobooth', color: 'ivory', flower: 'white' } },
+  { id: 'd-extinguisher', cat: 'extras', ext: 'webp', name: 'Fire extinguisher', opts: { model: 'extinguisher' } },
 ];
 // Pieces from the planner's proposal that the We Plan catalog does not carry.
-ITEMS.push({ id: 'x-donut', cat: 'dining', page: null, photo: 'piece-donut.jpg', name: 'Donut table with olive tree · white', opts: { model: 'table', shape: 'round', base: 'turned', finish: 'white', top: 'white', w: 2, d: 2, hole: 0.8 } });
-for (const d of DECOR) ITEMS.push({ ...d, cat: 'decor', page: null, photo: `piece-${d.id.slice(2)}.jpg` }); // rendered from the 3D models
+ITEMS.push({ id: 'x-donut', cat: 'dining', supplier: 'venue', page: null, photo: 'piece-donut.jpg', name: 'Donut table with olive tree · white', opts: { model: 'table', shape: 'round', base: 'turned', finish: 'white', top: 'white', w: 2, d: 2, hole: 0.8 } });
+for (const { ext, ...d } of DECOR) ITEMS.push({ cat: 'decor', ...d, supplier: 'venue', page: null, photo: `piece-${d.id.slice(2)}.${ext || 'jpg'}` }); // rendered from the 3D models
 
 export const byId = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
 // A piece built to order from a description (the command box asks Claude for it). It is not a catalog card:
@@ -237,4 +314,4 @@ export function customSpec(name, parts) {
 export const CHAIRS = ITEMS.filter((x) => x.cat === 'chairs');
 export const CHARGERS = ITEMS.filter((x) => x.cat === 'plates');
 export const GLASSES = ITEMS.filter((x) => x.cat === 'glass');
-export const KOSHA_SOFAS = ITEMS.filter((x) => x.page === 56 || x.page === 50 || x.page === 54);
+export const KOSHA_SOFAS = ITEMS.filter((x) => x.page === 56 || x.page === 50 || x.page === 54 || (x.supplier === 'class' && x.cat === 'lounge' && !/chair$|ottoman|corner|stool|ring|banana|bubble|arc$/.test(x.opts.style)));
