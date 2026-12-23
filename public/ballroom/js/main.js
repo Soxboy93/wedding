@@ -152,7 +152,7 @@ const DEFAULT_LAYOUT = {
   section: 'all', guests: 300, style: 'same', theme: '', from: '', table: 'p05-01', table2: 'p11-01', size: 0, seats: 0, chair: 'p35-03', cloth: 'none', clothColor: 'ivory', runner: 'none',
   charger: 'p62-01', glass: 'p66-01', centerpiece: 'mix', flower: 'white', kosha: 'none', sofa: 'p56-01', dance: 8, floor: 'whitegloss', raised: true, focal: 'candles', above: 'none',
   family: 18, // one long table per family, each on its side of the dance floor
-  friends: 48, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
+  friends: 100, friendsTable: 'p27-05', friendsStool: STOOL_DEFAULT, friendsPer: 4, friendsAt: 'dance', // the friends' area: high tables with bar stools
   runway: true, columns: true, buffet: false, dessert: false, bar: false, coffee: false, kids: false, photo: false, gift: true, seatchart: false, cake: true, dj: true, band: false, sound: true, show: true,
   uplights: true, uplightColor: '#ffb36b', easel: true, aisle: 0.7, adapt: true,
 };
