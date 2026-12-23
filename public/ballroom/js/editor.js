@@ -83,6 +83,9 @@ export class Editor {
     this.lineMatSoft = new LineMaterial({ color: 0xffffff, linewidth: 1.2, worldUnits: false, depthTest: false, transparent: true, opacity: 0.5 });
     viewer.floorAt = (x, z) => this.floorAt(x, z);
     viewer.afterCutaway = () => this.cutaway();
+    viewer.labels = () => { const L = []; for (const o of this.objs.values()) if (o.label && o.label.visible) L.push(o.label); return L; };
+    viewer.shinyFloor = () => this.shinyFloor();
+    viewer.glowSources = () => this.glowSources();
   }
   on(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
   emit(ev, a) { for (const f of this.listeners[ev] || []) f(a); }
@@ -166,18 +169,12 @@ export class Editor {
     obj.extra.clear(); obj.label = null;
     const o = obj.o, d = obj.d;
     if (o.dining && d.n != null && this.labels) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture(d.n), depthTest: this.v.view !== 'top', depthWrite: false, transparent: true }));
-      const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(1, 0.4), color: '#fff7e6', transparent: true, opacity: 0.6, depthTest: this.v.view !== 'top', depthWrite: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: numberTexture(d.n), color: '#a39c90', depthTest: this.v.view !== 'top', depthWrite: false, transparent: true }));
+      const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(1, 0.4), color: '#6d655a', transparent: true, opacity: 0.5, depthTest: this.v.view !== 'top', depthWrite: false }));
       sp.scale.set(0.5, 0.5, 1); disc.scale.set(0.72, 0.72, 1);
       sp.renderOrder = 6; disc.renderOrder = 5;
       const g = new THREE.Group(); g.add(disc, sp); g.renderOrder = 5; g.userData.label = true; g.scale.setScalar(this.v.view === 'top' ? 2.4 : 1);
       obj.extra.add(g); obj.label = g;
-    }
-    if (o.dining && (o.h || 0.76) < 0.9) {
-      const [w, dd] = tableSize(o);
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.3, dd * 1.3), new THREE.MeshBasicMaterial({ map: glowTexture(0.9, 0.2), color: '#ffcf8a', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-      pool.rotation.x = -Math.PI / 2; pool.position.y = (o.h || 0.76) + 0.012; pool.userData.moodGlow = true; pool.visible = this.v.mood && this.v.mood !== 'bright';
-      obj.extra.add(pool);
     }
     if (o.model === 'uplight') this.uplightWash(obj);
     if (o.model === 'dancefloor' && o.monogram && String(o.monogram).trim()) {
@@ -220,6 +217,29 @@ export class Editor {
       m.userData.ownMap = true; m.position.set(0, 1.2, 0.137); m.rotation.x = -0.12;
       obj.extra.add(m);
     }
+  }
+  // The biggest polished floor (dance floor, or a catwalk without one), for its mirror reflections.
+  shinyFloor() {
+    let best = null;
+    for (const { d, o } of this.objs.values()) {
+      if (!['dancefloor', 'runway', 'riser'].includes(o.model) || o.tiles === 'wood') continue;
+      const w = o.w || 6, dd = o.d || 6, a = w * dd * (o.model === 'dancefloor' ? 10 : 1); if (best && a < best.a) continue;
+      const y = (d.y || 0) + Math.max(0.03, o.h || 0.03), R = Math.hypot(w, dd) / 2;
+      best = { a, y, box: new THREE.Box3(new THREE.Vector3(d.x - R, y, d.z - R), new THREE.Vector3(d.x + R, y + 0.01, d.z + R)) };
+    }
+    return best;
+  }
+  // Lights that are drawn as effects rather than shapes: uplights, screens and stage beams.
+  glowSources() {
+    const out = [], C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+    if (this.v.mood === 'bright') return out;
+    for (const { d, o, cut } of this.objs.values()) {
+      if (cut) continue; const s = Math.sin(d.r || 0), k = Math.cos(d.r || 0), at = (x, z) => ({ x: d.x + x * k + z * s, z: d.z - x * s + z * k });
+      if (o.model === 'uplight') out.push({ x: d.x, z: d.z, c: C(o.color || '#ffb36b'), k: 1.1, s: 1 });
+      if (o.model === 'ledscreen') for (const t of [-0.3, 0, 0.3]) out.push({ ...at(t * (o.w || 5), 1.2), c: [0.75, 0.8, 1], k: 0.35, s: 1.4 });
+      if (o.model === 'dancetruss' && o.lights !== 'off') for (const [x, , z] of trussHeads(o)) out.push({ ...at(x * 0.35, z * 0.35), c: C(o.beam || '#ffe2b0'), k: 0.5, s: 0.9 });
+    }
+    return out;
   }
   uplightWash(obj) {
     const d = obj.d, col = new THREE.Color(obj.o.color || '#ffb36b');

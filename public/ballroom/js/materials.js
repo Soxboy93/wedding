@@ -2,6 +2,7 @@
 // use one material and take their colour per instance, so a hall of 1,000 chairs stays fast.
 import * as THREE from 'three';
 import { COLORS } from './catalog.js';
+import { lit } from './lit.js';
 import { weaveNormal, stripeTexture, floorTiles, flowerWallTexture, velvetMaps, boucleMaps, caneMaps, wickerMaps, grainMaps, stoneMap, printTexture, signTexture, glowTexture } from './textures.js';
 
 const M = new Map();
@@ -96,7 +97,7 @@ function make(key) {
   return std({ color: '#ff00ff' });
 }
 export function mat(key) {
-  if (!M.has(key)) { const m = make(key); m.name = key; M.set(key, m); }
+  if (!M.has(key)) { const m = make(key); m.name = key; lit(m, key.startsWith('tiles:')); M.set(key, m); }
   return M.get(key);
 }
 export function allMaterials() { return [...M.values()]; }

@@ -329,9 +329,9 @@ function centerpieceBuild(p, o) {
   const set = o.flower || 'white';
   switch (o.style) {
     case 'high': {
-      p.add(T(lathe([[0, 0], [1, 0], [1, 0.02], [0.18, 0.08], [0.12, 0.5], [0.18, 0.92], [0.9, 0.98], [0.9, 1], [0, 1]], 0.16, 0.75, 24), 0, 0, 0), finish(o.stand || 'gold'));
+      p.add(T(lathe([[0, 0], [1, 0], [1, 0.015], [0.3, 0.03], [0.09, 0.07], [0.07, 0.5], [0.09, 0.9], [0.6, 0.97], [0.7, 1], [0, 1]], 0.13, 0.75, 32), 0, 0, 0), finish(o.stand || 'gold'));
       bouquet(p, set, 90, 0.32, 0.26, 0.32, 0, 0.82, 0, 5, true, false);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; p.add(tube([[Math.sin(a) * 0.2, 0.8, Math.cos(a) * 0.2], [Math.sin(a) * 0.38, 0.62, Math.cos(a) * 0.38], [Math.sin(a) * 0.42, 0.45, Math.cos(a) * 0.42]], 0.008, 8, 4), 'leaf'); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI; trail(p, [[Math.sin(a) * 0.2, 0.78, Math.cos(a) * 0.2], [Math.sin(a) * 0.32, 0.62, Math.cos(a) * 0.32], [Math.sin(a) * 0.35, 0.46, Math.cos(a) * 0.35]], { every: 0.035, L: 0.055, stem: 0.002, seed: i + 3 }); }
       break;
     }
     case 'lamp': { // a small cordless table lamp

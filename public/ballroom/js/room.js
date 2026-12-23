@@ -324,8 +324,8 @@ export class Ballroom {
         if (i % 9 === 0) bulbs.add(T(new THREE.SphereGeometry(0.035, 10, 8), cx + ca * (R - 0.08) * k, top - 0.16, cz + sa * (R - 0.08) * k), 'flame');
       }
     }
-    // the room's general light: three soft sources along each section
-    for (const t of this.trays) for (const z of [-t.td / 3, 0, t.td / 3]) {
+    // the room's general light: two soft sources along each section
+    for (const t of this.trays) for (const z of [-t.td / 3.6, t.td / 3.6]) {
       const light = new THREE.PointLight('#ffdcb4', 40, 0, 2);
       light.position.set(t.cx, H - 0.9, z);
       this.lightRoot.add(light); this.lights.push(light);
@@ -394,8 +394,8 @@ export class Ballroom {
 
   // Lighting moods change emissive strengths and lamp levels.
   setMood(m) {
-    const k = { bright: [1, 1, 1], reception: [0.7, 0.8, 0.35], dance: [0.22, 0.45, 0.1] }[m] || [1, 1, 1];
-    for (const c of this.chandeliers) c.light.intensity = 46 * k[0];
+    const k = { bright: [1, 1, 1, 0.55], reception: [0.7, 0.8, 0.35, 0.3], dance: [0.22, 0.4, 0.1, 0.09] }[m] || [1, 1, 1, 0.55];
+    for (const c of this.chandeliers) c.light.intensity = 66 * k[3];
     this.bulbMat.emissiveIntensity = 5 * Math.max(0.4, k[0]);
     this.coveMat.emissiveIntensity = 2.2 * k[1];
     this.coveGlowMat.opacity = 0.75 * k[1];

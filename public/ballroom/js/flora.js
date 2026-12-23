@@ -55,7 +55,14 @@ function aim(g, from, dx, dy, dz, x, y, z, spin = 0) { if (spin) g.rotateY(spin)
 
 export function bouquet(p, set, n, rx, ry, rz, cx, cy, cz, seed, leaves = true, hemisphere = true, size = 0) {
   const cols = FLOWER_SETS[set] || FLOWER_SETS.white, R = rng(seed);
-  p.add(T(sphere(1, 12, 8), cx, cy + (hemisphere ? ry * 0.12 : 0), cz, 0, 0, 0, rx * 0.62, ry * 0.6, rz * 0.62), 'foliage', null, '#1f2a17'); // greenery behind the heads, so no gap shows through
+  p.add(T(sphere(1, 12, 8), cx, cy + (hemisphere ? ry * 0.12 : 0), cz, 0, 0, 0, rx * 0.6, ry * 0.58, rz * 0.6), 'foliage', null, '#36472c'); // greenery behind the heads, so no gap shows through
+  // enough heads to cover the shape: more of them, and slightly larger ones when it is big
+  if (Math.min(rx, rz) > 0.1) { const s0 = (size || 0.052) * 1.12, area = (4 / 3) * (rx * ry + ry * rz + rx * rz) * (hemisphere ? 0.55 : 1) * 0.95 / (s0 * s0), m = Math.min(n * 2.2, Math.max(n, area)); size = (size || 0.052) * Math.min(1.35, Math.max(1, Math.sqrt(area / m))); n = Math.round(m); }
+  // an inner layer of round heads closes the gaps between the outer blooms
+  if (Math.min(rx, rz) > 0.18 && ry > 0.12) {
+    const r0 = Math.min(rx, ry, rz) * 0.36, m = Math.round(Math.min(48, 3.4 * (rx * ry + ry * rz + rx * rz) / 3 / (r0 * r0) * (hemisphere ? 0.6 : 1) * 1.5));
+    for (let i = 0; i < m; i++) { const y = hemisphere ? 1 - (i + 0.5) / m : 1 - 2 * (i + 0.5) / m, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + 1.1, x = Math.sin(a) * q, z = Math.cos(a) * q; p.add(aim(rose(r0, 'puff', 1), UP, x * ry + 1e-4, y * rx, z * ry, cx + x * rx * 0.68, cy + y * ry * 0.68, cz + z * rz * 0.68, i), 'flower', null, cols[i % cols.length]); }
+  }
   for (let i = 0; i < n; i++) {
     // spread the heads evenly over the dome, then jitter them
     const u = (i + 0.5) / n, a = i * 2.39996 + R() * 0.5, y = hemisphere ? 1 - u * 1.02 : 1 - 2 * u, q = Math.sqrt(Math.max(0, 1 - y * y));
