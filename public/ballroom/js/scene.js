@@ -55,7 +55,12 @@ export class Viewer {
     // 'auto' starts at full quality and steps down on its own while you move if the device can't keep up
     this.phone = (navigator.maxTouchPoints || 0) > 0 && matchMedia('(max-width: 900px), (max-height: 520px)').matches;
     this.quality = store.get('ballroom-quality') || 'auto';
-    this.inset = { b: 0, r: 0 };
+    if (this.phone && !store.get('ballroom-quality-2')) { store.set('ballroom-quality-2', '1'); if (this.quality !== 'high') this.quality = 'auto'; } // the old Low and Medium were far too coarse for a phone screen
+    this.careful = store.get('ballroom-gpu') === 'careful'; this.frames = 0; this.stillScale = 1;
+    // the phone ran out of graphics memory: carry on with a smaller picture, now and next time
+    r.domElement.addEventListener('webglcontextlost', () => { this.careful = true; store.set('ballroom-gpu', 'careful'); });
+    r.domElement.addEventListener('webglcontextrestored', () => { this.applyQuality(); this.resize(); const m = this.mood; if (m) this.room.setMood('bright'); this.refreshEnvironment(); if (m) this.room.setMood(m); this.shadowDirty = this.glowDirty = true; this.invalidate(3); });
+    this.inset = { b: 0, r: 0 }; this.pipe.small = this.phone;
     this.applyQuality();
     this.clock = new THREE.Clock();
     this.walk = { on: false, yaw: 0, pitch: 0, keys: new Set(), eye: 1.62, floor: 0 };
@@ -71,21 +76,31 @@ export class Viewer {
   // tier: what is drawn while the view moves. Still pictures always get everything (except on Low).
   applyQuality() {
     const q = this.quality;
-    this.tiers = [
-      { scale: 1, samples: 4, ao: true, mirror: true, k: 1 }, { scale: 0.8, samples: 4, ao: true, mirror: false, k: 1.3 },
-      { scale: 0.66, samples: 2, ao: false, mirror: false, k: 1.8 }, { scale: 0.5, samples: 0, ao: false, mirror: false, k: 2.6 },
-    ];
-    this.tier = q === 'low' ? 3 : q === 'medium' ? 1 : q === 'auto' && this.phone ? 1 : 0;
-    this.accMax = q === 'low' ? 8 : this.phone ? 24 : q === 'medium' ? 32 : 64;
     this.renderer.setPixelRatio(this.pixelRatioFor(q));
+    // on a phone the numbers are picture points per screen point (the screen itself has 3); edges are always smoothed
+    const at = (n) => Math.min(1, n / this.renderer.getPixelRatio());
+    this.tiers = this.phone ? [
+      { scale: at(2.2), samples: 4, ao: true, mirror: false, k: 1.2 }, { scale: at(2), samples: 4, ao: false, mirror: false, k: 1.6 },
+      { scale: at(1.9), samples: 4, ao: false, mirror: false, k: 2 }, { scale: at(1.75), samples: 4, ao: false, mirror: false, k: 2.6 },
+    ] : [
+      { scale: 1, samples: 4, ao: true, mirror: true, k: 1 }, { scale: 0.85, samples: 4, ao: true, mirror: false, k: 1.3 },
+      { scale: 0.75, samples: 4, ao: false, mirror: false, k: 1.8 }, { scale: 0.66, samples: 2, ao: false, mirror: false, k: 2.6 },
+    ];
+    this.tier = this.best = q === 'low' ? 3 : q === 'medium' ? 1 : 0; this.trial = null; this.holdUp = this.holdDown = 0;
+    this.accMax = q === 'low' ? 8 : this.phone ? 24 : q === 'medium' ? 32 : 64;
     const size = q === 'low' ? 1024 : this.phone ? 2048 : 4096, sh = this.key.shadow;
     if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } this.shadowDirty = true; }
     this.pipe.dispose(); this.times = [];
   }
-  pixelRatioFor(q) { const d = window.devicePixelRatio || 1; return q === 'low' ? 1 : Math.min(d, q === 'medium' || this.phone ? 1.5 : 2); }
+  pixelRatioFor(q) {
+    const d = window.devicePixelRatio || 1; if (!this.phone) return q === 'low' ? 1 : Math.min(d, q === 'medium' ? 1.5 : 2);
+    const area = Math.max(1, (this.el.clientWidth || 1) * (this.el.clientHeight || 1)); // full sharpness, within what a phone's memory holds
+    return Math.max(1, Math.min(d, q === 'low' || this.careful ? 2 : q === 'medium' ? 2.4 : 3, Math.sqrt(4.2e6 / area)));
+  }
   setQuality(q) { this.quality = q; store.set('ballroom-quality', q); this.applyQuality(); this.resize(); this.invalidate(3); }
   get activeCamera() { return this.view === 'top' ? this.ortho : this.camera; }
   resize() {
+    if (this.phone && Math.abs(this.pixelRatioFor(this.quality) - this.renderer.getPixelRatio()) > 0.01) this.applyQuality(); // turned on its side
     const w = this.el.clientWidth || 1, h = this.el.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
@@ -242,16 +257,22 @@ export class Viewer {
       this.needs--; this.watch(gap); this.lastAt = now;
       this.renderFrame();
     } else if (this.acc < this.accMax) {
+      if (this.phone && this.acc === 4 && gap > 130 && gap < 2000 && this.stillScale > 0.7) { this.stillScale = 0.7; this.acc = 0; }
       if (this.acc > 4 && this.acc < 14 && gap > 160 && !this.fixedAcc) this.accMax = Math.min(this.accMax, 16); // slow machine: settle for fewer passes
       this.lastAt = now; this.stillFrame();
     } else this.lastAt = 0;
   }
-  // Keep movement smooth: if frames take too long, draw less while moving.
+  // Keep movement smooth: if frames take too long, draw less while moving; go back up when there is time again.
+  // Drawing less only stays if it really helped. A phone in Low Power Mode shows 30 pictures a second whatever we do.
   watch(gap) {
-    if (this.quality !== 'auto' || gap > 1000) return;
-    this.times.push(gap); if (this.times.length < 14) return;
-    const t = this.times.sort((a, b) => a - b)[7]; this.times = [];
-    if (t > 30 && this.tier < 3) this.tier++;
+    const now = performance.now();
+    if (this.quality !== 'auto' || gap > 500 || this.inst.pending) { this.times = []; return; }
+    this.times.push(gap); if (this.times.length < 20) return;
+    const t = this.times.sort((a, b) => a - b)[10], T = this.trial; this.times = []; this.trial = null;
+    if (T && T.to > T.from && t > T.t * 0.88) { this.tier = T.from; this.holdDown = now + 30000; return; }
+    if (T && T.to < T.from && t > 40) { this.tier = T.from; this.holdUp = now + 45000; return; }
+    if (t > 40 && this.tier < 3 && now > this.holdDown) { this.trial = { from: this.tier, to: ++this.tier, t }; this.holdUp = now + 8000; }
+    else if (t < 36 && this.tier > this.best && now > this.holdUp) this.trial = { from: this.tier, to: --this.tier, t };
   }
   frustum(cam, proj) {
     const m = proj || new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), f = (this._f ||= new THREE.Frustum()).setFromProjectionMatrix(m), P = (this._p ||= new Float32Array(24));
@@ -298,7 +319,7 @@ export class Viewer {
       }
     }
     if (!on) this.mirror.off();
-    this.inst.fill({ planes: this.frustum(cam), eye, px: px / T.k, min: 1.6 });
+    this.inst.fill({ planes: this.frustum(cam), eye, px: px / T.k, min: 1.6 / T.k, near: !!T.near });
     this.pipe.frame(this.scene, cam, { w, h, samples: T.samples, ao: T.ao && this.view !== 'top', bloom: this.view !== 'top', ...opt });
   }
   size() { return this.renderer.getDrawingBufferSize(new THREE.Vector2()); }
@@ -306,8 +327,10 @@ export class Viewer {
     const cam = this.activeCamera, T = this.tiers[this.tier], s = this.size();
     this.applyInset(); this.prepare(cam);
     if (this.jittered) { this.key.position.copy(this.keyBase); this.spot.position.copy(this.spotBase); this.jittered = false; this.shadowDirty = true; }
-    if (this.shadowDirty) this.drawShadows();
-    if (this.glowDirty) this.drawGlow();
+    // while people walk or a table is dragged, shadows follow every second frame and lamp glow every eighth
+    const f = ++this.frames;
+    if (this.shadowDirty && !(f - this.shadowAt < 2)) { this.drawShadows(); this.shadowAt = f; }
+    if (this.glowDirty && !(f - this.glowAt < 8)) { this.drawGlow(); this.glowAt = f; }
     LIT.uSeed.value = 0;
     this.draw(cam, Math.round(s.x * T.scale), Math.round(s.y * T.scale), T, { n: 1 });
     if (this.inst.pending) this.needs = Math.max(this.needs, 1);
@@ -315,7 +338,7 @@ export class Viewer {
   // One of the many frames averaged into the still picture: the camera shifts within a pixel, the lamps within their size.
   stillFrame(w, h, show = true) {
     const cam = this.activeCamera, i = ++this.acc, hal = (b, k) => { let f = 1, r = 0; for (; k > 0; k = Math.floor(k / b)) { f /= b; r += f * (k % b); } return r; }, s = this.size(), pr = s.x / (this.el.clientWidth || 1);
-    w ||= s.x; h ||= s.y;
+    w ||= Math.round(s.x * this.stillScale); h ||= Math.round(s.y * this.stillScale);
     this.applyInset((hal(2, i) - 0.5) / pr, (hal(3, i) - 0.5) / pr); this.prepare(cam);
     const a = i * 2.39996, q = Math.sqrt(hal(5, i));
     this.key.position.copy(this.keyBase).add(new THREE.Vector3(Math.cos(a) * q * 3.8, 0, Math.sin(a) * q * 3.8)); this.spot.position.copy(this.spotBase).add(new THREE.Vector3(Math.cos(a) * q * 0.22, 0, Math.sin(a) * q * 0.22)); this.jittered = true;
@@ -324,11 +347,12 @@ export class Viewer {
     LIT.uSeed.value = i;
     const low = this.quality === 'low';
     // the first few passes are kept back, so the picture never flickers when it comes to rest
-    this.draw(cam, w, h, { samples: low ? 0 : 4, ao: !low, mirror: !low, k: 1 }, { n: i, seed: i, show: show && (i > 5 || i === this.accMax) });
+    this.draw(cam, w, h, { samples: low ? 0 : this.phone ? 2 : 4, ao: !low, mirror: !low, k: 1, near: !low }, { n: i, seed: i, show: show && (i > 5 || i === this.accMax) });
     this.applyInset();
   }
   // High-resolution still image of the current view.
   photo(scale = 2, passes = 24) {
+    if (this.phone) scale = Math.max(scale, this.careful ? 2 : 3);
     const r = this.renderer, size = r.getSize(new THREE.Vector2()), pr = r.getPixelRatio();
     this.overlay.visible = false;
     const inset = this.inset; this.inset = { b: 0, r: 0 }; this.applyInset();

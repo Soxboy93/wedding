@@ -60,6 +60,38 @@ function thin(g, k) {
   const tris = []; for (let i = 0; i < count; i += 3) { const a = map[ix.getX(i)], b = map[ix.getX(i + 1)], d = map[ix.getX(i + 2)]; if (a >= 0 && b >= 0 && d >= 0) tris.push(a, b, d); }
   return pick(g, tris, V);
 }
+// Close-up blooms: every petal is subdivided with rounded edges (Loop's scheme), so it curls like a petal and not like folded paper.
+const NEAR = new WeakMap();
+function nearOf(geom) {
+  let g = NEAR.get(geom); if (g) return g;
+  g = geom; for (let i = 0; i < 2 && triCount(g) * 4 < 260000; i++) g = subdivide(g);
+  NEAR.set(geom, g); return g;
+}
+function subdivide(g) {
+  const A = ['position', 'normal', 'color'].filter((k) => g.attributes[k]).map((k) => g.attributes[k]), p = A[0], n0 = p.count, w = A.length * 3, ix = g.index, count = ix ? ix.count : n0;
+  const id = new Uint32Array(n0); let n = 0; const V = [];
+  const push = (i) => { for (const a of A) V.push(a.getX(i), a.getY(i), a.getZ(i)); return n++; };
+  if (ix) for (let i = 0; i < n0; i++) id[i] = push(i);
+  else { const at = new Map(); for (let i = 0; i < n0; i++) { const q = A.map((a) => `${a.getX(i).toFixed(5)},${a.getY(i).toFixed(5)},${a.getZ(i).toFixed(5)}`).join(); let j = at.get(q); if (j === undefined) at.set(q, (j = push(i))); id[i] = j; } }
+  const E = new Map(), F = [], ends = []; // each edge: its two ends, the corners across from it
+  for (let i = 0; i < count; i += 3) {
+    const t = [0, 1, 2].map((q) => id[ix ? ix.getX(i + q) : i + q]), e = [];
+    for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], k = a < b ? a * 4194304 + b : b * 4194304 + a; let j = E.get(k); if (j === undefined) { E.set(k, (j = ends.length)); ends.push([a, b, t[(q + 2) % 3], -1, 1]); } else { const d = ends[j]; if (d[4] === 1) d[3] = t[(q + 2) % 3]; d[4]++; } e.push(j); }
+    F.push(t, e);
+  }
+  const out = new Float32Array((n + ends.length) * w), sum = new Float32Array(n * w), deg = new Uint16Array(n), rim = new Float32Array(n * w), rims = new Uint8Array(n);
+  for (const [a, b, , , m] of ends) {
+    deg[a]++; deg[b]++; for (let q = 0; q < w; q++) { sum[a * w + q] += V[b * w + q]; sum[b * w + q] += V[a * w + q]; }
+    if (m === 1) { rims[a]++; rims[b]++; for (let q = 0; q < w; q++) { rim[a * w + q] += V[b * w + q]; rim[b * w + q] += V[a * w + q]; } }
+  }
+  for (let i = 0; i < n; i++) { const d = deg[i], c = rims[i], b = d === 3 ? 0.1875 : 0.375 / (d || 1); for (let q = 0; q < w; q++) { const o = i * w + q; out[o] = !d || c > 2 ? V[o] : c === 2 ? 0.75 * V[o] + 0.125 * rim[o] : (1 - d * b) * V[o] + b * sum[o]; } }
+  ends.forEach(([a, b, c, d, m], i) => { for (let q = 0; q < w; q++) out[(n + i) * w + q] = m === 2 ? 0.375 * (V[a * w + q] + V[b * w + q]) + 0.125 * (V[c * w + q] + V[d * w + q]) : 0.5 * (V[a * w + q] + V[b * w + q]); });
+  const tris = new Uint32Array(F.length * 6); let o = 0;
+  for (let i = 0; i < F.length; i += 2) { const [a, b, c] = F[i], [x, y, z] = F[i + 1].map((e) => n + e); tris.set([a, x, z, x, b, y, z, y, c, x, y, z], o); o += 12; }
+  const r = new THREE.BufferGeometry(), N = n + ends.length;
+  ['position', 'normal', 'color'].filter((k) => g.attributes[k]).forEach((k, j) => { const a = new Float32Array(N * 3); for (let i = 0; i < N; i++) for (let q = 0; q < 3; q++) a[i * 3 + q] = out[i * w + j * 3 + q]; r.setAttribute(k, new THREE.BufferAttribute(a, 3)); });
+  r.setIndex(new THREE.BufferAttribute(tris, 1)); r.boundingSphere = g.boundingSphere.clone(); r.normalizeNormals(); return r;
+}
 const LODS = new WeakMap(); // geometry -> [mid, far]
 const triCount = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 function lodOf(geom, leafy, level) {
@@ -90,7 +122,7 @@ export class Instancer {
       p = {
         key: k, mat: part.mat, over: hang ? (part.mat.startsWith('plan') ? 'mark' : 'over') : null, cap: 0, count: 0, owners: [], color: new THREE.Color(part.color || '#ffffff'), geom: part.geom, material: m, bs, tris: triCount(part.geom),
         leafy: part.mat === 'flower' || part.mat === 'foliage' || part.mat === 'leaf', soft: m.transparent && !m.depthWrite,
-        cast: !NO_SHADOW.has(part.mat) && !part.mat.startsWith('cdrape') && !m.transparent && bs.radius > 0.05, M: null, S: null, lods: [null, null, null],
+        cast: !NO_SHADOW.has(part.mat) && !part.mat.startsWith('cdrape') && !m.transparent && bs.radius > 0.05, M: null, S: null, lods: [null, null, null, null],
       };
       this.grow(p, 8);
       this.pools.set(k, p);
@@ -142,11 +174,11 @@ export class Instancer {
   shown(p) { return !p.over || (p.over === 'mark') === this.above; }
   overhead(above) { if (above !== this.above) { this.above = above; this.dirty = true; } }
   // Choose what to draw for one camera. px(distance) = pixels per metre at that distance; mode 'shadow' keeps only shadow casters.
-  fill({ planes = null, eye = null, px, min = 2, shadow = false, budget = 6 }) {
+  fill({ planes = null, eye = null, px, min = 2, shadow = false, budget = 6, near = false }) {
     const t0 = performance.now(); this.pending = 0;
-    let tris = 0;
+    let tris = 0, fine = 1.6e6, made = 0; // at most this many extra triangles for close-up petals
     for (const p of this.pools.values()) {
-      const n = p.count, use = n && this.shown(p) && (!shadow || p.cast), cnt = [0, 0, 0], out = [null, null, null];
+      const n = p.count, use = n && this.shown(p) && (!shadow || p.cast), cnt = [0, 0, 0, 0], out = [null, null, null, null];
       if (use) {
         const S = p.S, M = p.M, simple = p.tris < 90;
         for (let i = 0; i < n; i++) {
@@ -162,11 +194,14 @@ export class Instancer {
             if (g === false) L = L === 2 && have[0] ? 1 : 0;
             else if (!g) { if (performance.now() - t0 < budget) { if (!lodOf(p.geom, p.leafy, L - 1)) L = 0; } else { this.pending++; L = 0; } }
           }
-          if (!out[L]) { const m = this.mesh(p, L, L ? LODS.get(p.geom)[L - 1] : p.geom); out[L] = m.instanceMatrix.array; }
+          if (near && !L && size > 420 && p.mat === 'flower' && fine > 0) {
+            if (!NEAR.has(p.geom) && made && performance.now() - t0 > 60) this.pending++; else { if (!NEAR.has(p.geom)) made++; const g = nearOf(p.geom); if (g !== p.geom) { L = 3; fine -= triCount(g); } }
+          }
+          if (!out[L]) { const m = this.mesh(p, L, L === 3 ? nearOf(p.geom) : L ? LODS.get(p.geom)[L - 1] : p.geom); out[L] = m.instanceMatrix.array; }
           const A = out[L], a = cnt[L]++ * 16, b = i * 16; for (let k = 0; k < 16; k++) A[a + k] = M[b + k];
         }
       }
-      for (let L = 0; L < 3; L++) {
+      for (let L = 0; L < 4; L++) {
         const m = p.lods[L]; if (!m) continue;
         m.count = cnt[L]; m.visible = cnt[L] > 0;
         if (cnt[L]) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, cnt[L] * 16); m.instanceMatrix.needsUpdate = true; tris += cnt[L] * triCount(m.geometry); }

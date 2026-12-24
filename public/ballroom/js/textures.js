@@ -63,7 +63,7 @@ export const CARPETS = {
 // in deep blue, cobalt and pale blue with broken cream streaks, running along the length of the room.
 function waveCarpet(pal) {
   const small = typeof window !== 'undefined' && (Math.min(window.innerWidth, window.innerHeight) < 700 || (navigator.maxTouchPoints || 0) > 1);
-  const S = small ? 1024 : 2048, [c, x] = canvas(S);
+  const S = small && (window.devicePixelRatio || 1) < 3 ? 1024 : 2048, [c, x] = canvas(S);
   // value noise that wraps, so the tile repeats without a seam
   const lattice = (nx, ny, seed) => {
     const r = rng(seed), g = new Float32Array(nx * ny);

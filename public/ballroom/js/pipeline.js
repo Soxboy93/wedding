@@ -7,6 +7,7 @@ const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( positi
 const mk = (fragmentShader, uniforms, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
 const U = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }]));
 
+const SQ = 'vec3 sq( vec3 c ) { return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); } vec3 un( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 0.02 ); }'; // bright edges are averaged in this squeezed form, so they blend smoothly instead of in steps
 const AO = `
 varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 P, IP; uniform vec2 res; uniform float R, seed;
 vec3 at( vec2 uv ) { vec4 c = IP * vec4( vec3( uv, texture2D( tDepth, uv ).r ) * 2.0 - 1.0, 1.0 ); return c.xyz / c.w; }
@@ -34,12 +35,14 @@ void main() { float z = lin( texture2D( tDepth, vUv ).r ), s = 0.0, w = 0.0;
   gl_FragColor = vec4( vec3( s / w ), 1.0 ); }`;
 const MIX = `
 varying vec2 vUv; uniform sampler2D tNew, tAo, tOld; uniform float ao, k;
+${SQ}
 void main() { vec3 c = min( texture2D( tNew, vUv ).rgb, vec3( 12.0 ) ); float l = dot( c, vec3( 0.3, 0.59, 0.11 ) );
   float a = mix( 1.0, texture2D( tAo, vUv ).r, ao * ( 1.0 - smoothstep( 0.9, 2.5, l ) ) ); c *= mix( vec3( a ), vec3( 1.0 ), ( 1.0 - a ) * 0.35 * clamp( c / ( l + 0.02 ), 0.0, 1.0 ) );
-  gl_FragColor = vec4( k >= 1.0 ? c : mix( texture2D( tOld, vUv ).rgb, c, k ), 1.0 ); }`;
+  c = sq( c ); gl_FragColor = vec4( k >= 1.0 ? c : mix( texture2D( tOld, vUv ).rgb, c, k ), 1.0 ); }`;
 const DOWN = `
 varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float cut;
-vec3 s( vec2 o ) { return texture2D( t, vUv + o * px ).rgb; }
+${SQ}
+vec3 s( vec2 o ) { vec3 c = texture2D( t, vUv + o * px ).rgb; return cut > 0.0 ? un( c ) : c; }
 void main() { vec3 c = s( vec2( 0.0 ) ) * 0.25 + ( s( vec2( -1.0 ) ) + s( vec2( 1.0 ) ) + s( vec2( 1.0, -1.0 ) ) + s( vec2( -1.0, 1.0 ) ) ) * 0.125 + ( s( vec2( 2.0, 0.0 ) ) + s( vec2( -2.0, 0.0 ) ) + s( vec2( 0.0, 2.0 ) ) + s( vec2( 0.0, -2.0 ) ) ) * 0.0625;
   if ( cut > 0.0 ) { float l = max( c.r, max( c.g, c.b ) ); c *= smoothstep( cut, cut * 2.2, l ); c = min( c, vec3( 8.0 ) ); }
   gl_FragColor = vec4( c, 1.0 ); }`;
@@ -48,11 +51,15 @@ varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
 vec3 s( float x, float y ) { return texture2D( t, vUv + vec2( x, y ) * px ).rgb; }
 void main() { gl_FragColor = vec4( ( s( 0., 0. ) * 4.0 + ( s( 1., 0. ) + s( -1., 0. ) + s( 0., 1. ) + s( 0., -1. ) ) * 2.0 + s( 1., 1. ) + s( -1., 1. ) + s( 1., -1. ) + s( -1., -1. ) ) / 16.0, 1.0 ); }`;
 const FINAL = `
-varying vec2 vUv; uniform sampler2D t, tBloom; uniform float bloom, seed, vig;
+varying vec2 vUv; uniform sampler2D t, tBloom; uniform float bloom, seed, vig, sharp; uniform vec2 px;
+${SQ}
 #include <common>
 #include <tonemapping_pars_fragment>
 vec4 srgb( vec4 v ) { return vec4( mix( pow( v.rgb, vec3( 0.41666 ) ) * 1.055 - vec3( 0.055 ), v.rgb * 12.92, vec3( lessThanEqual( v.rgb, vec3( 0.0031308 ) ) ) ), v.a ); }
-void main() { vec3 c = texture2D( t, vUv ).rgb + texture2D( tBloom, vUv ).rgb * bloom;
+void main() { vec3 c = texture2D( t, vUv ).rgb;
+  if ( sharp > 0.0 ) { vec3 a = texture2D( t, vUv + vec2( px.x, 0.0 ) ).rgb, b = texture2D( t, vUv - vec2( px.x, 0.0 ) ).rgb, d = texture2D( t, vUv + vec2( 0.0, px.y ) ).rgb, e = texture2D( t, vUv - vec2( 0.0, px.y ) ).rgb;
+    c = clamp( c + ( c - ( a + b + d + e ) * 0.25 ) * sharp, min( c, min( min( a, b ), min( d, e ) ) ), max( c, max( max( a, b ), max( d, e ) ) ) ); }
+  c = un( c ) + texture2D( tBloom, vUv ).rgb * bloom;
   vec2 q = vUv - 0.5; c *= 1.0 - vig * smoothstep( 0.25, 0.85, dot( q, q ) * 1.9 );
   c = TONE( c ); float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = clamp( mix( vec3( l ), c, SAT ), 0.0, 1.0 ); c = mix( c, c * c * ( 3.0 - 2.0 * c ), CON );
   gl_FragColor = srgb( vec4( c, 1.0 ) ); gl_FragColor.rgb += ( rand( vUv + seed ) - 0.5 ) / 255.0; }`;
@@ -68,7 +75,7 @@ export class Pipeline {
     this.mix = mk(MIX, U({ tNew: null, tAo: null, tOld: null, ao: 1, k: 1 }));
     this.down = mk(DOWN, U({ t: null, px: V(), cut: 0 }));
     this.up = mk(UP, U({ t: null, px: V() }), { blending: THREE.AdditiveBlending, transparent: true });
-    this.final = mk(FINAL, U({ t: null, tBloom: null, bloom: 0.1, seed: 0, vig: 0.22, toneMappingExposure: 1 }), { defines: { TONE: 'AgXToneMapping', SAT: '1.22', CON: '0.55' } });
+    this.final = mk(FINAL, U({ t: null, tBloom: null, bloom: 0.1, seed: 0, vig: 0.22, sharp: 0, px: V(), toneMappingExposure: 1 }), { defines: { TONE: 'AgXToneMapping', SAT: '1.22', CON: '0.55' } });
     this.sets = new Map(); this.n = 0;
   }
   set tone([fn, sat, con]) { this.final.defines = { TONE: fn, SAT: sat.toFixed(3), CON: con.toFixed(3) }; this.final.needsUpdate = true; }
@@ -77,7 +84,7 @@ export class Pipeline {
     const key = `${w}x${h}x${samples}`; let s = this.sets.get(key); if (s) return s;
     if (this.sets.size > 1) this.dispose();
     const T = (W, H, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, W | 0), Math.max(1, H | 0), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
-    const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2), u8 = { type: THREE.UnsignedByteType }, acc = { type: this.floatAcc ? THREE.FloatType : THREE.HalfFloatType };
+    const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2), u8 = { type: THREE.UnsignedByteType }, acc = { type: this.floatAcc && !this.small ? THREE.FloatType : THREE.HalfFloatType };
     s = { w, h, main: T(w, h, { samples, depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }), ao: T(hw, hh, u8), ao2: T(hw, hh, u8), acc: [T(w, h, acc), T(w, h, acc)], mips: [] };
     for (let i = 0, a = hw, b = hh; i < 6 && Math.min(a, b) > 6; i++, a = Math.ceil(a / 2), b = Math.ceil(b / 2)) s.mips.push(T(a, b));
     s.all = [s.main, s.ao, s.ao2, ...s.acc, ...s.mips]; this.sets.set(key, s); return s;
@@ -105,7 +112,7 @@ export class Pipeline {
       for (let i = M.length - 1; i > 0; i--) { u.t.value = M[i].texture; u.px.value.set(1 / M[i].width, 1 / M[i].height); this.pass(this.up, M[i - 1]); }
       this.r.autoClear = ac;
     }
-    const f = this.final.uniforms; f.t.value = src; f.tBloom.value = M[0].texture; f.bloom.value = bloom ? 0.05 : 0; f.vig.value = bloom ? 0.22 : 0; f.toneMappingExposure.value = this.exposure; f.seed.value = Math.random();
+    const f = this.final.uniforms; f.t.value = src; f.tBloom.value = M[0].texture; f.bloom.value = bloom ? 0.05 : 0; f.vig.value = bloom ? 0.22 : 0; f.toneMappingExposure.value = this.exposure; { const full = this.r.getDrawingBufferSize(this._sz ||= new THREE.Vector2()).x; f.sharp.value = s.w < full * 0.98 ? 0.7 : 0; f.px.value.set(1 / s.w, 1 / s.h); } f.seed.value = Math.random();
     this.pass(this.final, null);
   }
 }
