@@ -3,7 +3,8 @@
 // then the families, the friends' high tables and all other tables — trying many arrangements and keeping the best one.
 // Only numbers here: no 3D, so a plan takes a few milliseconds and several can be compared side by side.
 import { byId, ITEMS } from './catalog.js';
-import { tableSize, defaultSeats, STOOL_DEFAULT } from './models.js';
+import { tableSize, defaultSeats, STOOL_DEFAULT, compose } from './models.js';
+import { outline, gap as space, doorZone } from './check.js';
 import { X0, Z0, STAGE, SECTIONS, DOORS } from './room.js';
 
 const CHAIR = 0.62; // a pulled-in chair reaches this far from the table's edge
@@ -182,9 +183,10 @@ function build(p, env) {
     for (const s of [-1, 1]) { const q = wallSpot(1.4, 1.4, 0, [ax + s * (Math.max(dw, 4) + 2.7), S], 's'); if (q) { push('d-pa', q.x, q.z, face(q.x, q.z, ax + s * 3, -2)); block(q.cx, q.cz, q.w, q.d, 0.3, 'station'); } }
     if (span > 20) for (const s of [-1, 1]) for (const [dx, wl] of [[span / 2, s < 0 ? 'w' : 'e'], [Math.min(12.4, span / 2 - 3), 's']]) { const q = wallSpot(0.85, 0.85, 0, [ax + s * dx, wl === 's' ? S : 0], wl); if (q) { push('d-colspeaker', q.x, q.z, face(q.x, q.z, ax + s * 9, -4)); block(q.x, q.z, 0.85, 0.85, 0.2, 'station'); } }
   }
+  const heads = [];
   if (p.show) for (const [x, z] of [[ax - Math.max(dw, 4) - 1.6, S - 1.5], [ax + Math.max(dw, 4) + 1.6, S - 1.5], [b.x0 + 0.7, N + 0.7], [b.x1 - 0.7, N + 0.7]]) {
-    const q = solid.some((o) => o.kind !== 'focal' && Math.abs(x - o.x) < o.hx + 0.35 && Math.abs(z - o.z) < o.hz + 0.35) ? null : [x, z];
-    if (q) { push('d-movinghead', x, z, Math.atan2(ax - x, fz - z), { beam: p.uplightColor && p.uplightColor !== '#ffb36b' ? p.uplightColor : '#ffe2b0' }); block(x, z, 0.65, 0.65, 0.2, 'station'); }
+    if (solid.some((o) => o.kind !== 'focal' && Math.abs(x - o.x) < o.hx + 0.35 && Math.abs(z - o.z) < o.hz + 0.35)) continue;
+    push('d-movinghead', x, z, Math.atan2(ax - x, fz - z), { beam: p.uplightColor && p.uplightColor !== '#ffb36b' ? p.uplightColor : '#ffe2b0' }); block(x, z, 0.65, 0.65, 0.2, 'station'); heads.push(items[items.length - 1]);
   }
   // the welcome: sign, seating chart and gifts by the first doors; the photo corner by the last
   const west = b.x0 + 1.4, east = b.x1 - 1.4;
@@ -348,12 +350,26 @@ function build(p, env) {
   for (const t of tables) { const o = t.family ? t.o : { ...(t.sp.over || {}), ...(t.ref === main && p.seats ? { seats: p.seats } : {}), ...dress(byId[t.ref], t.seats, i++, lvl.get(t)) }; const d = push(t.ref, t.x, t.z, t.r, o); d.n = n++; if (t.family) famIds.add(d.id); }
   for (const h of high) push(h.ref, h.x, h.z, 0, h.o);
 
+  // with every table in place: a light that stands a little close to a door moves to a spot nearby that is really free
+  for (const h of heads) {
+    const foot = { w: 0.65, d: 0.65 }, zones = doors.map((d) => doorZone(d)), out = () => outline({ ...h, foot }), inWay = () => zones.some((z) => space(z, out()) < -0.02);
+    if (!inWay()) continue;
+    const near = items.filter((d) => d !== h && Math.hypot(d.x - h.x, d.z - h.z) < 6).map((d) => { const it = byId[d.ref]; return { ...d, foot: compose({ ...(it.cat === 'dining' ? { dining: true } : {}), ...it.opts, ...d.o }).foot }; }).filter((d) => d.foot).map((d) => outline(d));
+    const x = h.x, z = h.z, r = h.r, s = Math.sign(x - ax) || 1; let ok = false;
+    for (const [dx, dz] of [[0, -0.2], [0, -0.3], [-0.2, -0.2], [-0.3, -0.3], [-0.5, -0.3], [0.2, -0.2], [-0.7, -0.4], [-0.9, -0.8], [-0.9, -1.2]]) { h.x = x + s * dx; h.z = z + dz; h.r = Math.atan2(ax - h.x, fz - h.z); if (!inWay() && !near.some((o) => space(o, out()) < 0.05)) { ok = true; break; } }
+    if (!ok) { h.x = x; h.z = z; h.r = r; }
+  }
   // --- uplights and draping
   if (p.uplights) {
     const step = 3.3, clash = (x, z) => items.some((d) => d.ref !== 'd-uplight' && Math.abs(d.x - x) < 0.45 && Math.abs(d.z - z) < 0.45);
-    const up = (x, z) => { if (!clash(x, z)) push('d-uplight', x, z, 0, { color: p.uplightColor }); };
+    // a light never stands in a doorway: it slides along the wall to the nearest side of the door
+    const up = (x, z, side) => {
+      const at = side ? z : x, on = doors.filter((d) => (side ? d.nx === side : d.nz === 1)), hit = (q) => on.find((d) => Math.abs(q - (side ? d.z : d.x)) < d.w / 2 + 0.2), d0 = hit(at);
+      const spots = d0 ? [-1, 1].map((s) => (side ? d0.z : d0.x) + s * (d0.w / 2 + 0.25)).sort((a, b) => Math.abs(a - at) - Math.abs(b - at)) : [at];
+      for (const q of spots) { const X = side ? x : q, Z = side ? q : z; if (hit(q) || clash(X, Z) || items.some((d) => d.ref === 'd-uplight' && Math.hypot(d.x - X, d.z - Z) < 1)) continue; push('d-uplight', X, Z, 0, { color: p.uplightColor }); return; }
+    };
     for (let x = b.x0 + 1.6; x < b.x1 - 1; x += step) up(x, N + 0.4);
-    for (let z = N + 3; z < S - 3; z += step) { if (b.x0 <= X0 + 0.1) up(b.x0 + 0.4, z); if (b.x1 >= -X0 - 0.1) up(b.x1 - 0.4, z); }
+    for (let z = N + 3; z < S - 3; z += step) { if (b.x0 <= X0 + 0.1) up(b.x0 + 0.4, z, 1); if (b.x1 >= -X0 - 0.1) up(b.x1 - 0.4, z, -1); }
   }
   drapes(p, { push, b, H, trays: env.trays || [], stageOn, stageHere, stageW, stageCx, focal });
 

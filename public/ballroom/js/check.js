@@ -5,6 +5,7 @@ const CELL = 0.1, PAD = 1, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math
 const HANGING = new Set(['ceildrape', 'chandelier', 'flowercloud', 'hoop', 'greenery', 'lanternsky', 'mirrorball', 'dancetruss']);
 const FLAT = new Set(['petals', 'carpet', 'lowfog', 'charger', 'glass', 'tableware']); // guests walk over these
 const SOFT = new Set(['drape', 'uplight', 'fairycurtain', 'neon', 'parlight', 'candles']); // against a wall or tiny: not in anyone's way
+const SMALL = new Set(['uplight', 'candles']); // tiny, but a trip hazard in a doorway
 const PLATFORM = new Set(['dancefloor', 'runway', 'riser', 'kosha']);
 const DECOR = new Set(['column', 'candles', 'candlewall', 'tree', 'flowerwall', 'arch', 'movinghead', 'speaker', 'uplight', 'drape', 'easel', 'cake', 'dj', 'ledscreen', 'giftbox', 'meadow', 'hedge']);
 export const NEED = { easy: 0.9, tight: 0.6, seat: 0.3, door: 1.2, serve: 0.75 };
@@ -94,7 +95,7 @@ export function floorMap(items, env) {
 }
 
 // ---------------------------------------------------------------- the check itself
-const doorZone = (d, deep = NEED.door) => { const w = d.w / 2; return d.nx ? [[d.x, d.z - w], [d.x + d.nx * deep, d.z - w], [d.x + d.nx * deep, d.z + w], [d.x, d.z + w]] : [[d.x - w, d.z], [d.x + w, d.z], [d.x + w, d.z + d.nz * deep], [d.x - w, d.z + d.nz * deep]]; };
+export const doorZone = (d, deep = NEED.door) => { const w = d.w / 2; return d.nx ? [[d.x, d.z - w], [d.x + d.nx * deep, d.z - w], [d.x + d.nx * deep, d.z + w], [d.x, d.z + w]] : [[d.x - w, d.z], [d.x + w, d.z], [d.x + w, d.z + d.nz * deep], [d.x - w, d.z + d.nz * deep]]; };
 export function doorName(d, env) {
   const s = d.nx ? 'z' : 'x', row = env.doors.filter((q) => q.nx === d.nx && q.nz === d.nz).sort((a, b) => a[s] - b[s]), k = row.indexOf(d) + 1, wall = d.nx > 0 ? 'west wall' : d.nx < 0 ? 'east wall' : d.nz > 0 ? 'foyer wall' : 'back wall';
   return d.w > 2 ? 'service door in the back wall' : row.length > 1 ? `door ${k} in the ${wall}` : `door in the ${wall}`;
@@ -135,7 +136,9 @@ export function checkPlan(items, env) {
   }
   for (const [d, by] of blocked) F('doors', 'fix', `${cap(list(by.map(label)))} ${by.length > 1 ? 'stand' : 'stands'} in front of a door`, `${cap(doorName(d, env))}. Doors are escape routes: keep ${NEED.door} m clear in front of each one.`, { ids: by.map((p) => p.id), cost: 4, fix: by.every((p) => !PLATFORM.has(p.o.model)) ? 'doors' : null });
   if (close2.length) { const ps = [...new Set(close2.flatMap((c) => c[1]))]; F('doors', 'look', `${cap(ps.every((p) => p.table) ? names(ps) : list(ps.map(label)))} ${ps.length > 1 ? 'are' : 'is'} a little close to the doors`, `About ${r1(Math.min(...close2.map((c) => c[2])))} m is clear in front of ${close2.length > 1 ? `${close2.length} doors` : doorName(close2[0][0], env)}. ${NEED.door} m is the comfortable minimum when 300 people leave at once.`.replace('300 people leave', `${env.guests || 'many'} people leave`), { ids: ps.map((p) => p.id), cost: Math.min(5, 1.5 * close2.length), fix: 'doors' }); }
-  if (!blocked.length && !close2.length) F('doors', 'good', `All ${G.doors.length} doors are clear`, `Nothing stands within ${NEED.door} m of a door.`);
+  const small = solid.filter((p) => SMALL.has(p.o.model) && G.doors.some((d) => gap(doorZone(d), outline(p)) < -0.05)), kinds = [small.some((p) => p.o.model === 'uplight') && 'lights', small.some((p) => p.o.model === 'candles') && 'candles'].filter(Boolean);
+  if (small.length) F('doors', 'look', `${cap(list(kinds))} on the floor in ${small.length > 1 ? `${small.length} places` : 'one place'} by the doors`, `People trip over small things in a doorway${kinds.includes('candles') ? ', and dresses catch fire from candles' : ''}. Put them beside the door instead.`, { ids: small.map((p) => p.id), cost: Math.min(5, 0.5 + 0.5 * small.length), fix: 'doors' });
+  if (!blocked.length && !close2.length && !small.length) F('doors', 'good', `All ${G.doors.length} doors are clear`, `Nothing stands within ${NEED.door} m of a door.`);
   // pieces inside each other
   const over = [];
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) { const a = solid[i], b = solid[j]; if (!(a.table || b.table) || a.o.model === 'riser' || b.o.model === 'riser' || !obstacle(a) && !isHigh(a) || !obstacle(b) && !isHigh(b) || !near(a, b)) continue; const g = gap(outline(a), outline(b)); if (g < -0.05 && !((b.top || 0) < 0.15 || (a.top || 0) < 0.15) && Math.abs((a.y || 0) - (b.y || 0)) < 0.1) over.push([a, b]); }
@@ -195,7 +198,7 @@ export function fixPlan(items, env, kinds = ['runway', 'doors', 'space']) {
   if (kinds.includes('doors')) {
     const doors = env.doors.filter((d) => d.x > env.b.x0 - 0.3 && d.x < env.b.x1 + 0.3), zones = doors.map((d) => doorZone(d)), inWay = (p) => zones.some((z) => gap(z, outline(p)) < -0.02);
     for (const p of cur) {
-      if (!obstacle(p) || PLATFORM.has(p.o.model) || !inWay(p)) continue;
+      if (!obstacle(p) && !(SMALL.has(p.o.model) && p.foot) || PLATFORM.has(p.o.model) || !inWay(p)) continue;
       const others = cur.filter((q) => q !== p && obstacle(q)), ok = () => inRoom(p) && !inWay(p) && !others.some((q) => near(p, q, 0.1) && gap(outline(p), outline(q)) < (p.table && q.table ? 0.3 : 0.05));
       const ox = p.x, oz = p.z, wallX = Math.min(ox - env.b.x0, env.b.x1 - ox) < Math.min(oz - env.z0, -env.z0 - oz), tries = [];
       for (let k = 1; k <= 60; k++) for (const s of [ox * oz > 0 ? 1 : -1, ox * oz > 0 ? -1 : 1]) tries.push(wallX ? [ox, oz + (s * k) / 10] : [ox + (s * k) / 10, oz]); // along its own wall first
