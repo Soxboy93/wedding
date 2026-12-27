@@ -328,7 +328,7 @@ function build(p, env) {
   const style = STYLES[p.style] ? p.style : 'same';
   const main = style === 'long' ? longRef : byId[p.table] ? p.table : 'p05-01', baseO = byId[main].opts;
   const sized = baseO.shape === 'round' && p.size ? { w: p.size, d: p.size } : {};
-  const spec = (ref, o0) => { const bo = { ...byId[ref].opts, ...o0 }, [w, d] = tableSize(bo), long = isLong(ref); return { ref, w, d, round: bo.shape === 'round', turns: long ? [true, false] : [false], reach: CHAIR, seats: (ref === main && p.seats) || defaultSeats(bo), over: o0 }; };
+  const spec = (ref, o0) => { const bo = { ...byId[ref].opts, ...o0 }, [w, d] = tableSize(bo), long = isLong(ref); return { ref, w, d, round: bo.shape === 'round', turns: long ? [true, false] : [false], reach: CHAIR, seats: p.seats ? (ref === main ? p.seats : Math.min(p.seats, defaultSeats(bo))) : defaultSeats(bo), over: o0 }; };
   let rest = Math.max(0, p.guests - famSeats - friendSeats);
   const put = (sp, need, curved) => {
     const q = place({ ...sp, need, curved });
@@ -347,7 +347,7 @@ function build(p, env) {
   // numbered from the dance floor outwards, left and right in turn
   let n = 1, i = 0; const famIds = new Set();
   tables.sort((a, c) => (c.family ? 1 : 0) - (a.family ? 1 : 0) || toFloor(a.x, a.z) - toFloor(c.x, c.z) || a.x - c.x);
-  for (const t of tables) { const o = t.family ? t.o : { ...(t.sp.over || {}), ...(t.ref === main && p.seats ? { seats: p.seats } : {}), ...dress(byId[t.ref], t.seats, i++, lvl.get(t)) }; const d = push(t.ref, t.x, t.z, t.r, o); d.n = n++; if (t.family) famIds.add(d.id); }
+  for (const t of tables) { const o = t.family ? t.o : { ...(t.sp.over || {}), ...(p.seats ? { seats: t.seats } : {}), ...dress(byId[t.ref], t.seats, i++, lvl.get(t)) }; const d = push(t.ref, t.x, t.z, t.r, o); d.n = n++; if (t.family) famIds.add(d.id); }
   for (const h of high) push(h.ref, h.x, h.z, 0, h.o);
 
   // with every table in place: a light that stands a little close to a door moves to a spot nearby that is really free
